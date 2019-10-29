@@ -32,6 +32,9 @@
 #include <stdio.h>
 #include <string.h>
 
+/* provided by the interface drivers */
+extern void set_title(char *title);      /* set window title */
+
 /* variables used by the interface drivers */
 extern int screenw, screenh, mousebtn, mousemove, mousex, mousey;
 extern unsigned int actionid;

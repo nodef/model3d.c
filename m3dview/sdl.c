@@ -36,6 +36,14 @@ SDL_Window *window;
 int running = 1, px = 0, py = 0;
 
 /**
+ * Set window title
+ */
+void set_title(char *title)
+{
+    SDL_SetWindowTitle(window, title);
+}
+
+/**
  * Main procedure. Set up and main loop
  */
 int main(int argc, char **argv)

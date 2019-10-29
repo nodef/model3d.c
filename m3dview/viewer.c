@@ -37,7 +37,7 @@
 
 /* variables */
 unsigned char *buff = NULL;
-unsigned int size, actionid = 0, frame = -1U, fpsdivisor = 1;
+unsigned int size, actionid = 0, frame = -1U, fpsdivisor = 1, lastframe = 0;
 char *wintitle = NULL;
 m3d_t *model = NULL;
 int screenw = 640, screenh = 480, doframe = 0;
@@ -101,6 +101,16 @@ void load(int argc, char **argv)
         strcat(wintitle, model->license);
         strcat(wintitle, ")");
     }
+}
+
+/**
+ * Multiply a vertex with a transformation matrix
+ */
+void vec3_mul_mat4(m3dv_t *out, m3dv_t *v, float *mat)
+{
+    out->x = mat[ 0] * v->x + mat[ 1] * v->y + mat[ 2] * v->z + mat[ 3];
+    out->y = mat[ 4] * v->x + mat[ 5] * v->y + mat[ 6] * v->z + mat[ 7];
+    out->z = mat[ 8] * v->x + mat[ 9] * v->y + mat[10] * v->z + mat[11];
 }
 
 /**
@@ -198,14 +208,26 @@ void prevframe(void)
  */
 void continous(void)
 {
+    char *title, *name;
+
     doframe ^= 1;
-    if(actionid != -1U) {
+    if(actionid < model->numaction) {
         if(frame == -1U) frame = model->action[actionid].numframe - 1;
-        if(frame > model->action[actionid].numframe) frame = 0;
+        if(frame > model->action[actionid].numframe - 1) frame = 0;
     } else
         frame = 0;
-    printf("m3dview: action '%s' frame %4d / %4d\n", actionid == -1U ? "(bind-pose)" : model->action[actionid].name,
-        frame, model->action[actionid].numframe);
+
+    name = doframe ? actionid < model->numaction ? model->action[actionid].name : "(bind-pose)" : model->name;
+
+    title = (char*)malloc(strlen(name) + 64);
+    if(title) {
+        if(doframe)
+            sprintf(title, "Model 3D Viewer: %s (frame %4d / %4d)", name, frame + 1, model->action[actionid].numframe);
+        else
+            sprintf(title, "Model 3D Viewer: %s", model->name);
+        set_title(title);
+        free(title);
+    }
 }
 
 /**
@@ -273,16 +295,18 @@ void animate_model(unsigned int msec)
 {
     unsigned int i, j, s;
     m3db_t *animpose;
-    m3dv_t *v, tmp1, tmp2;
-    float *mat;
+    m3dv_t tmp1, tmp2;
 
     if(actionid < model->numaction && doframe) {
         /* if we are frame debugging, use the exact timestamp of the frame as msec */
-        if(frame > model->action[actionid].numframe) frame = 0;
         msec = model->action[actionid].frame[frame].msec;
     } else
         /* otherwise modify by the debugging fps divisor (is 1 by default) */
         msec /= fpsdivisor;
+
+    /* don't regenerate if we have the same timestamp as last time */
+    if(msec == lastframe) return;
+    lastframe = msec;
 
     /* get the animation-pose skeleton*/
     animpose = m3d_pose(model, actionid, msec);
@@ -292,19 +316,10 @@ void animate_model(unsigned int msec)
         if(s != -1U) {
             vbo[i].x = vbo[i].y = vbo[i].z = 0;
             for(j = 0; j < M3D_NUMBONE && model->skin[s].weight[j] > 0.0; j++) {
-                v = &model->vertex[vbo[i].color];
-                /* transfer from bind-pose model-space into bone-local space
-                 * vertex = vertex * m3d->bone[skin bone].mat4 */
-                mat = (float*)&model->bone[ model->skin[s].boneid[j] ].mat4;
-                tmp1.x = mat[ 0] * v->x + mat[ 1] * v->y + mat[ 2] * v->z + mat[ 3];
-                tmp1.y = mat[ 4] * v->x + mat[ 5] * v->y + mat[ 6] * v->z + mat[ 7];
-                tmp1.z = mat[ 8] * v->x + mat[ 9] * v->y + mat[10] * v->z + mat[11];
-                /* transfer from bone-local space into animation-pose model-space
-                 * vertex = vertex * animated[skin bone].mat4 */
-                mat = (float*)&animpose[ model->skin[s].boneid[j] ].mat4;
-                tmp2.x = mat[ 0] * tmp1.x + mat[ 1] * tmp1.y + mat[ 2] * tmp1.z + mat[ 3];
-                tmp2.y = mat[ 4] * tmp1.x + mat[ 5] * tmp1.y + mat[ 6] * tmp1.z + mat[ 7];
-                tmp2.z = mat[ 8] * tmp1.x + mat[ 9] * tmp1.y + mat[10] * tmp1.z + mat[11];
+                /* transfer from bind-pose model-space into bone-local space */
+                vec3_mul_mat4(&tmp1, &model->vertex[vbo[i].color], (float*)&model->bone[ model->skin[s].boneid[j] ].mat4);
+                /* transfer from bone-local space into animation-pose model-space */
+                vec3_mul_mat4(&tmp2, &tmp1, (float*)&animpose[ model->skin[s].boneid[j] ].mat4);
                 /* adjust with weight and accumulate */
                 vbo[i].x += tmp2.x * model->skin[s].weight[j];
                 vbo[i].y += tmp2.y * model->skin[s].weight[j];

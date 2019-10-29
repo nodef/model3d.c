@@ -116,6 +116,14 @@ void glut_special(int key, __attribute__((unused)) int x, __attribute__((unused)
 }
 
 /**
+ * Set window title
+ */
+void set_title(char *title)
+{
+    glutSetWindowTitle(title);
+}
+
+/**
  * Main procedure. Set up and main loop
  */
 int main(int argc, char **argv)

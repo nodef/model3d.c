@@ -90,6 +90,14 @@ void glfw_scroll(__attribute__((unused)) GLFWwindow *window, __attribute__((unus
 }
 
 /**
+ * Set window title
+ */
+void set_title(char *title)
+{
+    glfwSetWindowTitle(window, title);
+}
+
+/**
  * Main procedure. Set up and main loop
  */
 int main(int argc, char **argv)
