@@ -159,6 +159,7 @@ This is very simple. Color codes are uint32_t RGBA values, where red is the leas
 (see below), a renderer should revert to these diffuse colors.
 
 `m3dv_t`:
+
 | Type     | Name   | Desciprition          |
 |----------|--------|-----------------------|
 | float    | x      | the X coordinate      |
@@ -201,6 +202,7 @@ Uncompressed textures can be accessed in an uniform way, regardless if they were
 PNGs for you without external libraries. The C++ wrapper has a getter which receives a texture id and returns the texture name.
 
 `m3dtx_t`:
+
 | Type      | Name | Desciprition        |
 |-----------|------|---------------------|
 | char*     | name | name of the texture |
@@ -228,6 +230,7 @@ Now parts of the textures are mapped by coordinates. Model faces are referencing
 query those mappings, use:
 
 `m3dti_t`:
+
 | Type      | Name | Desciprition        |
 |-----------|------|---------------------|
 | float     | u    | the X coordinate    |
@@ -252,6 +255,7 @@ invert V (the Y coordinate) and pass it as `1.0 - myModel->tmap[i].v` to the VBO
 This is very simple, and goes just like the textures:
 
 `m3dm_t`:
+
 | Type      | Name    | Desciprition            |
 |-----------|---------|-------------------------|
 | char*     | name    | name of the material    |
@@ -273,6 +277,7 @@ std::vector<m3dm_t> materials = myModel->getMaterials();
 Most SDKs provide a complex system to get the material properties. Model 3D does not complicate things.
 
 `m3dp_t`:
+
 | Type      | Name    | Desciprition            |
 |-----------|---------|-------------------------|
 | uint8_t   | type    | type of the property    |
@@ -363,6 +368,7 @@ In the table I've noted the arrays for which the specific indices are. Notes: fo
 `w` fields of the vertex.
 
 `m3df_t`:
+
 | Type          | Name       | Desciprition                       |
 |---------------|------------|------------------------------------|
 | uint32_t      | materialid | material index `myModel->material` |
@@ -409,6 +415,7 @@ matrix which transforms from model-space into bone-local space. This array is de
 Similarly to textures and materials, the C++ wrapper has a getter which receives the bone id and returns its name.
 
 `m3db_t`:
+
 | Type       | Name      | Desciprition                               |
 |------------|-----------|--------------------------------------------|
 | char*      | name      | name of the bone                           |
@@ -480,6 +487,7 @@ vertex skin ids only), rather generated dynamically for the in-memory stucture. 
 and the `weight`.
 
 `m3dw_t`:
+
 | Type      | Name      | Desciprition                               |
 |-----------|-----------|--------------------------------------------|
 | uint32_t  | vertexid  | vertex index `myModel->vertex`             |
@@ -582,6 +590,7 @@ getters for conveniece. Each action is a short animation with frames, like "walk
 (Before we get deeper in how the frames are stored, you should know that there's an API to extract the model in animation-pose.)
 
 `m3da_t`:
+
 | Type      | Name         | Desciprition                     |
 |-----------|--------------|----------------------------------|
 | char*     | name         | name of the action               |
@@ -610,6 +619,7 @@ So far so good. Things are getting messy from here, because each frame contains 
 on the bones. As usual, there's a C++ getter here, which now requires animation index and also a frame index.
 
 `m3dfr_t`:
+
 | Type      | Name          | Desciprition                     |
 |-----------|---------------|----------------------------------|
 | uint32_t  | msec          | frame's position on the timeline |
@@ -617,6 +627,7 @@ on the bones. As usual, there's a C++ getter here, which now requires animation 
 | m3dtr_t*  | transform     | transformations array            |
 
 `m3dtr_t`:
+
 | Type      | Name   | Desciprition                             |
 |-----------|--------|------------------------------------------|
 | uint32_t  | boneid | changed bone index `myModel->bone`       |
@@ -665,6 +676,7 @@ as `frameid` and NULL as `skeleton`. It will return a bone list for the __animat
 many elements as `myModel->numbone`.
 
 `m3dtr_t`:
+
 | Type      | Name   | Desciprition                             |
 |-----------|--------|------------------------------------------|
 | uint32_t  | boneid | element's index in this working copy     |
@@ -751,6 +763,7 @@ transformation matrix is updated for this skeleton pose (remember mat4 is a colo
 it takes from bone-space to animated model-space which is appropriate for skinning.
 
 `m3db_t`:
+
 | Type       | Name      | Desciprition                               |
 |------------|-----------|--------------------------------------------|
 | char*      | name      | name of the bone                           |
