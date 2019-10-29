@@ -1,0 +1,99 @@
+#
+# m3dview/Makefile
+#
+# Copyright (C) 2019 bzt (bztsrc@gitlab)
+#
+# Permission is hereby granted, free of charge, to any person
+# obtaining a copy of this software and associated documentation
+# files (the "Software"), to deal in the Software without
+# restriction, including without limitation the rights to use, copy,
+# modify, merge, publish, distribute, sublicense, and/or sell copies
+# of the Software, and to permit persons to whom the Software is
+# furnished to do so, subject to the following conditions:
+#
+# The above copyright notice and this permission notice shall be
+# included in all copies or substantial portions of the Software.
+#
+# THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+# EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+# MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+# NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT
+# HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+# WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+# DEALINGS IN THE SOFTWARE.
+#
+
+CFLAGS = -I ../ -ansi -pedantic -Wall -Wextra
+LIBS =
+SRCS = viewer.c
+TARGET = m3dview
+
+ifeq ($(DRIVER),)
+ifneq ("$(wildcard /Library/Frameworks/GLFW*)","")
+DRIVER = APPLE_GLFW
+else
+ifneq ("$(wildcard /Library/Frameworks/GLUT*)","")
+DRIVER = APPLE_GLUT
+else
+ifneq ("$(wildcard /Library/Frameworks/SDL*)","")
+DRIVER = APPLE_SDL
+else
+ifneq ("$(wildcard /usr/include/GLFW/glfw*.h)","")
+DRIVER = MINGW_GLFW
+else
+ifneq ("$(wildcard /usr/include/GL/glut.h)","")
+DRIVER = MINGW_GLUT
+else
+ifneq ("$(wildcard /usr/include/SDL2/SDL.h)","")
+DRIVER = MINGW_SDL
+endif
+endif
+endif
+endif
+endif
+endif
+endif
+
+ifeq ($(DRIVER),APPLE_GLFW)
+SRCS += glfw.c
+CFLAGS += -I/usr/include/GL -I/usr/include/GLFW
+LIBS = -framework OpenGL -framework GLFW
+endif
+ifeq ($(DRIVER), APPLE_GLUT)
+SRCS += glut.c
+CFLAGS += -I/usr/include/GL -I/usr/include/GLUT
+LIBS = -framework OpenGL -framework GLUT
+endif
+ifeq ($(DRIVER), APPLE_SDL)
+SRCS += sdl.c
+CFLAGS += -I/usr/include/GL -I/usr/include/SDL2
+LIBS = -framework OpenGL -framework SDL
+endif
+ifeq ($(DRIVER), MINGW_GLFW)
+SRCS += glfw.c
+CFLAGS += -I/usr/include/GL -I/usr/include/GLFW
+LIBS = -lGL -lglfw
+endif
+ifeq ($(DRIVER), MINGW_GLUT)
+SRCS += glut.c
+CFLAGS += -I/usr/include/GL
+LIBS = -lGL -lglut
+endif
+ifeq ($(DRIVER), MINGW_SDL)
+SRCS += sdl.c
+CFLAGS += -I/usr/include/GL -I/usr/include/SDL2
+LIBS = -lGL -lSDL2
+endif
+
+all: $(TARGET)
+
+$(TARGET): $(SRCS) viewer.h ../m3d.h
+ifneq ("$(LIBS)","")
+	$(CC) $(CFLAGS) $(SRCS) -o $@ $(LIBS)
+else
+	@echo "Unable to detect ui framework. Install glfw, glut or sdl2 " $(LIBS)
+endif
+
+clean:
+	rm $(TARGET) || true

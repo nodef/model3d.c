@@ -1,0 +1,565 @@
+Model 3D File Format Specification
+==================================
+
+- File extension: `.m3d`
+- Mime type: `application/x-3d-model`
+
+This file describes the binary format (which requires far less storage space) and uses chunks to be expandable.
+This is the primary format for storing 3D models, and the [model loader](https://gitlab.com/bztsrc/model3d/blob/master/m3d.h)
+uses this format. Chunks always start with a 4 bytes magic and a 4 bytes length. Integers are stored in little-endian format,
+floating points as per the IEEE-754 specification. There's an [ASCII version](https://gitlab.com/bztsrc/model3d/blob/master/docs/a3d_format.md)
+too which is less space efficient but editable with a standard text editor and its primary goal is to help debugging.
+
+(Hint: you can use `m3dconv -d` or `m3dconv -dd` to dump the contents of a binary Model 3D file.)
+
+## Quick Glossary
+
+ - texture: a 2d image, inlined or stored separately to the model
+ - texture coordinate: 2 numbers specifying a point on a 2d texture with weight (u,v)
+ - material: a more accurate description of how a triangle should look like, includes textures, ambient, diffuse color etc.
+ - vertex: 4 numbers specifying a point in 3d space with weight (x,y,z,w)
+ - normalized vertex: coordinates scaled to the range -1.0 and 1.0 (do not confuse with normal vector)
+ - bounding cube: a 2 x 2 x 2 box (-1.0 to 1.0) around the model. The model is scaled to fit and fills up the box entirely
+ - face: connected vertices describing the surface of the model, most likely using concatenated triangles
+ - triangle: 3 vertices specifying a plane in 3d space
+ - colored triangle: gradients between the three vertices using colors of the vertices
+ - textured triangle: material's texture image stretched on a triangle by specifying texture coordinates for each triangle points
+ - normal vector: 2 vertices, one on the model's face, the other outside of the model, direction pointing outwards
+ - right-hand rule: triangle points are listed in counter-clockwise order, rhr specifies the triangle's normal vector
+ - skeleton: means a bone hierarchy, the most outter bone is the bounding cube
+ - bone: a group of vertices which are transformed together. A triangle can have vertices belonging to different bone groups
+ - bone position: given by the zerus point of its coordinate system
+ - bone orientation: given by a vertex, which must be interpreted as a quaternion
+ - animation frame: list of modified bone positions and orientations to be applied on a specific sub-tree of the bone hierarchy
+ - action: named group of animation frames
+ - distribution format: binary blob (.m3d) or text file (.a3d), also called on disk format
+ - in-memory format: easily traversable arrays of structures
+ - GPU ready format: VBO and EBO compatible lists of the model
+
+## Model Dimensions and Orientation
+
+The vertices are normalized, meaning a tall model will have 1.0 and -1.0 Y coordinates included, while a wide model would
+have -1.0 and 1.0 X coordinates defined. All models must fill up the entire space in the -1.0 and 1.0 range of the bounding cube,
+and the models relative sizes are determined by the scale factor field in the header.
+
+All models MUST be oriented in an uniform way, which is in a right-handed Cartesian or Descartes coordinate system: provided that
++Y is up, +X is on the right, and +Z points towards the viewer, then model's front must be facing towards the viewer. This
+means if the model is a building for example, then the main entrance must be in front; if the model supposed to move (like an
+animal, vehicle, aircraft etc.) then it's forward direction must point towards the user. This criteria is very important to
+simplify engines and make the models instantly replaceable. Right-handed coordinate system also means that polygons (triangles)
+are stored in CCW order.
+
+It is recommended that models should be positioned as such that X, Z plane is the ground (Y=0), probably having only positive Y
+coordinates. The model should be centered on the X axis (|min X| = |max X|), and should have only negative Z coordinates (Z=0 is
+the front of the model). These are only recommendations, as it's easy to recalculate the bounding cube in an engine (in contrast
+to orientation, that cannot be detected).
+
+## Chunks
+
+The file always starts with a pair of file header and model header chunks. Other chunks are optional, but in a specific order: if
+a chunk defines something that another chunk references, then the definition chunk should came first. The usual ordering is as
+follows: 3DMO, HEAD, CMAP, TMAP, VRTS, BONE, MTRL*, PROC*/MESH*, ACTN*, ASET*, OMD3.
+
+All chunks with invalid magic (that is, starts with a non-uppercase Latin letter) are reserved for application-specific purposes.
+For example one could store Blender specific data in 'blnd' chunk. Full uppecase magics mean standardized chunks.
+
+## Header Chunks
+
+File starts with an 8 bytes long file header. The binary format has the magic in uppercase, in contrast to the ASCII format which
+uses lowercase.
+
+| Offset | Length | Description                             |
+|-------:|-------:|-----------------------------------------|
+|      0 |      4 | magic, '3DMO'                           |
+|      4 |      4 | size of file                            |
+
+This file header is followed by zlib compressed data, unless there's a "HEAD" magic at offset 8, in which case the model is
+uncompressed. After uncompression (or at file offset + 8) the buffer starts with the model header.
+
+| Offset | Length | Description                             |
+|-------:|-------:|-----------------------------------------|
+|      0 |      4 | magic, 'HEAD'                           |
+|      4 |      4 | size of the header chunk                |
+|      8 |      4 | float, scaling factor, size in meters   |
+|     12 |      4 | bitfield, variable types                |
+|     16 |      x | string table                            |
+
+### Scaling Factor
+
+This is the half of the model's bounding cube's size in SI meters. Because the model is always scaled to coordinates range -1.0
+and 1.0, this actually equals to 1.0 model coordinate units. This field is optional, can be zero, only makes sense to render more
+models next to each other correctly to scale.
+
+Note that scale factor corresponds to the bounding cube, and not to the model itself. For example, if there's a human model
+with an animation in which he raises the hand above his head, then the bounding cube must be taller than the model. In this
+case the scaling factor must be adjusted accordingly, adding the distance of the raised hand and head top to it.
+
+### Variable Types
+
+This field encodes the different data types used in the model as follows:
+
+| Bits   | Name   | Description                |
+|--------|--------|----------------------------|
+|  0 - 1 | vc_t   | vertex coordinate type     |
+|  2 - 3 | vi_t   | vertex index type          |
+|  4 - 5 | si_t   | string offset type         |
+|  6 - 7 | ci_t   | color index type           |
+|  8 - 9 | ti_t   | texture index type         |
+| 10 -11 | bi_t   | bone index type            |
+| 12 -13 | nb_t   | number of bones count      |
+| 14 -15 | sk_t   | skin index type            |
+| 16 -17 | fi_t   | frame bones count          |
+
+The type definition of the vertex coordinates (vc_t):
+
+| BitVal | Type    | Description                             |
+|--------|---------|-----------------------------------------|
+| 00     | int8_t  | from -128 to 127                        |
+| 01     | int16_t | from -32768 to 32767                    |
+| 10     | float   | IEEE binary32 (float) from -1.0 to 1.0  |
+| 11     | double  | IEEE binary64 (double) from -1.0 to 1.0 |
+
+Note that signed integer coordinates are only for shrinking the file size considerably, they are loaded into
+memory as floats just like the rest vertex coordinate types. There are lot of games (like Minecraft for one)
+where a -128 to 127 grid for the models are more than sufficient, and those require only 1/4 of the size
+of a float coordinate. Upon model import, -128 will be scaled to -1.0 and 127 to 1.0. I'd bet that most game
+models as of 2019 would be more than satisfied with a 65536 x 65536 x 65536 grid, which cuts in half the
+storage requirements of binary models.
+
+For all the other index and count types the bits are:
+
+| BitVal | Type     | Description     |
+|--------|----------|-----------------|
+| 00     | uint8_t  | from 0 to 255   |
+| 01     | uint16_t | from 0 to 65535 |
+| 10     | uint32_t | from 0 to 2^32  |
+| 11     | -        | (not defined)   |
+
+Here "not defined" does not mean that the value is not defined, but that the corresponding chunk in the file
+does not exists.
+
+The number of bones per vertex (nb_t) also encodes power of two values, and describes how many bone can influence
+a skin point vertex in skeletal animation.
+
+| BitVal | Description        |
+|--------|--------------------|
+| 00     | 1 bone per vertex  |
+| 01     | 2 bones per vertex |
+| 10     | 4 bones per vertex |
+| 11     | 8 bones per vertex |
+
+### String Table
+
+Strings are stored as zero terminated UTF-8 strings. The length of the string table equals to the size of the model header chunk
+minus 16. The first 4 strings have special meaning.
+
+| Pos. | Description                                                     |
+|------|-----------------------------------------------------------------|
+| 1st  | Name of the object, like "Utah teapot"                          |
+| 2nd  | Usage condition or license, like "MIT", "LGPL" or "BSD-3clause" |
+| 3rd  | Author: nickname, email, homepage or github URL etc.            |
+| 4th  | Comments, descriptions. May contain '\n' newline character      |
+
+The other strings are identifiers, should not contain ' ' space nor ':' drive separator neither '/' and '\' directory separators
+(those must be replaced by an '_' underscore), and for compatibility should only use latin letters and numbers (a-zA-Z0-9_),
+although UTF-8 is allowed (as other symbols and multibytes does not interfere with file specification for sure). Those are the
+names of the bones, materials, actions etc. Generated names should begin with an identifier type byte, and followed by 3-7 hex
+numbers, like "b001" (bone #1), "m0FF" (material #255), "a003" (action #3) or "t080" (texture #128). There's no limit to the
+strings' length, but some engines may have problems with longer than 255 strings.
+
+Because the first string is not a valid identifier (but the name of the model), therefore string offset 0 encodes no string
+identifier assigned.
+
+## Color Map
+
+If exists, the second chunk is a color map. Each color is stored on 4 bytes, RGBA (red is the least significant byte, alpha
+is the most). This is a unique chunk, can occur only once in the model. It only exists if ci_t is uint8_t or uint16_t.
+
+| Type     | Description               |
+|----------|---------------------------|
+| uint32_t | magic 'CMAP'              |
+| uint32_t | length                    |
+| x        | RGBA codes, each uint32_t |
+
+Colors must be sorted by HSV value, meaning lower indices point to darker, higher indices point to brighter colors.
+
+## Texture Map
+
+If exists, it defines unique UV coordinates for the textures. This is a unique chunk.
+
+| Type     | Description                  |
+|----------|------------------------------|
+| uint32_t | magic 'TMAP'                 |
+| uint32_t | length                       |
+| x        | several fixed length records |
+
+One coordinate pair is encoded as:
+
+| Type     | Description  |
+|----------|--------------|
+| vc_t     | u            |
+| vc_t     | v            |
+
+The size of the record depends on the vertex coordinate type, but it's the same for each record.
+
+Texture coordinates are stored in a way that +U is on the right, and -V is up. This is what most image formats do. It is the
+opposite of +Y is up with the vertex coordinates.
+
+## Vertex Chunk
+
+This chunk stores the unique vertices. This is also a unique chunk.
+
+| Type     | Description                  |
+|----------|------------------------------|
+| uint32_t | magic 'VRTS'                 |
+| uint32_t | length                       |
+| x        | several fixed length records |
+
+One vertex is encoded as:
+
+| Type     | Description                                        |
+|----------|----------------------------------------------------|
+| vc_t     | x                                                  |
+| vc_t     | y                                                  |
+| vc_t     | z                                                  |
+| vc_t     | w                                                  |
+| ci_t     | ** color index (only if ci_t valid) **             |
+| sk_t     | ** skin index (only if sk_t valid) **              |
+
+The size of the record depends on the data type, but it's the same for each vertex. The last two fields only exists if their
+type's corresponding flags in header are not 11 (meaning "not defined"). Quaternions are stored in this same list, however
+always with skinid of -2 (-1 means no skin). Without bones and skin, this list only contains vertices.
+
+The x, y, z components are stored as +Y is up, +X is on the right and +Z is towards the viewer.
+
+## Skeleton
+
+The skeleton chunk stores the bone structure hierarchy, and it's optional. This is unique chunk which describes the bind-pose of
+the model's skeleton.
+
+| Type     | Description                                  |
+|----------|----------------------------------------------|
+| uint32_t | magic 'BONE'                                 |
+| uint32_t | length                                       |
+| bi_t     | number of bones                              |
+| sk_t     | number of skins                              |
+| x        | bone hierarchy, several fixed length records |
+| x        | skin, several variable length records        |
+
+Each record in the bone hierarchy looks like:
+
+| Type     | Description                              |
+|----------|------------------------------------------|
+| bi_t     | parent bone index                        |
+| si_t     | offset to string table, name of the bone |
+| vi_t     | bone position                            |
+| vi_t     | bone orientation                         |
+
+The name for the bone is optional, can be zero. If the bone is at the top level, then its parent is -1 (0xFF, 0xFFFF, 0xFFFFFFFF
+depending on bi_t's type). The order is specified in that parent definitons must come first. The bone position designates the
+zerus point in the bone's space, and orientation selects a vertex which actually represents an orientation quaternion in this case.
+Bone positions without parent are in object space, while children bone positions are relative to their parents. They describe a
+so called "bind-pose" skeleton.
+
+After that comes the skin definition, which connects vertices to specific bones. The weight is a normalized float (meaning
+255 = 1.0, 127 = 0.5 etc.), and all weights for a point must sum up to 255. Bone indexes for 0 weights are not stored. Depending on
+the number of bones per vertex (nb_t) flag in the header, bone weight type is as follows:
+
+| nb_t   | bone weight type (bw_t)                                           |
+|--------|-------------------------------------------------------------------|
+| 00     | bi_t (the weight is constant 1.0)                                 |
+| 01     | uint8_t\[2] bi_t (bi_t)                                           |
+| 10     | uint8_t\[4] bi_t (bi_t (bi_t (bi_t)))                             |
+| 11     | uint8_t\[8] bi_t (bi_t (bi_t (bi_t (bi_t (bi_t (bi_t (bi_t))))))) |
+
+For example if nb_t is 2, that means 4 weights are stored, and if 3 of them are non-zero, then it's followed by 3 bi_ts (bone ids
+for the non-zero weights).
+
+The skinid field of the vertex records references these.
+
+## Materials
+
+This chunk specifies how the model's face looks like in a little bit more detail than a color. There can be more materials
+defined in a single file, so this chunk may repeat several times and it's also optional.
+
+Model 3D files are allowed to refer to undefined materials. In that case it is the loader application's responsibility to load the
+material definitions from a separate Model 3D file which only has material definition chunks.
+
+| Type     | Description                                      |
+|----------|--------------------------------------------------|
+| uint32_t | magic 'MTRL'                                     |
+| uint32_t | length                                           |
+| si_t     | offset to the string table, name of the material |
+| x        | variable length records                          |
+
+Each record specifies an additional attribute of the material. Within a material chunk, all records must be unique, having
+different magic bytes.
+
+| Type     | Description                 |
+|----------|-----------------------------|
+| uint8_t  | magic, property type id     |
+| prop_t   | property specific parameter |
+
+As a general rule, magic values 0 - 127 specify overall scalar properties, while their corresponding 128 - 255 magics represent
+texture maps for the same property. There are a few exceptions, for example there's no illumination model map. Magic values 0 - 63
+are for display properties (used by almost every engine), while magic values 64 - 127 describe physical properties of the material
+(mostly useful to physic engines and raytracers).
+
+| Magic     | Group                      |
+|----------:|----------------------------|
+|   0 - 63  | Scalar display properties  |
+|  64 - 127 | Scalar physical properties |
+| 128 - 191 | Display property maps      |
+| 192 - 255 | Physical property maps     |
+
+For convenience, the ASCII variant's keywords are shown in quotes next to the records. Texture maps has exactly the same
+keywords, except they are prefixed by "map_". Where map keyword has an alias, it's mentioned. There are no texture options
+(like mirroring), simply invert UV coodinates in vertices and scale your texture properly in advance. Material properties can
+be configured for the API in [m3d.h](https://gitlab.com/bztsrc/model3d/blob/master/m3d.h) in `m3d_propertytypes` static array.
+I strongly discourage to change the default property identifiers defined here, however you are free to add your own properties.
+
+### Scalar Display Properties
+
+| Magic    | Parameter | Keyword | Description                                                        |
+|----------|-----------|---------|--------------------------------------------------------------------|
+| 0        | ci_t      | "Kd"    | diffuse color index (if defined, overrides color index in vertex)  |
+| 1        | ci_t      | "Ka"    | ambient color index                                                |
+| 2        | ci_t      | "Ks"    | specular color index                                               |
+| 3        | float     | "Ns"    | specular exponent                                                  |
+| 4        | ci_t      | "Ke"    | emissive (emitting light of this color)                            |
+| 5        | ci_t      | "Tf"    | transmission color index                                           |
+| 6        | float     | "Km"    | bump strength                                                      |
+| 7        | float     | "d"     | dissolve: 0 - fully transparent, 1.0 - fully opaque                |
+| 8        | uint8     | "il"    | illumination model                                                 |
+
+(Illumination model is just informational, has the same values as a Wavefront OBJ. It is simply ignored by PBR-shaders.)
+| il | Description                                            |
+|----|--------------------------------------------------------|
+|  0 | Color on and ambient off (no shading)                  |
+|  1 | Color on and ambient on (Phong)                        |
+|  2 | Hightlight on (Gouraud)                                |
+|  3 | Reflection and ray trace                               |
+|  4 | Transparency simple, reflection simple and ray trace   |
+|  5 | Reflection fresnel and ray trace                       |
+|  6 | Transparency refraction, reflection simple, ray trace  |
+|  7 | Transparency refraction, reflection fresnel, ray trace |
+|  8 | Reflection simple and no ray trace                     |
+|  9 | Transparency simple, ray trace off                     |
+| 10 | Casts shadows onto invisible surfaces                  |
+
+### Scalar Physical Properties
+
+| Magic    | Parameter | Keyword | Description                                                        |
+|----------|-----------|---------|--------------------------------------------------------------------|
+| 64       | float     | "Pr"    | roughness                                                          |
+| 65       | float     | "Pm"    | metallic                                                           |
+| 66       | float     | "Ps"    | sheen                                                              |
+| 67       | float     | "Ni"    | index of refraction (optical density)                              |
+
+### Display Property Texture Maps
+
+| Magic    | Parameter | Keyword  | Description                                                       |
+|----------|-----------|----------|-------------------------------------------------------------------|
+| 128      | si_t      | "map_Kd" | diffuce color texture map name or identifier (could be a filename)|
+| 129      | si_t      | "map_Ka" | ambient color texture map name or identifier                      |
+| 130      | si_t      | "map_Ks" | specular texture map name or identifier                           |
+| 131      | si_t      | "map_Ns" | specular exponent texture map name or identifier                  |
+| 132      | si_t      | "map_Ke" | emissive map name or identifier                                   |
+| 133      | si_t      | "map_Tf" | transmission color texture map name or identifier                 |
+| 134      | si_t      | "map_Km" | "map_bump", bump map name or identifier                           |
+| 135      | si_t      | "map_d"  | dissolve map name or identifier                                   |
+
+### Physical Property Texture Maps
+
+| Magic    | Parameter | Keyword  | Description                                                       |
+|----------|-----------|----------|-------------------------------------------------------------------|
+| 192      | si_t      | "map_Pr" | roughness map name or identifier (could be a filename)            |
+| 193      | si_t      | "map_Pm" | "map_refl", metallic map name or identifier                       |
+| 194      | si_t      | "map_Ps" | sheen map name or identifier                                      |
+| 195      | si_t      | "map_Ni" | refraction map name or identifier                                 |
+
+## Face
+
+The face can be described in several ways. There are two kinds of chunks to do so, and a Model 3D file must have at least one of
+those chunks to describe geometry. In both cases the purpose is to connect the vertexes to create a surface for the model. Usually
+there's only one face chunk, but if the model consist of more separated parts, could be more (however model importers should
+handle those as if there were one big concatenated chunk).
+
+### Procedural Surface
+
+| Type     | Description                                     |
+|----------|-------------------------------------------------|
+| uint32_t | magic 'PROC'                                    |
+| uint32_t | length                                          |
+| si_t     | offset to the string table, script identifier   |
+
+The identifier must end in the corresponding script extension (.lua, .py etc.), and it is recommended to have the script inlined
+in the model (see Inlined Assets below). For more details, see [procedural models](https://gitlab.com/bztsrc/model3d/blob/master/docs/procedural.md).
+
+### Mesh
+
+This chunk describes the face by connecting the vertices with polygons. Those are always defined in counter-clockwise
+direction, specifing the normal vector according to the right-hand rule. This can be overriden by records containing
+normal vector information, but it is strongly recommended to keep CCW even with normals.
+
+| Type     | Description                                                                              |
+|----------|------------------------------------------------------------------------------------------|
+| uint32_t | magic 'MESH'                                                                             |
+| uint32_t | length                                                                                   |
+| x        | variable length records                                                                  |
+
+#### Record Magic
+
+Each record has vertex indices at minimum, but depending how they describe the geometric shape they may have more data. This is
+encoded in the magic byte's least significant 4 bits. The number of vertices is encoded int the magic's most significant 4 bits.
+
+| Magic bit | Description                                                   |
+|-----------|---------------------------------------------------------------|
+| 0         | texture coordinate index in the record                        |
+| 1         | normal vector index in the record                             |
+| 2-3       | reserved for future use, must be zero                         |
+| 4-7       | number of points int this shape (3 = triangle, 4 = quad, ...) |
+
+Please note that the file format is capable of storing points, lines, triangles, quads and other polygons up to 15 sides, however
+the [importer library](https://gitlab.com/bztsrc/model3d/blob/master/m3d.h) only supports the most common triangle meshes for now.
+
+| Magic bit | Description                                                   |
+|-----------|---------------------------------------------------------------|
+| 0-3       | property (0 - material)                                       |
+| 4-7       | must be zero                                                  |
+
+Records with zero vertices are special records, which set particular properties. Subsequent shapes are all expected to have the
+same property that these records set (currently only material). The property's value follows the magic byte, and its size depends
+on the property's type.
+
+#### Special Records
+
+| Type    | Description             |
+|---------|-------------------------|
+| uint8_t | magic 0, use material   |
+| si_t    | offset to the string table, name of the material |
+
+The magic 0 encodes the material. 0 offset means no material, revert to vertex colors. Model 3D files may refer to undefined
+materials (material name without a corresponding MTRL chunk), in which case it is the loader's responsibility to load a material
+library from another Model 3D file which only contains material definitions.
+
+#### Polygon Data Records
+
+For convenience, here are the record formats written out for triangle meshes:
+
+| Type    | Description                            |
+|---------|----------------------------------------|
+| uint8_t | magic 48, simple triangle              |
+| vi_t    | vertex index                           |
+| vi_t    | vertex index                           |
+| vi_t    | vertex index                           |
+
+| Type    | Description                            |
+|---------|----------------------------------------|
+| uint8_t | magic 49, triangle with UV coordinates |
+| vi_t    | vertex index                           |
+| ti_t    | texture coordinate index               |
+| vi_t    | vertex index                           |
+| ti_t    | texture coordinate index               |
+| vi_t    | vertex index                           |
+| ti_t    | texture coordinate index               |
+
+| Type    | Description                            |
+|---------|----------------------------------------|
+| uint8_t | magic 50, triangle with normal vectors |
+| vi_t    | vertex index                           |
+| vi_t    | vertex index of normal vector          |
+| vi_t    | vertex index                           |
+| vi_t    | vertex index of normal vector          |
+| vi_t    | vertex index                           |
+| vi_t    | vertex index of normal vector          |
+
+| Type    | Description                            |
+|---------|----------------------------------------|
+| uint8_t | magic 51, triangle with UV and normal  |
+| vi_t    | vertex index                           |
+| ti_t    | texture coordinate index               |
+| vi_t    | vertex index of normal vector          |
+| vi_t    | vertex index                           |
+| ti_t    | texture coordinate index               |
+| vi_t    | vertex index of normal vector          |
+| vi_t    | vertex index                           |
+| ti_t    | texture coordinate index               |
+| vi_t    | vertex index of normal vector          |
+
+## Actions and Animations
+
+Animation frames are optional chunks, and can be present only if there's also a skeleton chunk present. There can be more
+animation chunks, each describing frames for a particular motion (called action). For example a 3D model of a human face can have
+many chunks with different mouth positions, one for each sound, one for blinking etc. Likewise, a game can use more action chunks,
+one for walking, one for attacking, one for dying etc.
+
+| Type     | Description                                                     |
+|----------|-----------------------------------------------------------------|
+| uint32_t | magic 'ACTN'                                                    |
+| uint32_t | length                                                          |
+| si_t     | offset to the string table, name of the action (animation)      |
+| uint16_t | number of frames                                                |
+| uint32_t | overall animation duration in millisecond (1/1000 second units) |
+| x        | several fixed length records                                    |
+
+### Frames
+
+Each frame starts with the timestamp and the number of modified bones on that frame. The size of the counter is defined in the
+header.
+
+| Type     | Description                   |
+|----------|-------------------------------|
+| uint32_t | msec timestamp                |
+| fi_t     | number of modified bones (N)  |
+
+This is followed by (N) fixed length records.
+
+| Type     | Description                   |
+|----------|-------------------------------|
+| bi_t     | bone index                    |
+| vi_t     | bone position                 |
+| vi_t     | bone orientation              |
+
+First you start from the bind-pose skeleton (see BONE chunk). Each frame describes an animation-pose skeleton compared to the
+previous skeleton. So the first frame describe modified bone geometry as compared to the bind-pose skeleton. The second frame
+describes what's modified compared to the first frame's skeleton, the third frame what's modificed compared to the second
+skeleton etc.
+
+Using the engine's required FPS and the duration information, bone positions for missing frames have to be generated by
+linear interpolating the coordinates, and sprial interpolating the orientation.
+
+The frames are not necessarily sampled at regular intervals of the motion. For example if the animation lasts 10 seconds
+(duration 10000), and there are 3 frames in the chunk, at 0, 3000 and 10000 msecs, then to calculate the skeleton at 5000
+you'll need the animation-pose skeleton at 3000 and at 10000, and interpolate between the two at 2/7.
+
+Another example, the first frame is at 6000, and you need the skeleton at 5000. Then you take the bind-pose skeleton (using it
+as an animation-pose skeleton at 0) and the animation-pose skeleton at 6000, and interpolate at 5/6.
+
+It is possible to store only animations in a Model 3D file, however VRTS and BONE chunks must exists in that file too.
+
+## Inlined Assets
+
+Normally texture name refers to an external file, but with these chunks it's possible to embed assets in models, which is
+desirable for model distribution. This chunk is optional, and may appear several times.
+
+| Type     | Description                                                                   |
+|----------|-------------------------------------------------------------------------------|
+| uint32_t | magic 'ASET'                                                                  |
+| uint32_t | length                                                                        |
+| si_t     | offset to the string table, asset name or identifier                          |
+| x        | inlined texture script or image                                               |
+
+When the asset is generated using mathematical formulas, then the identifier must end in the corresponding script extension
+(.lua, .cxc, .cxb, .cxs etc.). For PNG, the extension is omited. A texture should be looked for on the file system as
+"(identifier).png", "(identifier)", and then fall back to the inlined version if those not found. Other image formats are
+deliberately not supported: PNG has a very efficient compression rate, and it supports 32 bit RGBA, 16 bit and 8 bit
+grayscale. Also decoder is embedded in the .m3d library.
+
+## End Chunk
+
+This is a unique chunk, and unconventional as it has no length field.
+
+| Type      | Description               |
+|-----------|---------------------------|
+| uint32_t  | magic 'OMD3'              |

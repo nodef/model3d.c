@@ -1,0 +1,692 @@
+/*
+ * m3dconv/dump.h
+ *
+ * Copyright (C) 2019 bzt (bztsrc@gitlab)
+ *
+ * Permission is hereby granted, free of charge, to any person
+ * obtaining a copy of this software and associated documentation
+ * files (the "Software"), to deal in the Software without
+ * restriction, including without limitation the rights to use, copy,
+ * modify, merge, publish, distribute, sublicense, and/or sell copies
+ * of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be
+ * included in all copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+ * EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+ * MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+ * NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT
+ * HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+ * WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+ * DEALINGS IN THE SOFTWARE.
+ *
+ * @brief dump a Model 3D (file or in-memory) to stdout
+ * https://gitlab.com/bztsrc/model3d
+ *
+ */
+
+/**
+ * Dump and validate binary model file byte-by-byte
+ */
+int dump_file(unsigned char *data, unsigned int size, int dump)
+{
+    unsigned char *out = NULL, *end = NULL, *chend, weights[8];
+    char *str;
+    static char *cn[] = { "int8_t", "int16_t", "float", "double" };
+    static char *in[] = { "uint8_t", "uint16_t", "uint32_t", "(none)" };
+    static char *pf[] = { "color ", "uint8 ", "uint16", "uint32", "float ", "map   " };
+    unsigned int len, vc_s, vi_s, si_s, ci_s, ti_s, bi_s, nb_s, sk_s, fi_s, *cmap = NULL;
+    int i, j, k, l, d;
+
+    if(!data || !size) return 1;
+    if(M3D_CHUNKMAGIC(data, '3','D','M','O')) {
+        printf("Model 3D File Header\n"
+            "  Magic:  3DMO\n"
+            "  Length: %d\n"
+            "  Data:   %scompressed", ((m3dchunk_t*)data)->length, M3D_CHUNKMAGIC(data + 8, 'H','E','A','D') ?
+                "un":"stream ");
+        if(!M3D_CHUNKMAGIC(data + 8, 'H','E','A','D')) {
+            stbi__g_failure_reason = "Corrupt file";
+            end = (unsigned char *)stbi_zlib_decode_malloc_guesssize_headerflag((const char*)data+8,
+                ((m3dchunk_t*)data)->length-8, 16384, (int*)&size, 1);
+            if(!end || !size || !M3D_CHUNKMAGIC(end, 'H','E','A','D')) {
+                fprintf(stderr, "m3dconv: uncompression error: %s\n", stbi__g_failure_reason);
+                return 1;
+            }
+            printf(" (inflated %d bytes)", size + 8);
+            data = end;
+        } else {
+            data += 8;
+            size -= 8;
+        }
+        printf("\n\n");
+
+        end = data + size;
+        while(data < end) {
+            if(M3D_CHUNKMAGIC(data, 'O','M','D','3')) {
+                printf("End Chunk\n  Magic: OMD3\n\n");
+                if(data + 4 < end) { fprintf(stderr, "ERROR: Garbage at the end of the file\n"); return 1; }
+                break;
+            }
+
+            out = data + 8;
+            len = *((uint32_t*)(data + 4));
+            if(len < 8) {
+                fprintf(stderr, "ERROR: Invalid %c%c%c%c chunk length %d\n",data[0],data[1],data[2],data[3],len);
+                return 1;
+            }
+
+            if(M3D_CHUNKMAGIC(data, 'H','E','A','D')) {
+                printf("Model Header Chunk\n  Magic:   HEAD\n"
+                    "  Length:  %d\n"
+                    "  Scale:   %g meter(s)\n"
+                    "  Types:   0x%08x\n",
+                    ((m3dhdr_t*)data)->length, ((m3dhdr_t*)data)->scale, ((m3dhdr_t*)data)->types);
+                i = ((m3dhdr_t*)data)->types;
+                vc_s = 1 << ((i >> 0) & 3);  /* vertex coordinate size */
+                vi_s = 1 << ((i >> 2) & 3);  /* vertex index size */
+                si_s = 1 << ((i >> 4) & 3);  /* string offset size */
+                ci_s = 1 << ((i >> 6) & 3);  /* color index size */
+                ti_s = 1 << ((i >> 8) & 3);  /* tmap index size */
+                bi_s = 1 << ((i >>10) & 3);  /* bone index size */
+                nb_s = 1 << ((i >>12) & 3);  /* number of bones per vertex */
+                sk_s = 1 << ((i >>14) & 3);  /* skin index size */
+                fi_s = 1 << ((i >>16) & 3);  /* frame counter size */
+
+                if(dump > 1) {
+                    printf("    vc_t %d %-10s (vertex coordinate)\n", i & 3, cn[i & 3]); i >>= 2;
+                    printf("    vi_t %d %-10s (vertex index)\n", i & 3, in[i & 3]); i >>= 2;
+                    printf("    si_t %d %-10s (string offset)\n", i & 3, in[i & 3]); i >>= 2;
+                    printf("    ci_t %d %-10s (color index)\n", i & 3, in[i & 3]); i >>= 2;
+                    printf("    ti_t %d %-10s (texture uv index)\n", i & 3, in[i & 3]); i >>= 2;
+                    printf("    bi_t %d %-10s (bone index)\n", i & 3, in[i & 3]); i >>= 2;
+                    printf("    nb_t %d %d/vertex   (number of bones per vertex)\n", i & 3, nb_s); i >>= 2;
+                    printf("    sk_t %d %-10s (skin index)\n", i & 3, in[i & 3]); i >>= 2;
+                    printf("    fi_t %d %-10s (frame counter)\n", i & 3, in[i & 3]); i >>= 2;
+                }
+                if(data[((m3dhdr_t*)data)->length - 1]) { fprintf(stderr, "ERROR: Bad chunk size\n"); return 1; }
+                out = data + sizeof(m3dhdr_t);
+                chend = data + ((m3dhdr_t*)data)->length;
+                str = (char*)out;
+                printf("  Model:   '%s'\n", out);
+                out += strlen((char*)out) + 1;
+                printf("  License: '%s'\n", out);
+                out += strlen((char*)out) + 1;
+                printf("  Author:  '%s'\n", out);
+                out += strlen((char*)out) + 1;
+                if(dump > 1) {
+                    printf("  Description:\n%s\n  String Table:\n", out);
+                    out += strlen((char*)out) + 1;
+                    while(out < chend) {
+                        printf(si_s == 1 ? "    %02x. '%s'\n" : (si_s == 2 ? "    %04x. '%s'\n" : "    %08x. '%s'\n"),
+                        (uint32_t)((uint64_t)out - (uint64_t)data - 16), out);
+                        out += strlen((char*)out) + 1;
+                    }
+                    if(out != chend) { fprintf(stderr, "ERROR: Bad string table size\n"); return 1; }
+                }
+                printf("\n");
+            } else
+
+            if(M3D_CHUNKMAGIC(data, 'C','M','A','P')) {
+                cmap = (uint32_t*)out;
+                printf("Color Map Chunk\n  Magic:  CMAP\n"
+                    "  Length: %d\n",
+                    ((m3dhdr_t*)data)->length);
+                if(ci_s >= 4) { fprintf(stderr, "ERROR: There should be no color map\n"); }
+                if(((m3dhdr_t*)data)->length & 3) { fprintf(stderr, "ERROR: Bad chunk size\n"); return 1; }
+                if(dump > 1) {
+                    printf("  Data:  ");
+                    for(i = 0; i < (int)(((m3dhdr_t*)data)->length/4) - 2; i++, out += 4)
+                        printf(" #%08x", *((uint32_t*)out));
+                    printf("\n");
+                }
+                printf("\n");
+            } else
+
+            if(M3D_CHUNKMAGIC(data, 'T','M','A','P')) {
+                printf("Texture Map Chunk\n  Magic:  TMAP\n"
+                    "  Length: %d\n",
+                    ((m3dhdr_t*)data)->length);
+                i = 2 * vc_s;
+                j = (((m3dhdr_t*)data)->length-8)/i;
+                if(dump == 2) printf("  NumUV: %d, reclen %d (use -ddd to dump all)\n", j, i);
+                if((unsigned int)j*i != (((m3dhdr_t*)data)->length-8))
+                    { fprintf(stderr, "ERROR: Bad chunk size\n"); return 1; }
+                if(dump > 2) {
+                    for(i = 0; i < (int)((((m3dhdr_t*)data)->length - 8)/(2*vc_s)); i++) {
+                        printf("  %5d. ", i);
+                        switch(vc_s) {
+                            case 1:
+                                printf("%02x (u=%2g) %02x (u=%2g) ",
+                                    out[0], (float)((int8_t)out[0]) / 255,
+                                    out[1], (float)((int8_t)out[1]) / 255);
+                                out += 2;
+                            break;
+                            case 2:
+                                printf("%04x (u=%2g) %04x (v=%2g) ",
+                                    *((int16_t*)(out+0)), (float)(*((int16_t*)(out+0))) / 65535,
+                                    *((int16_t*)(out+2)), (float)(*((int16_t*)(out+2))) / 65535);
+                                out += 4;
+                            break;
+                            case 4:
+                                printf("%08x (u=%2g) %08x (v=%2g) ",
+                                    *((int32_t*)(out+0)), *((float*)(out+0)),
+                                    *((int32_t*)(out+4)), *((float*)(out+4)));
+                                out += 8;
+                            break;
+                            case 8:
+                                printf("(u=%2g) (v=%2g)", *((double*)(out+0)), *((double*)(out+8)));
+                                out += 16;
+                            break;
+                        }
+                        printf("\n");
+                    }
+                }
+                printf("\n");
+            } else
+
+            if(M3D_CHUNKMAGIC(data, 'V','R','T','S')) {
+                chend = data + ((m3dhdr_t*)data)->length;
+                printf("Vertex Chunk\n  Magic:  VRTS\n"
+                    "  Length: %d\n",
+                    ((m3dhdr_t*)data)->length);
+                if(ci_s < 4 && !cmap) { fprintf(stderr, "ERROR: there should be a color map\n"); }
+                i = 4*vi_s + (ci_s!=8 ? ci_s : 0) + (sk_s!=8 ? sk_s : 0);
+                j = (((m3dhdr_t*)data)->length-8)/i;
+                if(dump == 2) printf("  Numvertex: %d, reclen %d (use -ddd to dump all)\n", j, i);
+                if((unsigned int)(j*i) != (((m3dhdr_t*)data)->length-8)) { fprintf(stderr, "ERROR: Bad chunk size\n"); return 1; }
+                if(dump > 2) {
+                    for(i = 0; out < chend && i < j; i++) {
+                        printf("  %5d. ", i);
+                        switch(vc_s) {
+                            case 1:
+                                printf("%02x (x=%2g) %02x (y=%2g) %02x (z=%2g) %02x (w=%2g) ",
+                                    out[0], (float)((int8_t)out[0]) / 127,
+                                    out[1], (float)((int8_t)out[1]) / 127,
+                                    out[2], (float)((int8_t)out[2]) / 127,
+                                    out[3], (float)((int8_t)out[3]) / 127);
+                                out += 4;
+                            break;
+                            case 2:
+                                printf("%04x (x=%2g) %04x (y=%2g) %04x (z=%2g) %04x (w=%2g) ",
+                                    *((int16_t*)(out+0)), (float)(*((int16_t*)(out+0))) / 32767,
+                                    *((int16_t*)(out+2)), (float)(*((int16_t*)(out+2))) / 32767,
+                                    *((int16_t*)(out+4)), (float)(*((int16_t*)(out+4))) / 32767,
+                                    *((int16_t*)(out+6)), (float)(*((int16_t*)(out+6))) / 32767);
+                                out += 8;
+                            break;
+                            case 4:
+                                printf("%08x (x=%2g) %08x (y=%2g) %08x (z=%2g) %08x (w=%2g) ",
+                                    *((int32_t*)(out+0)), *((float*)(out+0)),
+                                    *((int32_t*)(out+4)), *((float*)(out+4)),
+                                    *((int32_t*)(out+8)), *((float*)(out+8)),
+                                    *((int32_t*)(out+12)), *((float*)(out+12)));
+                                out += 16;
+                            break;
+                            case 8:
+                                printf("(x=%2g) (y=%2g) (z=%2g) (w=%2g) ",
+                                    *((double*)(out+0)), *((double*)(out+8)),
+                                    *((double*)(out+16)), *((double*)(out+24)));
+                                out += 32;
+                            break;
+                        }
+                        switch(ci_s) {
+                            case 1: printf("%02x (#%08x) ", out[0], cmap ? cmap[out[0]] : 0); out++; break;
+                            case 2: printf("%04x (#%08x) ", *((uint16_t*)out), cmap ? cmap[*((uint16_t*)out)] : 0); out += 2; break;
+                            case 4: printf("%08x (#%08x) ", *((uint32_t*)out), *((uint32_t*)out)); out += 4; break;
+                        }
+                        switch(sk_s) {
+                            case 1: printf("%02x (skin=%d) ", out[0], (int8_t)out[0]); out++; break;
+                            case 2: printf("%04x (skin=%d) ", *((uint16_t*)out), *((int16_t*)out)); out += 2; break;
+                            case 4: printf("%08x (skin=%d) ", *((uint32_t*)out), *((int32_t*)out)); out += 4; break;
+                        }
+                        printf("\n");
+                    }
+                    if(out != chend) { fprintf(stderr, "ERROR: Bad chunk size\n"); return 1; }
+                }
+                printf("\n");
+            } else
+
+            if(M3D_CHUNKMAGIC(data, 'B','O','N','E')) {
+                chend = data + ((m3dhdr_t*)data)->length;
+                k = 0;
+                switch(bi_s) {
+                    case 1: k = out[0]; out++; break;
+                    case 2: k = *((uint16_t*)out); out += 2; break;
+                    case 4: k = *((uint32_t*)out); out += 4; break;
+                }
+                l = 0;
+                switch(sk_s) {
+                    case 1: l = out[0]; out++; break;
+                    case 2: l = *((uint16_t*)out); out += 2; break;
+                    case 4: l = *((uint32_t*)out); out += 4; break;
+                }
+                printf("Skeleton Chunk\n  Magic:  BONE\n"
+                    "  Length: %d\n"
+                    "  #Bones: %d\n"
+                    "  #Skins: %d\n",
+                    ((m3dhdr_t*)data)->length, k, l);
+                if(bi_s >= 4 || sk_s >= 4) { fprintf(stderr, "ERROR: there should be no skeleton\n"); }
+                if(((m3dhdr_t*)data)->length < 8 + k*(bi_s + si_s + 2*vi_s) + l*bi_s)
+                    { fprintf(stderr, "ERROR: Bad chunk size\n"); return 1; }
+                if(dump > 1) {
+                    printf("    Bone Hierarchy\n");
+                    for(i = 0; i < k; i++) {
+                        printf("  %5d. ", i);
+                        switch(bi_s) {
+                            case 1: printf("%02x (parent=%d) ", out[0], (int8_t)out[0]); out++; break;
+                            case 2: printf("%04x (parent=%d) ", *((uint16_t*)out), *((int16_t*)out)); out += 2; break;
+                            case 4: printf("%08x (parent=%d) ", *((uint32_t*)out), *((int32_t*)out)); out += 4; break;
+                        }
+                        j = 0;
+                        switch(si_s) {
+                            case 1: j = out[0]; out++; break;
+                            case 2: j = *((uint16_t*)out); out += 2; break;
+                            case 4: j = *((uint32_t*)out); out += 4; break;
+                        }
+                        printf(si_s == 1 ? "%02x '%s' " : (si_s == 2 ? "%04x '%s' " : "%08x '%s' "),
+                            j, j ? str + j : "");
+                        switch(vi_s) {
+                            case 1: printf("%02x (pos=%d) ", out[0], (int8_t)out[0]); out++; break;
+                            case 2: printf("%04x (pos=%d) ", *((uint16_t*)out), *((int16_t*)out)); out += 2; break;
+                            case 4: printf("%08x (pos=%d) ", *((uint32_t*)out), *((int32_t*)out)); out += 4; break;
+                        }
+                        switch(vi_s) {
+                            case 1: printf("%02x (ori=%d) ", out[0], (int8_t)out[0]); out++; break;
+                            case 2: printf("%04x (ori=%d) ", *((uint16_t*)out), *((int16_t*)out)); out += 2; break;
+                            case 4: printf("%08x (ori=%d) ", *((uint32_t*)out), *((int32_t*)out)); out += 4; break;
+                        }
+                        printf("\n");
+                    }
+                    printf("    Skin (bone id and weight pairs for vertices)\n");
+                    for(i = 0; i < l && out < chend; i++) {
+                        printf("  %5d.", i);
+                        memcpy(&weights, out, nb_s);
+                        if(nb_s == 1) {
+                            printf(" (implicit w=1.0) ");
+                            weights[0] = 255;
+                        } else
+                            for(j = 0; j < (int)nb_s; j++) { printf(" %02x (w=%g) ", out[0], ((float)(out[0])) / 255); out++; }
+                        for(j = 0; j < (int)nb_s && weights[j]; j++) {
+                            switch(bi_s) {
+                                case 1: printf("%02x (bone=%d) ", out[0], out[0]); out++; break;
+                                case 2: printf("%04x (bone=%d) ", *((uint16_t*)out), *((uint16_t*)out)); out += 2; break;
+                                case 4: printf("%08x (bone=%d) ", *((uint32_t*)out), *((uint32_t*)out)); out += 4; break;
+                            }
+                        }
+                        printf("\n");
+                    }
+                    if(i != l || out != chend) { fprintf(stderr, "ERROR: Bad chunk size\n"); return 1; }
+                }
+                printf("\n");
+            } else
+
+            if(M3D_CHUNKMAGIC(data, 'M','T','R','L')) {
+                chend = data + ((m3dhdr_t*)data)->length;
+                i = 0;
+                switch(si_s) {
+                    case 1: i = out[0]; out++; break;
+                    case 2: i = *((uint16_t*)out); out += 2; break;
+                    case 4: i = *((uint32_t*)out); out += 4; break;
+                }
+                printf("Material Definiton Chunk\n  Magic:  MTRL\n"
+                    "  Length: %d\n"
+                    "  Name:   ",
+                    ((m3dhdr_t*)data)->length);
+                if(dump > 1)
+                    printf(si_s == 1 ? "%02x " : (si_s == 2 ? "%04x " : "%08x "), i);
+                printf("'%s'\n", i ? str + i : "");
+                if(((m3dhdr_t*)data)->length < 8 + si_s + 2) { fprintf(stderr, "ERROR: Bad chunk size\n"); return 1; }
+                if(dump > 1) {
+                    while(out < chend) {
+                        for(i = 0, j = 256; i < (int)(sizeof(m3d_propertytypes)/sizeof(m3d_propertytypes[0])); i++)
+                            if(m3d_propertytypes[i].id == out[0] ||
+                                m3d_propertytypes[i].id + 128 == out[0]) { j = i; break; }
+                        if(j == 256) { printf("    %02x unknown property?\n", out[0]); break; }
+                        k = out[0] >= 128 ? m3dpf_map : m3d_propertytypes[j].format;
+                        printf("    %02x m3dpf_%s m3dp_%s%-4s%s ", out[0], pf[k], out[0] >= 128 ? "map_" : "",
+                            m3d_propertytypes[j].key, out[0] >= 128 ? "" : "    ");
+                        out++;
+                        switch(k) {
+                            case m3dpf_color:
+                                switch(ci_s) {
+                                    case 1: printf("%02x (#%08x)", out[0], cmap[out[0]]); out++; break;
+                                    case 2: printf("%04x (#%08x)", *((uint16_t*)out), cmap[*((uint16_t*)out)]); out += 2; break;
+                                    case 4: printf("%08x (#%08x)", *((uint32_t*)out), *((uint32_t*)out)); out += 4; break;
+                                }
+                            break;
+                            case m3dpf_uint8: printf("%02x (%d)", out[0], out[0]); out++; break;
+                            case m3dpf_uint16: printf("%04x (%d)", *((uint16_t*)out), *((uint16_t*)out)); out += 2; break;
+                            case m3dpf_uint32: printf("%08x (%d)", *((uint32_t*)out), *((uint32_t*)out)); out += 4; break;
+                            case m3dpf_float: printf("%08x (%g)", *((uint32_t*)out), *((float*)out)); out += 4; break;
+                            case m3dpf_map:
+                                l = 0;
+                                switch(si_s) {
+                                    case 1: l = out[0]; out++; break;
+                                    case 2: l = *((uint16_t*)out); out += 2; break;
+                                    case 4: l = *((uint32_t*)out); out += 4; break;
+                                }
+                                printf(si_s == 1 ? "%02x '%s'" : (si_s == 2 ? "%04x '%s'" : "%08x '%s'"),
+                                    l, l ? str + l : "");
+                            break;
+                        }
+                        printf("\n");
+                    }
+                    if(out != chend) { fprintf(stderr, "ERROR: Bad chunk size\n"); return 1; }
+                }
+                printf("\n");
+            } else
+
+            if(M3D_CHUNKMAGIC(data, 'P','R','O','C')) {
+                i = 0;
+                switch(si_s) {
+                    case 1: i = out[0]; out++; break;
+                    case 2: i = *((uint16_t*)out); out += 2; break;
+                    case 4: i = *((uint32_t*)out); out += 4; break;
+                }
+                printf("Procedural Surface Chunk\n  Magic:  PROC\n"
+                    "  Length: %d\n"
+                    "  Script: ",
+                    ((m3dhdr_t*)data)->length);
+                if(dump > 1)
+                    printf(si_s == 1 ? "%02x " : (si_s == 2 ? "%04x " : "%08x "), i);
+                printf("'%s'\n", i ? str + i : "");
+                if(((m3dhdr_t*)data)->length != 8 + si_s) { fprintf(stderr, "ERROR: Bad chunk size\n"); return 1; }
+                printf("\n");
+            } else
+
+            if(M3D_CHUNKMAGIC(data, 'M','E','S','H')) {
+                chend = data + ((m3dhdr_t*)data)->length;
+                printf("Polygon Mesh Chunk\n  Magic:  MESH\n"
+                    "  Length: %d\n",
+                    ((m3dhdr_t*)data)->length);
+                if(((m3dhdr_t*)data)->length < 9 + 3 * vi_s) { fprintf(stderr, "ERROR: Bad chunk size\n"); return 1; }
+                if(dump > 1) {
+                    d = 0;
+                    for(i = 0; out < chend; i++) {
+                        if(dump>2)printf("  %5d. %02x", i, out[0]);
+                        if(!out[0]) {
+                            out++;
+                            l = 0;
+                            switch(si_s) {
+                                case 1: l = out[0]; out++; break;
+                                case 2: l = *((uint16_t*)out); out += 2; break;
+                                case 4: l = *((uint32_t*)out); out += 4; break;
+                            }
+                            printf("   use material ");
+                            printf(si_s == 1 ? "%02x " : (si_s == 2 ? "%04x " : "%08x "), l);
+                            printf("'%s'\n", l ? str + l : "");
+                        } else {
+                            d++;
+                            k = *out++;
+                            l = k >> 4;
+                            if(dump>2)printf(" (edge=%d%s%s) { ", l, k & 1 ? ",uv" : "", k & 2 ? ",n" : "");
+                            for(j = 0; j < l; j++) {
+                                if(dump > 2) {
+                                    if(j) printf(", ");
+                                    switch(vi_s) {
+                                        case 1: printf("%02x (p=%d)", out[0], (int8_t)out[0]); out++; break;
+                                        case 2: printf("%04x (p=%d)", *((uint16_t*)out), *((int16_t*)out)); out += 2; break;
+                                        case 4: printf("%08x (p=%d)", *((uint32_t*)out), *((int32_t*)out)); out += 4; break;
+                                    }
+                                } else out += vi_s;
+                                if(k & 1) {
+                                    if(dump > 2) {
+                                        switch(ti_s) {
+                                            case 1: printf(" %02x (uv=%d)", out[0], (int8_t)out[0]); out++; break;
+                                            case 2: printf(" %04x (uv=%d)", *((uint16_t*)out), *((int16_t*)out)); out += 2; break;
+                                            case 4: printf(" %08x (uv=%d)", *((uint32_t*)out), *((int32_t*)out)); out += 4; break;
+                                        }
+                                    } else if(ti_s != 8) out += ti_s;
+                                }
+                                if(k & 2) {
+                                    if(dump > 2) {
+                                        switch(vi_s) {
+                                            case 1: printf(" %02x (n=%d)", out[0], (int8_t)out[0]); out++; break;
+                                            case 2: printf(" %04x (n=%d)", *((uint16_t*)out), *((int16_t*)out)); out += 2; break;
+                                            case 4: printf(" %08x (n=%d)", *((uint32_t*)out), *((int32_t*)out)); out += 4; break;
+                                        }
+                                    } else out += vi_s;
+                                }
+                            }
+                            if(dump > 2) printf("\n");
+                        }
+                    }
+                    if(dump == 2) printf("  NumFace %d (use -ddd to dump all)\n", d);
+                    if(out != chend) { fprintf(stderr, "ERROR: Bad chunk size\n"); return 1; }
+                }
+                printf("\n");
+            } else
+
+            if(M3D_CHUNKMAGIC(data, 'A','C','T','N')) {
+                chend = data + ((m3dhdr_t*)data)->length;
+                i = 0;
+                switch(si_s) {
+                    case 1: i = out[0]; out++; break;
+                    case 2: i = *((uint16_t*)out); out += 2; break;
+                    case 4: i = *((uint32_t*)out); out += 4; break;
+                }
+                j = *((uint16_t*)out); out += 2;
+                d = *((uint32_t*)out); out += 4;
+                printf("Action Chunk\n  Magic:    ACTN\n"
+                    "  Length:   %d\n"
+                    "  Name:     ",
+                    ((m3dhdr_t*)data)->length);
+                if(dump > 1)
+                    printf(si_s == 1 ? "%02x " : (si_s == 2 ? "%04x " : "%08x "), i);
+                printf("'%s'\n"
+                    "  #Frames:  %d\n"
+                    "  Duration: %g sec\n",  i ? str + i : "", j, ((float)d)/1000);
+                if(bi_s >= 4 || fi_s >= 4) { fprintf(stderr, "ERROR: there should be no action chunk\n"); }
+                if(((m3dhdr_t*)data)->length < 8 + si_s + 6 + j * (4 + fi_s + 2 * vi_s))
+                    { fprintf(stderr, "ERROR: Bad chunk size\n"); return 1; }
+                if(dump > 1) {
+                    for(i = 0; i < j; i++) {
+                        l = *((uint32_t*)out); out += 4;
+                        k = 0;
+                        switch(fi_s) {
+                            case 1: k = out[0]; out++; break;
+                            case 2: k = *((uint16_t*)out); out += 2; break;
+                            case 4: k = *((uint32_t*)out); out += 4; break;
+                        }
+                        printf("    Frame #%d at %08x (%g sec) ", i+1, l, ((float)l)/1000);
+                        printf(fi_s == 1 ? "%02x " : (fi_s == 2 ? "%04x " : "%08x "), k);
+                        printf("(%d transforms)\n", k);
+                        if(l > d) { fprintf(stderr, "ERROR: invalid frame timestamp\n"); return 1; }
+                        if(k == 0 || out + k * (fi_s + 2 * vi_s) > chend)
+                            { fprintf(stderr, "ERROR: invalid number of transforms\n"); return 1; }
+                        for(l = 0; l < k; l++) {
+                            printf("      ");
+                            switch(fi_s) {
+                                case 1: printf("%02x (bone=%d) ", out[0], out[0]); out++; break;
+                                case 2: printf("%04x (bone=%d) ", *((uint16_t*)out), *((uint16_t*)out)); out += 2; break;
+                                case 4: printf("%08x (bone=%d) ", *((uint32_t*)out), *((uint32_t*)out)); out += 4; break;
+                            }
+                            switch(vi_s) {
+                                case 1:
+                                    printf("%02x (pos=%d) ", out[0], out[0]); out++;
+                                    printf("%02x (ori=%d)\n", out[0], out[0]); out++;
+                                break;
+                                case 2:
+                                    printf("%04x (pos=%d) ", *((uint16_t*)out), *((uint16_t*)out)); out += 2;
+                                    printf("%04x (ori=%d)\n", *((uint16_t*)out), *((uint16_t*)out)); out += 2;
+                                break;
+                                case 4:
+                                    printf("%08x (pos=%d) ", *((uint32_t*)out), *((uint32_t*)out)); out += 4;
+                                    printf("%08x (ori=%d)\n", *((uint32_t*)out), *((uint32_t*)out)); out += 4;
+                                break;
+                            }
+                        }
+                    }
+                    if(out != chend) { fprintf(stderr, "ERROR: Bad chunk size\n"); return 1; }
+                }
+                printf("\n");
+            } else
+
+            if(M3D_CHUNKMAGIC(data, 'A','S','E','T')) {
+                i = 0;
+                switch(si_s) {
+                    case 1: i = out[0]; out++; break;
+                    case 2: i = *((uint16_t*)out); out += 2; break;
+                    case 4: i = *((uint32_t*)out); out += 4; break;
+                }
+                printf("Inlined Asset Chunk\n  Magic:  ASET\n"
+                    "  Length: %d\n"
+                    "  Name:   ",
+                    ((m3dhdr_t*)data)->length);
+                if(dump > 1)
+                    printf(si_s == 1 ? "%02x " : (si_s == 2 ? "%04x " : "%08x "), i);
+                printf("'%s'\n", i ? str + i : "");
+                if(((m3dhdr_t*)data)->length < 8 + si_s + 1) { fprintf(stderr, "ERROR: Bad chunk size\n"); return 1; }
+                printf("\n");
+            } else
+                printf("Extra Chunk\n  Magic:  %c%c%c%c\n"
+                    "  Length: %d\n\n",
+                    data[0], data[1], data[2], data[3], ((m3dhdr_t*)data)->length);
+
+            data += len;
+        }
+    } else {
+        fprintf(stderr, "ERROR: not a valid Model 3D binary\n");
+        return 1;
+    }
+    fprintf(stderr, "Model parsed OK.\n");
+    return 0;
+}
+
+/**
+ * Dump in-memory representation
+ */
+void dump_cstruct(m3d_t *model)
+{
+    unsigned int i, j, k, l;
+
+    if(!model) {
+        printf("m3d_load() returned NULL, probably memory allocation error\n");
+        return;
+    }
+    printf("m3d_t = {\n"
+        "  raw:0x%lx, flags:0x%x, errcode:%d,\n"
+        , (uint64_t)model->raw, model->flags, model->errcode);
+    printf("  vc_s:%d, vi_s:%d, si_s:%d, ci_s:%d, ti_s:%d, bi_s:%d, nb_s:%d, sk_s:%d, fi_s:%d\n",
+        model->vc_s, model->vi_s, model->si_s, model->ci_s, model->ti_s,
+        model->bi_s, model->nb_s, model->sk_s, model->fi_s);
+    printf("  name:\"%s\"\n  license:\"%s\"\n  author:\"%s\"\n  desc:\"%s\"\n  scale:%g\n",
+        model->name, model->license, model->author, model->desc, model->scale);
+    printf("  numcmap:%d, cmap:0x%lx,\n  numtmap:%d, tmap:0x%lx,\n  numtexture:%d, texture:0x%lx,\n  numbone:%d, bone:0x%lx,\n",
+        model->numcmap, (uint64_t)model->cmap, model->numtmap, (uint64_t)model->tmap,
+        model->numtexture, (uint64_t)model->texture, model->numbone, (uint64_t)model->bone);
+    printf("  numvertex:%d, vertex:0x%lx,\n  numskin:%d, skin:0x%lx,\n  nummaterial:%d, material:0x%lx,\n"
+        "  numface:%d, face:0x%lx,\n", model->numvertex, (uint64_t)model->vertex, model->numskin, (uint64_t)model->skin,
+        model->nummaterial, (uint64_t)model->material, model->numface, (uint64_t)model->face);
+    printf("  numaction:%d, action:0x%lx,\n  numinlined:%d, inlined:0x%lx,\n  numunknown:%d, unknown:0x%lx\n",
+        model->numaction, (uint64_t)model->action, model->numinlined, (uint64_t)model->inlined,
+        model->numunknown, (uint64_t)model->unknown);
+    printf("}\n\n");
+
+    if(model->numcmap && model->cmap && model->ci_s != 8) {
+        printf("m3d_t.cmap[%d] = {", model->numcmap);
+        for(i = 0; i < model->numcmap; i++) printf("%s0x%08x", i ? ", ":" ", model->cmap[i]);
+        printf(" }\n\n");
+    }
+
+    if(model->numtmap && model->tmap) {
+        printf("m3d_t.tmap[%d] = {", model->numtmap);
+        for(i = 0; i < model->numtmap; i++)
+            printf("%s\n  /* %d. */ { u:%g, v:%g }", i ? ", ":" ", i, model->tmap[i].u, model->tmap[i].v);
+        printf("\n}\n\n");
+    }
+
+    if(model->numvertex && model->vertex) {
+        printf("m3d_t.vertex[%d] = {", model->numvertex);
+        for(i = 0; i < model->numvertex; i++)
+            printf("%s\n  /* %d. */ { x:%g, y:%g, z:%g, w:%g, color:0x%08x, skinid:%d }", i ? ", ":" ", i,
+                model->vertex[i].x, model->vertex[i].y, model->vertex[i].z, model->vertex[i].w,
+                model->vertex[i].color, model->vertex[i].skinid);
+        printf("\n}\n\n");
+    }
+
+    if(model->numface && model->face) {
+        printf("m3d_t.face[%d] = {", model->numface);
+        for(i = 0; i < model->numface; i++)
+            printf("%s\n  { materialid:%d, vertex[3]={%d,%d,%d}, normal[3]={%d,%d,%d}, texcoord[3]={%d,%d,%d} }", i ? ", ":" ",
+                model->face[i].materialid, model->face[i].vertex[0], model->face[i].vertex[1], model->face[i].vertex[2],
+                model->face[i].normal[0], model->face[i].normal[1], model->face[i].normal[2],
+                model->face[i].texcoord[0], model->face[i].texcoord[1], model->face[i].texcoord[2]);
+        printf("\n}\n\n");
+    }
+
+    if(model->numtexture && model->texture) {
+        printf("m3d_t.texture[%d] = {", model->numtexture);
+        for(i = 0; i < model->numtexture; i++)
+            printf("%s\n  /* %d. */ { name:\"%s\", w:%d, h:%d, d:%lx }", i ? ", ":" ", i,
+                model->texture[i].name, model->texture[i].w, model->texture[i].h, (uint64_t)model->texture[i].d);
+        printf("\n}\n\n");
+    }
+
+    if(model->numbone && model->bone) {
+        printf("m3d_t.bone[%d] = {", model->numbone);
+        for(i = 0; i < model->numbone; i++)
+            printf("%s\n  /* %d. */ { parent:%d, name:\"%s\", pos:%d, ori:%d }", i ? ", ":" ", i,
+                model->bone[i].parent, model->bone[i].name, model->bone[i].pos, model->bone[i].ori);
+        printf("\n}\n\n");
+    }
+
+    if(model->numskin && model->skin) {
+        printf("m3d_t.skin[%d] = {", model->numskin);
+        for(i = 0; i < model->numskin; i++) {
+            printf("%s\n  /* %d. */ { boneid[%d] = { ", i ? ", ":" ", i, M3D_NUMBONE);
+            for(j = 0; j < M3D_NUMBONE; j++) printf("%s%d", j ? ", ":" ", model->skin[i].boneid[j]);
+            printf(" }, weight[%d] = {", M3D_NUMBONE);
+            for(j = 0; j < M3D_NUMBONE; j++) printf("%s%g", j ? ", ":" ", model->skin[i].weight[j]);
+            printf(" } }");
+        }
+        printf("\n}\n\n");
+    }
+
+    if(model->nummaterial && model->material) {
+        printf("m3d_t.material[%d] = {", model->nummaterial);
+        for(i = 0; i < model->nummaterial; i++) {
+            printf("%s\n  /* %d. */ { name:\"%s\", numprop:%d, prop[%d] = {", i ? ", ":" ", i,
+                model->material[i].name, model->material[i].numprop, model->material[i].numprop);
+            for(j = 0; j < model->material[i].numprop; j++) {
+                printf("%s\n      { type:%d ", j ? ", ":" ", model->material[i].prop[j].type);
+                for(k = 0, l = 256; k < (int)(sizeof(m3d_propertytypes)/sizeof(m3d_propertytypes[0])); k++)
+                    if(m3d_propertytypes[k].id == model->material[i].prop[j].type ||
+                        m3d_propertytypes[k].id + 128 == model->material[i].prop[j].type) { l = k; break; }
+                if(l == 256) { printf("unknown property? value.num:0x%x }", model->material[i].prop[j].value.num); break; }
+                k = model->material[i].prop[j].type >= 128 ? m3dpf_map : m3d_propertytypes[l].format;
+                printf("m3dp_%s%s, value.", model->material[i].prop[j].type >= 128 ? "map_" : "", m3d_propertytypes[l].key);
+                switch(k) {
+                    case m3dpf_color: printf("color:0x%08x }", model->material[i].prop[j].value.color); break;
+                    case m3dpf_float: printf("fnum:%g }", model->material[i].prop[j].value.fnum); break;
+                    case m3dpf_map: printf("textureid:%d }", model->material[i].prop[j].value.textureid); break;
+                    default: printf("num:%d }", model->material[i].prop[j].value.num); break;
+                }
+            }
+            printf("\n    }\n  }");
+        }
+        printf("\n}\n\n");
+    }
+
+    if(model->numaction && model->action) {
+        printf("m3d_t.action[%d] = {", model->numaction);
+        for(i = 0; i < model->numaction; i++) {
+            printf("%s\n  /* %d. */ { name:\"%s\", durationmsec:%d, numframe:%d, frame[%d] = {", i ? ", ":" ", i,
+                model->action[i].name, model->action[i].durationmsec, model->action[i].numframe, model->action[i].numframe);
+            for(j = 0; j < model->action[i].numframe; j++) {
+                printf("%s\n      { msec:%d, numtransform:%d, transform[%d] = {", j ? ", ":" ", model->action[i].frame[j].msec,
+                    model->action[i].frame[j].numtransform, model->action[i].frame[j].numtransform);
+                for(k = 0; k < model->action[i].frame[j].numtransform; k++)
+                    printf("%s\n          { boneid:%d, pos:%d, ori:%d }", k ? ", ":" ", model->action[i].frame[j].transform[k].boneid,
+                        model->action[i].frame[j].transform[k].pos, model->action[i].frame[j].transform[k].ori);
+                printf("\n        }\n      }");
+            }
+            printf("\n    }\n  }");
+        }
+        printf("\n}\n\n");
+    }
+}

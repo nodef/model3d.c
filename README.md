@@ -1,0 +1,252 @@
+Model 3D File Format
+====================
+
+## Rationale
+
+In the last 30 years or so many file formats were invented to store 3D models. As a result, nowdays many formats are in use, but
+unfortunatelly all of them lack one or more key features, and neither of them can be used to store a single 3D model conveniently.
+Either they are too simple (only capable of storing static models, like .OBJ, .PLY, .STL etc.) or highly overcomplicated to store
+entire scenes with multiple models and huge pile of unnecessary info (like .BLEND, .DAE, .X3D, .glTF, .FBX etc. Of course those
+additional lightning, camera, physics etc. info are only unnecessary if you're just interested in loading a model, like in a game
+engine for example). Also existing scene formats are often utilize a highly uneffective storage representation which makes them
+inefficient for model distribution (yes, that clearly stands for .glTF too, despite the fact they claim otherwise). Also the most
+useful formats are poorly documented or proprietary (like .BLEND, .B3D, .PBX, .MAX, etc.), so it is questionable if one can use
+those in their projects at all and if so, how. Yes there are libraries to come around some of these obsticles, but most importantly
+they do not solve the issue of missing capabilities nor distribution compactness in file formats, and they often introduce
+unnecessarity complexities to the build-environment (like the .FBX SDK for example).
+
+[This Model 3D format](https://gitlab.com/bztsrc/model3d/blob/master/docs/m3d_format.md) was designed to address all of the
+shortcomings of the existing current formats, so that it can became a truely universal 3D model container and ease all developer's
+and model designer's minds, while being easy on network traffic at the same time:
+
+### Features
+
+ - it is freely usable, MIT licensed (unlike .PBX, .MAX or .C4D)
+ - stores exactly one model with all its aspects, but nothing else (unlike .FBX, .X3D, .BLEND)
+ - has the biggest information density of all the formats (a cube can be stored in as little as 87 bytes)
+ - can store huge number of vertices in magnitude of billions (unlike .3DS)
+ - can store color maps as well as texture maps and materials
+ - can store inlined textures (ideal for model distribution)
+ - can store precise normal vectors, not just smoothing groups (unlike .3DS)
+ - can store polygon mesh, procedural surfaces and procedural textures*
+ - can store skeleton based animations (unlike .MD3, which uses vertex morph only, or .MD5 which has separate files for anims)
+ - can store actions, several named animation frames within the same file
+ - can store model with absolute scaling factor (is there any format that can do that?)
+ - utilizes engine agnostic data structure, focuses on storing what's relevant for the model representation, not for any engine
+ - supports material libraries in separate files if needed (using the same format)
+ - expandable in nature, additional information can be easily added if needed without breaking compatibility with other applications
+ - flexible data types (similar to .PLY, but much simpler, coordinates precision in *int8_t* to *double*)
+ - compact file size, damn easy to interpret without third-party libraries** (~80 SLoC see below, unlike .FBX, .X3D, .glTF or .X)
+ - also has an ASCII representation for easy debugging (unlike .BLEND or .B3D, similar to .OBJ)
+ - the SDK follows the K.I.S.S. principle, MIT licensed, easy to integrate into any project
+
+(* - you provide a script interpreter callback for the SDK, so you can [use any scripting language](https://gitlab.com/bztsrc/model3d/blob/master/docs/procedural.md) you like, eg. Lua, Python, whatever)
+
+(** - the model's data may be stream compressed, however a) this is optional, and b) the SDK has a built-in decompressor. You won't
+need any third-party libraries to use the SDK, like JSON or XML libraries, libpng, zlib etc.)
+
+## Implementations
+
+ - [assimp](https://gitlab.com/bztsrc/model3d/tree/master/assimp) - extension for Open Asset Import Library (used by Godot, Unity, Urho3D and many others, even Unreal can use it)
+ - [blender](https://gitlab.com/bztsrc/model3d/tree/master/blender) - an .M3D import / export plugin for Blender written in Python
+ - [m3d.h](https://gitlab.com/bztsrc/model3d/blob/master/m3d.h) - a standalone, MIT licensed, single header ANSI C/C++ SDK to import / export models in .M3D format (see the [API](https://gitlab.com/bztsrc/model3d/blob/master/docs/API.md) reference and the [manual](https://gitlab.com/bztsrc/model3d/blob/master/docs/usage.md))
+ - [m3dconv](https://gitlab.com/bztsrc/model3d/tree/master/m3dconv) - a small command line utility to convert common assimp supported formats into .M3D format and to create material libraries
+ - [m3dview](https://gitlab.com/bztsrc/model3d/tree/master/m3dview) - an easily portable, simple .M3D file viewer also an example how to convert in-memory model into streaming VBO and EBO lists
+ - [tests](https://gitlab.com/bztsrc/model3d/tree/master/tests) - test cases and API usage examples (sample models in the [models](https://gitlab.com/bztsrc/model3d/tree/master/models) directory)
+
+## Overview
+
+### Parsing
+
+The format was designed in a way so that different engines can read different amount of data by skipping unsupported or unwanted
+chunks. Each additional chunk builds on the data of the previous chunk, extending the information on the model. Therefore the model
+can be reconstructed perfectly even with skipped chunks, although with less details. It is also possible to easily embed engine
+specific information of the model without corrupting the file or breaking compatibility with other applications.
+
+| Level                     | Chunks to be parsed                                                                         |
+|---------------------------|---------------------------------------------------------------------------------------------|
+| 1. Static Wireframe       | vertex, face                                                                                |
+| 2. Static Colored Mesh    | vertex, color map and color indices too in face                                             |
+| 3. Static Textured Mesh   | vertex, texture map, materials and texture coordinate indices too in face, inlined textures |
+| 4. Animated Skeleton      | vertex, bones, action frames                                                                |
+| 5. Animated Mesh          | vertex, bones with skin, face, action frames                                                |
+| 6. Animated Colored Mesh  | vertex, bones, face, color map, action frames                                               |
+| 7. Animated Textured Mesh | vertex, bones, face, texture map, materials, action frames, inlined textures                |
+
+There's no reason really not to use the official [m3d.h SDK](https://gitlab.com/bztsrc/model3d/blob/master/docs/usage.md) (which can
+parse all chunks, decodes PNGs, dependency-free and provided as a single header file), but if you insist, then reading a static
+colored mesh on your own is still pretty easy, __less than 80 SloC__ in C/C++:
+```c
+#include <stdint.h>             /* int8_t, int16_t, int32_t, uint16_t, uint32_t */
+#include <stdlib.h>             /* realloc */
+/*#include <stb_image.h>*/      /* include only if you want to load stream compressed models too */
+
+#define ISMAG(p,a,b,c,d) ((p)[0]==(a) && (p)[1]==(b) && (p)[2]==(c) && (p)[3]==(d))
+```
+Note that including [stb_image](http://nothings.org/stb) is optional. However you probably might want to decode PNG textures, so
+sooner or later you'll include it anyway. The only real dependency is standard integer types and realloc from libc (gcc can provide
+both as built-ins). The ISMAG() macro is just checking magic chunk identifiers. We could have used memcmp() instead, but this is
+faster.
+```c
+const unsigned char *data;      /* input buffer with binary .m3d data */
+
+typedef struct {
+    float x, y, z;
+    uint32_t rgba;
+} vertex_t;
+
+int numvertex = 0;
+vertex_t *vertex = NULL;        /* output buffer for vertices, to be used as VBO */
+
+int numtriangle = 0;
+int *triangle = NULL;           /* output buffer for model's face, to be used as EBO */
+```
+The global variables in this simple example, input and output buffers. Triangles will be stored in an int array, where each
+element is indexing a vertex, and 3 subsequent elements give a triangle. The length of the triangle array is 3 times numtriangle.
+
+After this little preface, here comes the loader:
+```c
+if(ISMAG(data, '3','D','M','O')) {                                      /* check file magic */
+    uint32_t len = *((uint32_t*)(data + 4)) - 8;                        /* helper variable for buffer and chunk length */
+#if defined(STBI_INCLUDE_STB_IMAGE_H) && !defined(STBI_NO_ZLIB)
+    unsigned char *ptr = ISMAG(data + 8, 'H','E','A','D') ? data + 8 :  /* get a pointer to the first uncompressed chunk */
+        stbi_zlib_decode_malloc_guesssize_headerflag((const char*)data + 8, len, 16384, &len, 1);
+#else
+    unsigned char *ptr = data + 8;                                      /* get a pointer to the first chunk, the model header */
+#endif
+    unsigned char *end = ptr + len;                                     /* get buffer end pointer (for safety) */
+    uint32_t *cmap = NULL;                                              /* pointer to color map */
+    int vc_s = 1 << ((ptr[12] >> 0) & 3);                               /* vertex coordinate size */
+    int vi_s = 1 << ((ptr[12] >> 2) & 3);                               /* vertex index size */
+    int si_s = 1 << ((ptr[12] >> 4) & 3);                               /* string offset size */
+    int ci_s = 1 << ((ptr[12] >> 6) & 3);                               /* color index size */
+    int ti_s = 1 << ((ptr[13] >> 0) & 3);                               /* texture map index size */
+    int sk_s = 1 << ((ptr[13] >> 6) & 3);                               /* skin index size */
+    float size_m = *((float*)(ptr + 8));                                /* get model size */
+    data = ptr + *((uint32_t*)(ptr + 4));                               /* jump over model header chunk */
+
+    while(!ISMAG(data, 'O','M','D','3')) {                              /* iterate through chunks until we reach the last */
+        ptr = data + 8;                                                 /* pointer to chunk data */
+        len = *((uint32_t*)(data + 4));                                 /* get chunk length */
+
+        if(ISMAG(data, 'C','M','A','P')) { cmap=(uint32_t*)ptr; } else  /* found color map chunk */
+
+        if(ISMAG(data, 'V','R','T','S')) {                              /* found vertex chunk */
+            numvertex = (len - 8) / ((ci_s != 8 ? ci_s : 0) + (sk_s != 8 ? sk_s : 0) + 4 * vc_s);
+            vertex = (vertex_t*)realloc(vertex, numvertex * sizeof(vertex_t));
+            for(int i = 0; i < numvertex; i++) {                        /* read in data for each vertex */
+                switch(vc_s) {                                          /* get coordinates */
+                    case 1:
+                        vertex[i].x = size_m * ((float)((int8_t)ptr[0]) / 127);
+                        vertex[i].y = size_m * ((float)((int8_t)ptr[1]) / 127);
+                        vertex[i].z = size_m * ((float)((int8_t)ptr[2]) / 127);
+                        ptr += 4;
+                    break;
+                    case 2:
+                        vertex[i].x = size_m * ((float)(*((int16_t*)(ptr+0))) / 32767);
+                        vertex[i].y = size_m * ((float)(*((int16_t*)(ptr+2))) / 32767);
+                        vertex[i].z = size_m * ((float)(*((int16_t*)(ptr+4))) / 32767);
+                        ptr += 8;
+                    break;
+                    case 4:
+                        vertex[i].x = size_m * (*((float*)(ptr+0)));
+                        vertex[i].y = size_m * (*((float*)(ptr+4)));
+                        vertex[i].z = size_m * (*((float*)(ptr+8)));
+                        ptr += 16;
+                    break;
+                }
+                switch(ci_s) {                                          /* get color if exists */
+                    case 1:  vertex[i].rgba = cmap[ptr[0]]; ptr++; break;
+                    case 2:  vertex[i].rgba = cmap[*((uint16_t*)ptr)]; ptr += 2; break;
+                    case 4:  vertex[i].rgba = *((uint32_t*)ptr); ptr += 4; break;
+                    default: vertex[i].rgba = 0xFF808080;               /* use a default gray color otherwise */
+                }
+                if(sk_s != 8) ptr += sk_s;                              /* skip over skin index if exists */
+            }
+        } else
+
+        if(ISMAG(data, 'M','E','S','H')) {                              /* found mesh chunk (could be more) */
+            while(ptr < data + len) {
+                int rmagic = *ptr++;                                    /* get record magic */
+                int np = rmagic >> 4;
+                if(!np) { ptr += si_s; continue; }                      /* skip over "use material" record */
+                /* you should check if "np" is indeed 3, meaning triangle polygon */
+                int i = numtriangle++;                                  /* increment number of triangles and allocate memory */
+                triangle = (int*)realloc(triangle, numtriangle * np * sizeof(int));
+                for(int j = 0; j < np; j++) {                           /* for each edge of the polygon, we do... */
+                    switch(vi_s) {                                      /* get vertex index */
+                        case 1: triangle[i * np + j] = ptr[0]; ptr++; break;
+                        case 2: triangle[i * np + j] = *((uint16_t*)ptr); ptr += 2; break;
+                        case 4: triangle[i * np + j] = *((uint32_t*)ptr); ptr += 4; break;
+                    }
+                    if(rmagic & 1) ptr += ti_s;                         /* skip over texture UV if exists */
+                    if(rmagic & 2) ptr += vi_s;                         /* skip over normal vector if exists */
+                }
+            }
+        }
+
+        data += len;                                                    /* jump to the next chunk */
+    }
+}
+```
+That's all! Now you can display a colored triangle mesh! Of course this is a simple example without proper error handling. It only
+parses three of the chunks, see the [.M3D file format](https://gitlab.com/bztsrc/model3d/blob/master/docs/m3d_format.md) for the
+description of all available chunks, or simply use the SDK which already supports all of them.
+
+### Basic Concepts
+
+To display a static 3D model, you need to get its face, which is defined by a triangle mesh. In the simplest form, you paint
+all triangles with the same color (one could change the brightness of the color depending on the position of the light source).
+
+By default, each point (a coordinate triplet or vertex) has an associated color code. Triangles can be rendered by creating a
+gradient between the three points' colors. This allows rendering colored model without needing to parse any additional
+material information. This is also extremely fast, so can be used on slow machines or when the model is rendered far away from
+the viewer and contour with a rough shape is enough, no detail specifics needed.
+
+Going further, a triangle can be associated with a material. Those material definitions have many interesting data, such as how
+metallic it should be or how much it refracts light. Material definitions also contain texture image references, which (if parsed)
+can be used to stretch an image on a triangle. Instead of the three color gradient, this allows many different colors and even
+depth on the triangle, and thus give lots of details on the model's face.
+
+Skeleton based models define several groups, so called bones, in a hierarchy. This allows to select a pre-defined set of triangles
+at once and use a specific transformation on them. Note that a triangle can have points belonging to different bones, this is
+intentional as it provides cheap streching skin effect when bones are moving. For more complex models, you can set up more bone
+references with weights (up to 8, but usually 4 bones is enough) which is called skinning (or rigging).
+
+Finally animated models have many frames, where each frame has exactly the same triangles, but with different coordinates.
+Some formats simply store all of those coordinates for each frame, or even worse, separate face for each frame, but that
+requires enormous storage space. Skeleton based animation on the other hand describes frames simply by applying specific
+transformations on the bone hierarchy, therefore it stores bone modifications only, regardless how many points
+and triangles are defined for that bone (or bones if it has children). Actions are named animations, because the model does
+not store one big animation with many frames, instead it has several named smaller named frame sets.
+
+Now an animation takes a specific time. To see that fluent, we need at least 25 frames per second. Let's assume we want a
+waving hand animation that takes 5 secs long, that would mean 125 frames. Model 3D does not store that many frames, only the
+first and last frame, and maybe a couple few frames with midpoint bone setups in between. Therefore the renderer must
+[interpolate](https://gitlab.com/bztsrc/slerp-opt) the bone positions and orientation for the missing frames. That's the reason
+why unlike movie formats or animated GIFs, Model 3D frames does have an FPS value nor a frame delay stored with the model's
+animation. Thus Model 3D animations are flexible, only the overall duration of an animation stored as guidance, but actually can
+last as long as the engine wishes.
+
+See the [SDK manual](https://gitlab.com/bztsrc/model3d/blob/master/docs/usage.md) to learn how the single header SDK makes all of
+this, but specially the skeletal animation easy for you.
+
+See the [M3D file format specification](https://gitlab.com/bztsrc/model3d/blob/master/docs/m3d_format.md) for all the details.
+
+## Known Issues
+
+The converter utility, [m3dconv](https://gitlab.com/bztsrc/model3d/tree/master/m3dconv) is having a hard time figuring out
+assimp's structures, specially animations. Therefore it cannot convert all models properly, I've seen models with skeletal
+animation that also had a mesh transform (that obviosly cannot be described as a bone transform). Static meshes work for all
+formats, and formats that only create bone references in aiNodeAnim records work perfectly.
+
+The [assimp](https://gitlab.com/bztsrc/model3d/tree/master/assimp) plugin can import all chunks in M3D files, however the export
+is having the same animation issues and is limited to static meshes only. That's because it is a very complex task to convert
+aiBones into M3D skin groups, and without a skin or with mesh transforms, you can't create a skeletal animation. It is recommended
+to use m3dconv instead (which is also incomplete, but at least tries to do its best).
+
+The [blender](https://gitlab.com/bztsrc/model3d/tree/master/blender) plugin needs more through testing.
+
+That's all,
+
+bzt
