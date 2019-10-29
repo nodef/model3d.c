@@ -139,9 +139,9 @@ def read_m3d(context,
             global_matrix = axis_conversion(from_forward='Z', from_up='Y').to_4x4()
 
         # read in file
-        f = open(filepath, 'rb');
-        data = f.read();
-        f.close();
+        f = open(filepath, 'rb')
+        data = f.read()
+        f.close()
 
         if len(data) < 8 or data[0:4] != b'3DMO':
             report({"ERROR"}, filepath + " is not a valid Model 3D file!")
@@ -203,7 +203,7 @@ def read_m3d(context,
                         unpack("<B", chunk[0:1])[0] / 255.0,
                         unpack("<B", chunk[1:2])[0] / 255.0,
                         unpack("<B", chunk[2:3])[0] / 255.0,
-                        unpack("<B", chunk[3:4])[0] / 255.0]);
+                        unpack("<B", chunk[3:4])[0] / 255.0])
                     chunk = chunk[4:]
 
             # texture map
@@ -238,7 +238,11 @@ def read_m3d(context,
                     chunk, s = getidx(chunk, head['sk_s'])
                     if c < 0:
                         c = 0
-                    vrts.append([x, y, z, w, cmap[c], s])
+                    if ci_s < 4:
+                        c = cmap[c]
+                    else:
+                        c = [c[0:1] / 255.0, c[1:2] / 255.0, c[2:3] / 255.0, c[3:4] / 255.0]
+                    vrts.append([x, y, z, w, c, s])
 
             # material chunk
             elif magic == b'MTRL':
@@ -488,7 +492,7 @@ def write_m3d(context,
         armoffs = 0
         if use_skeleton:
             # this must be done before the mesh so that skin can refer to bones
-            progress.step("Exporting Armature");
+            progress.step("Exporting Armature")
             for ob_main in objects:
                 if ob_main.type != "ARMATURE":
                     continue
@@ -532,8 +536,8 @@ def write_m3d(context,
                 armoffs = len(bones)
 
         ### Mesh data ###
-        progress.step("Exporting Mesh");
-        progress.enter_substeps(len(objects));
+        progress.step("Exporting Mesh")
+        progress.enter_substeps(len(objects))
         for i, ob_main in enumerate(objects):
             # this mess was taken from io_scene_obj. The point is, at the end we have
             # something that has faces with triangles and model-space coordinate vertices
@@ -627,7 +631,7 @@ def write_m3d(context,
                                 w = w + round(g.weight, 2)
                             if w != 1.0:
                                 for g,s in enumerate(skin):
-                                    skin[g][1] = round(skin[g][1] / w, 2);
+                                    skin[g][1] = round(skin[g][1] / w, 2)
                             s = uniquelist(skins, skin)
                         else:
                             s = -1
@@ -649,8 +653,8 @@ def write_m3d(context,
 
         ### Materials ###
         if use_materials:
-            progress.step("Exporting Materials");
-            progress.enter_substeps(len(refmats));
+            progress.step("Exporting Materials")
+            progress.enter_substeps(len(refmats))
             for mi, mat in enumerate(refmats):
                 mat_wrap = node_shader_utils.PrincipledBSDFWrapper(mat) if mat else None
                 if mat_wrap:
@@ -727,7 +731,7 @@ def write_m3d(context,
 
         ### Actions ###
         if use_animation:
-            progress.step("Exporting Animations");
+            progress.step("Exporting Animations")
             if len(bones) > 0:
                 orig_frame = scene.frame_current
                 mpf = 1000.0/use_fps # msec per frame
@@ -759,7 +763,7 @@ def write_m3d(context,
                     acts.append(["Anim", scene.frame_start, scene.frame_end])
                     nf = scene.frame_end - scene.frame_start
                 # ok, now 'acts' is an array of [action name, start frame, end frame]
-                progress.enter_substeps(nf + 1);
+                progress.enter_substeps(nf + 1)
                 for a in acts:
                     lf = 0
                     frames = []     # collect frame with changed bones for this action
@@ -865,16 +869,16 @@ def write_m3d(context,
         if s != 1.0 and s != 0.0:
             for i,v in enumerate(verts):
                 if verts[i][4] != -2:
-                    verts[i][0] = round(verts[i][0] / s, digits);
-                    verts[i][1] = round(verts[i][1] / s, digits);
-                    verts[i][2] = round(verts[i][2] / s, digits);
+                    verts[i][0] = round(verts[i][0] / s, digits)
+                    verts[i][1] = round(verts[i][1] / s, digits)
+                    verts[i][2] = round(verts[i][2] / s, digits)
 
         # Construct chunks buffer from lists
-        progress.step("Compressing output");
+        progress.step("Compressing output")
 
         # create string table and calculate string offsets
         if use_author is None or use_author == "":
-            use_author = getenv("LOGNAME", "");
+            use_author = getenv("LOGNAME", "")
         stridx = [0] * (len(strs))
         st = bytes(safestr(use_name, 2), 'utf-8') + pack("<b", 0)
         st = st + bytes(safestr(use_license, 2), 'utf-8') + pack("<b", 0)
@@ -908,7 +912,7 @@ def write_m3d(context,
         buf = b'HEAD' + pack("<I",len(buf) + 8) + buf
 
         # color map
-        if len(cmap) > 0:
+        if len(cmap) > 0 and ci_s < 4:
             buf = buf + b'CMAP' + pack("<I", len(cmap) * 4 + 8)
             for col in cmap:
                 for i in range(0, 4):
@@ -940,7 +944,10 @@ def write_m3d(context,
                         o = o + pack("<d", v[i])
                     else:
                         o = o + pack("<f", v[i])
-                o = o + addidx(ci_s, v[4])
+                if ci_s < 4:
+                    o = o + addidx(ci_s, v[4])
+                else:
+                    o = o + pack("<I", cmap[v[4]])
                 o = o + addidx(sk_s, v[5])
             buf = buf + b'VRTS' + pack("<I", len(o) + 8) + o
 
@@ -967,9 +974,13 @@ def write_m3d(context,
                 o = addidx(si_s, stridx[m[0]])
                 for p in m[1]:
                     o = o + pack("<B", p[0])
-                    if p[0] < 3:
-                        o = o + addidx(ci_s, p[1])
-                    elif p[0] == 8:
+                    t = mat_property_map[p[0]]
+                    if t[0] == "color" or t[0] == "gscale":
+                        if ci_s < 4:
+                            o = o + addidx(ci_s, p[1])
+                        else:
+                            o = o + pack("<I", cmap[p[1]])
+                    elif t[0] == "byte" or t[0] == "skip_byte":
                         o = o + pack("<B", p[1])
                     elif p[0] >= 128:
                         o = o + addidx(si_s, stridx[p[1]])
@@ -1021,13 +1032,13 @@ def write_m3d(context,
         buf = buf + b'OMD3';
         if use_compress:
             import zlib
-            buf = zlib.compress(buf, 9);
+            buf = zlib.compress(buf, 9)
 
         # add file header and write out file
-        f = open(filepath, 'wb');
+        f = open(filepath, 'wb')
         s = len(buf) + 8
-        f.write(b'3DMO' + pack("<L", s) + buf);
-        f.close();
+        f.write(b'3DMO' + pack("<L", s) + buf)
+        f.close()
 
         progress.leave_substeps("Finished!")
 
