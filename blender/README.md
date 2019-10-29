@@ -18,7 +18,7 @@ Export
 ------
 
 Features: vertex list (with colors), mesh data, normals, UVs, materials (with colors, textures, standard and PBR properties),
-bone hierarchy, skin (bone weights per vertex), inlined assets, actions (animations).
+bone hierarchy (armature), skin (bone weights per vertex), inlined assets, actions (animations).
 
 ### Tips and Tricks
 

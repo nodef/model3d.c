@@ -91,7 +91,7 @@ aiScene->mRootNode
                     |->mNumChannels = as many channels as bones
                     \->mChannels[] = m3d action frames converted
                         |->mNodeName = points to the bone node in skeleton
-                        |->mNumPositionKeys = mNumRotationKeys = m3d frame numtransform for that bone
+                        |->mNumPositionKeys = mNumRotationKeys = m3d number of frames
                         |->mPositionKeys = m3d tranform position
                         |->mRotationKeys = m3d tranform rotation
                         \->mScalingKeys = always empty

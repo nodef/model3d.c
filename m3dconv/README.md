@@ -87,19 +87,19 @@ they must save models in a right-handed system. However if you run into a model 
 ```
 This will change the order of triangle points from CW to CCW.
 
-Models saved in .M3D files must have coordinates normalized in -1.0 .. 1.0, meaning they must fit in a unit cube. This is
-calculated automatically by the converter. If you want to avoid this coordinate normalization, use the `-N` command line flag,
-but this is for debugging only. Never use unnormalized models. If you are not satisfied how the converter scales the model,
-scale it yourself manually before you convert it.
+Models saved in .M3D files must have coordinates normalized in -1.0 .. 1.0, meaning they must fit in a unit cube, and they must
+fill in the unit cube. This is calculated automatically by the converter. If you want to avoid this coordinate normalization, use
+the `-C` command line flag, but this is for debugging only. Never use unnormalized models. If you are not satisfied how the
+converter scales the model, scale it yourself manually before you convert it.
 
 ### Converting Animations
 
-Some formats does not store FPS value, or may have incorrect FPS (quite often 0). For those models it is impossible to determine
-the duration of an animation, therefore they would be converted as one frame per tick, which is 1000 frames per second. To
-corrdigate, you can specify a frame delay multiplier, which affects the frame's timestamp. For example to limit the animation
-to 10 FPS, use
+Some formats does not store FPS value, or files may have incorrect FPS (quite often 0). For those models it is impossible to
+determine the duration of an animation, therefore they would be converted as one frame per tick, which is 1000 frames per second.
+To corrigate, you can specify a frame delay multiplier, which affects the frame's timestamp. For example to tell that each frame
+should take 3 times longer,
 ```
-./m3dconv -f 100 notickpersec.b3d goodfps.m3d
+./m3dconv -f 3 notickpersec.b3d goodfps.m3d
 ```
 This will multiply the frame's millisec timestamp by 100, thus encoding 10 frames per second. To check the actions' durations
 and each frame's timestamps, you can use
