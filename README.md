@@ -49,7 +49,10 @@ need any third-party libraries to use the SDK, like JSON or XML libraries, libpn
 
  - [assimp](https://gitlab.com/bztsrc/model3d/tree/master/assimp) - extension for Open Asset Import Library (used by Godot, Unity, Urho3D and many others, even Unreal can use it)
  - [blender](https://gitlab.com/bztsrc/model3d/tree/master/blender) - an .M3D import / export plugin for Blender written in Python
- - [m3d.h](https://gitlab.com/bztsrc/model3d/blob/master/m3d.h) - a standalone, MIT licensed, single header ANSI C/C++ SDK to import / export models in .M3D format (see the [API](https://gitlab.com/bztsrc/model3d/blob/master/docs/API.md) reference and the [manual](https://gitlab.com/bztsrc/model3d/blob/master/docs/usage.md))
+ - [m3d.h](https://gitlab.com/bztsrc/model3d/blob/master/m3d.h) - a standalone, MIT licensed, single header ANSI C/C++ SDK for the .M3D format (see the [API](https://gitlab.com/bztsrc/model3d/blob/master/docs/API.md) reference and the [manual](https://gitlab.com/bztsrc/model3d/blob/master/docs/usage.md))
+
+## Utilities
+
  - [m3dconv](https://gitlab.com/bztsrc/model3d/tree/master/m3dconv) - a small command line utility to convert common assimp supported formats into .M3D format and to create material libraries
  - [m3dview](https://gitlab.com/bztsrc/model3d/tree/master/m3dview) - an easily portable, simple .M3D file viewer also an example how to convert in-memory model into streaming VBO and EBO lists
  - [tests](https://gitlab.com/bztsrc/model3d/tree/master/tests) - test cases and API usage examples (sample models in the [models](https://gitlab.com/bztsrc/model3d/tree/master/models) directory)
