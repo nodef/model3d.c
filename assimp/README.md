@@ -76,6 +76,9 @@ aiScene->mRootNode
 Animated Models
 ---------------
 
+Most formats store the entire skeleton for each frame, therefore Assimp aiAnimation tend to have all bones. M3D only stores
+changed bones per frame. However you won't notice this, because each Assimp frame will contain the entire bone hierarchy's
+aiVectorKeys, aiRotationKeys and aiScalingKeys.
 ```
 aiScene->mRootNode
  |          \->children
@@ -106,7 +109,7 @@ well-defined structure, and leaves the conversion to a command line tool. Theref
 while parsing m3d_t is simple. To support all those structures, aiNode is extremely flexible, has a lot more cross-references,
 therefore it requires more RAM and it's memory is much more fragmented:
 ```
-$ valgrind tests/test01 models/WusonBlitz.m3d 2>&1 | grep still
+$ valgrind tests/test01 models/WusonBlitz0.m3d 2>&1 | grep still
 ==26242==    still reachable: 581,017 bytes in 4,088 blocks
 $ valgrind tests/test02 models/WusonBlitz0.m3d 2>&1 | grep still
 ==26274==    still reachable: 229,534 bytes in 4 blocks
