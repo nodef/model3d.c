@@ -2008,8 +2008,11 @@ M3D_INDEX _m3d_gettx(m3d_t *model, m3dread_t readfilecb, m3dfree_t freecb, char 
         s.read_from_callbacks = 0;
         s.img_buffer = s.img_buffer_original = (stbi_uc *) buff;
         s.img_buffer_end = s.img_buffer_original_end = (stbi_uc *) buff+len;
+        /* don't use model->texture[i].w directly, it's a uint16_t */
         w = h = 0;
         model->texture[i].d = (uint32_t*)stbi__png_load(&s, (int*)&w, (int*)&h, (int*)&len, STBI_rgb_alpha, &ri);
+        model->texture[i].w = w;
+        model->texture[i].h = h;
     } else {
 #ifdef M3D_TX_INTERP
         if((model->errcode = M3D_TX_INTERP(fn, buff, len, &model->texture[i])) != M3D_SUCCESS) {
@@ -2022,14 +2025,12 @@ M3D_INDEX _m3d_gettx(m3d_t *model, m3dread_t readfilecb, m3dfree_t freecb, char 
 #endif
     }
     if(freecb) (*freecb)(buff);
-    if(!model->texture[i].d || !w || !h) {
-        if(model->texture[i].d) M3D_FREE(model->texture[i].d);
+    if(!model->texture[i].d) {
+        M3D_FREE(model->texture[i].d);
         model->errcode = M3D_ERR_UNKIMG;
         model->numtexture--;
         return -1U;
     }
-    model->texture[i].w = w;
-    model->texture[i].h = h;
     model->texture[i].name = fn;
     return i;
 }
