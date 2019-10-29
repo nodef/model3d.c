@@ -56,15 +56,30 @@ from bpy_extras.wm_utils.progress_report import (
 
 # -----------------------------------------------------------------------------
 #  Blender material property and M3D property type assignments
+#  See https://gitlab.com/bztsrc/model3d/blob/master/docs/m3d_format.md section Materials)
 mat_property_map = {
-        128: "base_color_texture",
-#        130: "specular_texture",
-        133: "transmission_texture",
-        134: "normalmap_texture",
-        135: "alpha_texture",
-        192: "roughness_texture",
-        193: "metallic_texture",
-        195: "ior_texture",
+        #type  format   PrincipledBSDF property
+          0: ["color",  "base_color"],
+          1: ["gscale", "metallic"],
+          2: ["gscale", "specular"],
+          3: ["float",  "specular_tint"],
+          4: ["skip_color", "emissive"],        # not in BSDF?
+          5: ["gscale", "transmission"],
+          6: ["float",  "normalmap_strength"],
+          7: ["float",  "alpha"],
+          8: ["skip_byte", "illumination"],     # not in PBR at all
+         64: ["float",  "roughness"],
+         65: ["float",  "metallic"],
+         66: ["skip_float", "sheen"],           # not in BSDF?
+         67: ["float",  "ior"],
+        128: ["map",    "base_color_texture"],
+        130: ["skip_map", "specular_texture"],  # should work, but it does not
+        133: ["map",    "transmission_texture"],
+        134: ["map",    "normalmap_texture"],
+        135: ["map",    "alpha_texture"],
+        192: ["map",    "roughness_texture"],
+        193: ["map",    "metallic_texture"],
+        195: ["map",    "ior_texture"],
         }
 
 # -----------------------------------------------------------------------------
@@ -232,54 +247,37 @@ def read_m3d(context,
                 while len(chunk) > 0:
                     typ = unpack("<B", chunk[0:1])[0]
                     chunk = chunk[1:]
+                    try:
+                        t = mat_property_map[typ];
+                    except:
+                        print("unknown property ", typ)
+                        break;
                     if typ == 0:
                         chunk, c = getidx(chunk, head['ci_s'])
                         props["base_color"] = cmap[c]
                         props["alpha"] = cmap[c][3]
-                    elif typ == 1:
-                        chunk, c = getidx(chunk, head['ci_s'])
-                        props["metallic"] = round((cmap[c][0] + cmap[c][1] + cmap[c][2]) / 3, 4)
-                    elif typ == 2:
-                        chunk, c = getidx(chunk, head['ci_s'])
-                        props["specular"] = round((cmap[c][0] + cmap[c][1] + cmap[c][2]) / 3, 4)
-                    elif typ == 3:
-                        chunk, c = getcrd(chunk, 2)
-                        props["specular_tint"] = c
-                    elif typ == 4:
-                        chunk = chunk[head['ci_s']:]
-                        # no emissive color in BSDF
-                    elif typ == 5:
-                        chunk, c = getcrd(chunk, 2)
-                        props["transmission"] = c
-                    elif typ == 6:
-                        chunk, c = getcrd(chunk, 2)
-                        props["normalmap_strength"] = c
-                    elif typ == 7:
-                        chunk, c = getcrd(chunk, 2)
-                        props["alpha"] = c
-                    elif typ == 8:
-                        chunk = chunk[1:]
-                        # no illumination model
-                    elif typ == 64:
-                        chunk, c = getcrd(chunk, 2)
-                        props["roughness"] = c
-                    elif typ == 65:
-                        chunk, c = getcrd(chunk, 2)
-                        props["metallic"] = c
-                    elif typ == 66:
-                        chunk = chunk[4:]
-                        # no sheen in BSDF
-                    elif typ == 67:
-                        chunk, c = getcrd(chunk, 2)
-                        props["ior"] = c
                     elif typ >= 128:
                         chunk, s = getidx(chunk, head['si_s'])
-                        for i, t in mat_property_map:
-                            if i == typ:
-                                props[t] = strs[s] + ".png"
-                                break
+                        if t[1][0:5] != "skip_":
+                            props[t[1]] = strs[s] + ".png"
+                    elif t[0] == "gscale":
+                        chunk, c = getidx(chunk, head['ci_s'])
+                        props[t[1]] = round((cmap[c][0] + cmap[c][1] + cmap[c][2]) / 3, 4)
+                    elif t[0] == "color":
+                        chunk, c = getidx(chunk, head['ci_s'])
+                        props[t[1]] = cmap[c]
+                    elif t[0] == "float":
+                        chunk, c = getcrd(chunk, 2)
+                        props[t[1]] = c
+                    elif t[0] == "skip_map":
+                        chunk = chunk[head['si_s']:]
+                    elif t[0] == "skip_color":
+                        chunk = chunk[head['ci_s']:]
+                    elif t[0] == "skip_float":
+                        chunk = chunk[4:]
+                    elif t[0] == "skip_byte":
+                        chunk = chunk[1:]
                     else:
-                        print("unknown property ", typ)
                         break;
                 materials.append([strs[n], props])
 
@@ -435,7 +433,7 @@ def write_m3d(context,
         return b''
 
     # eliminate minus zero
-    def vert(x,y,z,w)
+    def vert(x,y,z,w):
         if x == -0.0:
             x = 0.0
         if y == -0.0:
@@ -657,90 +655,69 @@ def write_m3d(context,
                 mat_wrap = node_shader_utils.PrincipledBSDFWrapper(mat) if mat else None
                 if mat_wrap:
                     props = []
-                    # Kd
-                    if mat_wrap.alpha != 0.0 and mat_wrap.alpha != 1.0:
-                        d = mat_wrap.alpha
-                    elif mat_wrap.base_color and len(mat_wrap.base_color) > 3:
-                        d = mat_wrap.base_color[3]
-                    else:
-                        d = 0.0
-                    if d != 0.0:
-                        props.append([0, uniquelist(cmap, [mat_wrap.base_color[0], mat_wrap.base_color[1], mat_wrap.base_color[2], d])])
-                    # Ka
-                    if mat_wrap.metallic != 0.0:
-                        props.append([1, uniquelist(cmap, [mat_wrap.metallic, mat_wrap.metallic, mat_wrap.metallic, 1.0])])
-                    # Ks
-                    if mat_wrap.specular != 0.0:
-                        props.append([2, uniquelist(cmap, [mat_wrap.specular, mat_wrap.specular, mat_wrap.specular, 1.0])])
-                    # Ns
-                    if mat_wrap.specular_tint != 0.0:
-                        props.append([3, mat_wrap.specular_tint])
-                    elif mat_wrap.roughness != 0.0:
-                        props.append([3, 1.0 - mat_wrap.roughness])
-                    # Ke
-                    #if mat_wrap.emissive_strength != 0.0:
-                    #    props.append([0, uniquelist(cmap, [mat_wrap.emissive_color[0], mat_wrap.emissive_color[1], mat_wrap.emissive_color[2], mat_wrap.emissive_strength])])
-                    # Tf
-                    if mat_wrap.transmission != 0.0:
-                        props.append([5, mat_wrap.transmission])
-                    # Km
-                    if mat_wrap.normalmap_strength != 0.0 and mat_wrap.normalmap_strength != 1.0:
-                        props.append([6, mat_wrap.normalmap_strength])
-                    # d
-                    if mat_wrap.alpha != 0.0 and mat_wrap.alpha != 1.0 and mat_wrap.alpha != d:
-                        props.append([7, mat_wrap.alpha])
-                    # il
-                    il = 0
-                    if mat_wrap.specular == 0:
-                        il = 1
-                    elif mat_wrap.metallic != 0.0:
-                        if d != 1.0:
-                            il = 6
-                        else:
-                            il = 3
-                    elif d != 1.0:
-                        il = 9
-                    else:
-                        il = 2
-                    if il != 0:
-                        props.append([8, il])
-                    # Pr
-                    if mat_wrap.roughness != 0.0:
-                        props.append([64, mat_wrap.roughness])
-                    # Pm
-                    if mat_wrap.metallic != 0.0:
-                        props.append([65, mat_wrap.metallic])
-                    # Ps
-                    #if mat_wrap.sheen != 0.0:
-                    #    props.append([66, mat_wrap.sheen])
-                    # Ni
-                    if mat_wrap.ior != 0.0:
-                        props.append([67, mat_wrap.ior])
-                    # map_*
-                    for key, mat_wrap_key in sorted(mat_property_map.items()):
-                        if key < 128:
-                            continue
-                        try:
-                            tex_wrap = getattr(mat_wrap, mat_wrap_key, None)
-                        except:
-                            tex_wrap = None
-                        if tex_wrap is None or tex_wrap.image is None:
-                            continue
-                        imgpath = repr(os.path.basename(tex_wrap.image.filepath))[1:-1]
-                        imgext = os.path.splitext(imgpath)
-                        if imgext[1] == "png" or imgext[1] == "PNG":
-                            imgpath = imgext[0]
-                        s = uniquelist(strs, imgpath)
-                        props.append([key, s])
-                        if use_inline:
-                            try:
-                                data = open(os.path.join(os.path.dirname(filepath), tex_wrap.image.filepath), 'rb').read()
-                            except:
-                                data = b''
-                            if len(data) < 8 or data[0:4] != b'\x89PNG':
-                                report({"ERROR"}, "Texture file " + tex_wrap.image.filepath + " not found or not a valid PNG. Cannot be inlined.")
+                    for key, mat_wrap_key in mat_property_map:
+                        if key == 0:
+                            # Kd
+                            if mat_wrap.alpha != 0.0 and mat_wrap.alpha != 1.0:
+                                d = mat_wrap.alpha
+                            elif mat_wrap.base_color and len(mat_wrap.base_color) > 3:
+                                d = mat_wrap.base_color[3]
                             else:
-                                inlined = uniquelist(inlined, [s, data])
+                                d = 0.0
+                            if d != 0.0:
+                                props.append([0, uniquelist(cmap, [mat_wrap.base_color[0], mat_wrap.base_color[1], mat_wrap.base_color[2], d])])
+                        elif key == 8:
+                            # il
+                            il = 0
+                            if mat_wrap.specular == 0:
+                                il = 1
+                            elif mat_wrap.metallic != 0.0:
+                                if d != 1.0:
+                                    il = 6
+                                else:
+                                    il = 3
+                            elif d != 1.0:
+                                il = 9
+                            else:
+                                il = 2
+                            if il != 0:
+                                props.append([8, il])
+                        elif mat_wrap_key[0][0:5] == "skip_":
+                            continue
+
+                        try:
+                            val = getattr(mat_wrap, mat_wrap_key[1], None)
+                        except:
+                            continue
+                        if val is None:
+                            continue
+
+                        if key >= 128:
+                            if val.image is None:
+                                continue
+                            imgpath = repr(os.path.basename(val.image.filepath))[1:-1]
+                            imgext = os.path.splitext(imgpath)
+                            if imgext[1] == "png" or imgext[1] == "PNG":
+                                imgpath = imgext[0]
+                            s = uniquelist(strs, imgpath)
+                            props.append([key, s])
+                            if use_inline:
+                                try:
+                                    data = open(os.path.join(os.path.dirname(filepath), val.image.filepath), 'rb').read()
+                                except:
+                                    data = b''
+                                if len(data) < 8 or data[0:4] != b'\x89PNG':
+                                    report({"ERROR"}, "Texture file " + val.image.filepath + " not found or not a valid PNG. Cannot be inlined.")
+                                else:
+                                    inlined = uniquelist(inlined, [s, data])
+                        elif mat_wrap_key[0] == "gscale" and val != 0.0:
+                            props.append([key, uniquelist(cmap, [val, val, val, 1.0])])
+                        elif mat_wrap_key[0] == "color" and len(val) == 3:
+                            props.append([key, uniquelist(cmap, [val[0], val[1], val[2], 1.0])])
+                        elif mat_wrap_key[0] == "color" and len(val) == 4:
+                            props.append([key, uniquelist(cmap, val)])
+                        elif mat_wrap_key[0] == "float" and val != 0.0:
+                            props.append([key, val])
 
                     # append material if it has at least one property
                     if len(props) > 0:
@@ -849,8 +826,6 @@ def write_m3d(context,
         #  tmaps = array of [u, v]
         #  faces = array of [material strid, [3] vertexids, [3] normalvertexids, [3] tmapids }
         #  materials = array of [material strid, array of [property type, property value]]
-        #    (property type: see https://gitlab.com/bztsrc/model3d/blob/master/docs/m3d_format.md section Materials)
-        #    (property value format: type = 8 int, type < 3 = color, type >= 128 = strid, otherwise float)
         #  bones = array of [parent, name strid, pos vertexid, ori vertexid]
         #  skins = array of [[boneid, weight] * 8]
         #  actions = array of [action name strid, durationmsec, array of animation frames]

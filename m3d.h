@@ -179,7 +179,7 @@ typedef struct {
 #endif
 } m3dpd_t;
 
-/* material properties */
+/* material property types */
 /* You shouldn't change the first 8 display and first 4 physical property. Assign the rest as you like. */
 enum {
     m3dp_Kd = 0,                /* scalar display properties */
@@ -216,6 +216,7 @@ enum {                          /* aliases */
     m3dp_bump = m3dp_map_Km,
     m3dp_refl = m3dp_map_Pm
 };
+extern m3dpd_t m3d_propertytypes[];
 
 /* material property */
 typedef struct {
@@ -243,7 +244,7 @@ typedef struct {
     M3D_INDEX texcoord[3];      /* UV coordinates */
 } m3df_t;
 
-/* frame transformations entry */
+/* frame transformations / working copy skeleton entry */
 typedef struct {
     M3D_INDEX boneid;           /* selects a node in bone hierarchy */
     M3D_INDEX pos;              /* vertex index new position */
@@ -374,8 +375,8 @@ char *_m3d_safestr(char *in, int morelines);
 /*** C implementation ***/
 #ifdef M3D_IMPLEMENTATION
 #if !defined(M3D_NOIMPORTER) || defined(M3D_EXPORTER)
-/* property definitions */
-static m3dpd_t m3d_propertytypes[] = {
+/* material property definitions */
+m3dpd_t m3d_propertytypes[] = {
     M3D_PROPERTYDEF(m3dpf_color, m3dp_Kd, "Kd"),    /* diffuse color */
     M3D_PROPERTYDEF(m3dpf_color, m3dp_Ka, "Ka"),    /* ambient color */
     M3D_PROPERTYDEF(m3dpf_color, m3dp_Ks, "Ks"),    /* specular color */
