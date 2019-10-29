@@ -662,7 +662,7 @@ m3dti_t *_m3d_addtmap(m3dti_t *tmap, uint32_t *numtmap, m3dti_t *t, uint32_t *id
 Adds a UV to the list, making sure that the list elements remains unique, returning the UV index in idx.
 
 ```c
-m3ds_t *_m3d_addskin(m3ds_t *skin, uint32_t *numskin, m3ds_t *s, uint32_t *idx)
+m3ds_t *_m3d_addskin(m3ds_t *skin, uint32_t *numskin, m3ds_t *s, uint32_t *idx);
 ```
 Adds a bone id weight pairs list to the skin list, making sure that the list remains unique, returning skin id in idx.
 
@@ -692,7 +692,7 @@ void _m3d_mat(float *r, m3dv_t *p, m3dv_t *q);
 Constructs a 4x4 transformation matrix from a position and a quaternion.
 
 ```c
-static float _m3d_rsq(float x)
+float _m3d_rsq(float x);
 ```
 John Carmack's fast inverse square root calculation. If included with `M3D_DOUBLE`, then a close approximation of 1/sqrt(x).
 
