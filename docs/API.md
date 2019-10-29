@@ -279,7 +279,7 @@ Similar to that, it has model->numbone elements, but it's `mat4` fields are bone
 If you call this function with `actionid` being -1 (or 0xffffffff), then it returns the bind-pose skeleton with bone-space to
 model-space matrices (model->bone contains matrices for the opposite direction).
 
-Do not use this function in production. It is not efficient, its purpose is to pride a simple way to debug the model animation,
+Do not use this function in production. It is not efficient, its purpose is to provide a simple way to debug the model animation,
 and maybe used in simple model viewers. A game engine which operates on several synced animated models at once should use
 `m3d_frame()` and calculate the interpolation itself in a more effective way.
 
@@ -293,8 +293,8 @@ and maybe used in simple model viewers. A game engine which operates on several 
 
 #### Return Value
 
-A newly allocated `m3db_t` array (same structure as model->bone), or `NULL` on error. If called with invalid `actionid` or
-`msec` parameters, returns the bind-pose skeleton. The length of the array is model->numbone.
+A newly allocated `m3db_t` array (same structure as model->bone), or `NULL` on error. If called with invalid `actionid` parameter,
+returns the bind-pose skeleton. The length of the array is model->numbone.
 
 Error Reporting
 ---------------
@@ -690,3 +690,9 @@ Calculates the matrix inverse in place.
 void _m3d_mat(float *r, m3dv_t *p, m3dv_t *q);
 ```
 Constructs a 4x4 transformation matrix from a position and a quaternion.
+
+```c
+static float _m3d_rsq(float x)
+```
+John Carmack's fast inverse square root calculation. If included with `M3D_DOUBLE`, then a close approximation of 1/sqrt(x).
+
