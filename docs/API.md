@@ -679,7 +679,7 @@ Recursively generate the UTF-8 string representation of the bone hierarchy.
 ```c
 void _m3d_mul(float *r, float *a, float *b);
 ```
-Performs a matrix multiplication 'r' = 'a' x 'b'. The matrices are 16 floats in coloumn major order (OpenGL-style).
+Performs a matrix multiplication 'r' = 'a' x 'b'.
 
 ```c
 void _m3d_inv(float *m);

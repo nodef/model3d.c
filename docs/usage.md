@@ -408,9 +408,9 @@ you need to get the skin which tells you which bone affects which vertices and h
 Parent field indexes this same bone list. Top level bones has the parent -1 (or 0xFFFFFFFF). Bone's position is specified by it's
 zerus point relative to its parent (the (0,0,0) in the bone's space), and an orientation quaternion. Note there's a trick here,
 as `ori` indexes the `myModel->vertex` array too, but you have to interpret that particular vertex as a (w,x,y,z) quaternion in
-this case. For convenience, there's a transformation matrix pre-calculated for you. `mat4` is a coloumn major (OpenGL-style)
-matrix which transforms from model-space into bone-local space. This array is describing a static bone structure, a so called
-"bind-pose" or "rest-pose" skeleton.
+this case. For convenience, there's a transformation matrix pre-calculated for you. `mat4` is a matrix which transforms from
+model-space into bone-local space. This array is describing a static bone structure, a so called __"bind-pose"__ or __"rest-pose"__
+skeleton.
 
 Similarly to textures and materials, the C++ wrapper has a getter which receives the bone id and returns its name.
 
@@ -760,8 +760,8 @@ delete pose;
 ```
 Both will return an array which looks exactly like `myModel->bone`, has `m3db_t` records, also has number of elements
 `myModel->numbone`, but instead of the rest-pose, the returned array contains an __interpolated animation-pose__. Also the
-transformation matrix is updated for this skeleton pose (remember mat4 is a coloumn major, OpenGL-style matrix), but this time
-it takes from bone-space to animated model-space which is appropriate for skinning.
+transformation matrix is updated for this skeleton pose, but this time it takes from bone-space to animated model-space which is
+appropriate for skinning.
 
 `m3db_t`:
 
@@ -773,7 +773,7 @@ it takes from bone-space to animated model-space which is appropriate for skinni
 | uint32_t   | ori       | orientation `myModel->vertex`              |
 | uint32_t   | numweight | number of vertices controlled by this bone |
 | m3dw_t*    | weight    | weights for those vertices                 |
-| float\[16] | mat4      | model -> bone space transformation matrix  |
+| float\[16] | mat4      | bone -> model space transformation matrix  |
 
 When you are done with the pose skeleton, simply free the array. Do not free the name or the weights in the records, as they
 are still used by the bind-pose skeleton.
