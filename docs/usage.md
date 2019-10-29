@@ -7,11 +7,12 @@ Preface
 -------
 
 The M3D SDK is following the K.I.S.S. principle (keep it simple, stupid). Therefore it's a single ANSI C/C++ header file which
-provides only 5 functions and 13 typedef structs (this includes material properties and animations as well).
+provides 13 typedef structs (this includes material properties and animations as well) and only 5 functions:
 - 1 to decode a compressed model
 - 1 to free an in-memory model
 - 1 to encode an in-memory model
 - 2 to aid animated models
+
 It does not hide the in-memory model behind complex node trees and funny methods. It provides full access to the in-memory
 structure, because it is YOUR model, after all. Use as you see best fit in your engine. Everything is indexed, so fast access
 guaranteed.
