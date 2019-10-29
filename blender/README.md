@@ -23,8 +23,8 @@ bone hierarchy, skin (bone weights per vertex), inlined assets, actions (animati
 ### Tips and Tricks
 
 Create exatly one Armature. Bones that are right beneath the Armature are stored with model-space coordinates. Bones under other
-bones however are stored with relative positions to their parent, allowing a much compact export output. So you should create
-only one root bone node under the Armature, and create the entire skeleton structure under that single root bone node.
+bones however are stored with relative positions to their parent, allowing a much compact export output. So you should create only
+one root bone node under the Armature (eg.: "spine"), and create the entire skeleton structure under that single root bone node.
 
 Don't use spaces ' ', slash '/' or backslash '\\' in bone names (everyting else is okay, like dot '.', hash '#' etc.). Create
 exactly one vertex group per bone, and name it exactly as the bone. This group should reference all verticies that the bone
