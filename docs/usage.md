@@ -528,7 +528,8 @@ record stores a quaternion). The weights must sum up to 1.0, and it tells how mu
 If there's only one bone id, then weight must be 1.0 and means that that bone controls the vertex exclusively. A pair is only
 valid if weight is greater than zero. There can be up to `M3D_NUMBONE` pairs, which is by default 4, but can be defined as 8.
 
-`m3ds_t`
+`m3ds_t`:
+
 | Type                   | Name   | Desciprition          |
 |------------------------|--------|-----------------------|
 | uint32_t\[M3D_NUMBONE] | boneid | bone indices          |
