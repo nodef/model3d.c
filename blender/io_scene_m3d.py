@@ -889,16 +889,10 @@ def write_m3d(context,
         s = max(abs(min_x), abs(max_x), abs(min_y), abs(max_y), abs(min_z), abs(max_z))
         if s != 1.0 and s != 0.0:
             for i,v in enumerate(verts):
-                verts[i][0] = round(verts[i][0] / s, digits);
-                verts[i][1] = round(verts[i][1] / s, digits);
-                verts[i][2] = round(verts[i][2] / s, digits);
-                # adjust w component of quaternions
-                if verts[i][4] == -2:
-                    w = 1.0 - verts[i][0]*verts[i][0] - verts[i][1]*verts[i][1] - verts[i][2]*verts[i][2]
-                    if w < 0.0:
-                        verts[i][3] = 0.0
-                    else:
-                        verts[i][3] = round(-math.sqrt(w), digits)
+                if verts[i][4] != -2:
+                    verts[i][0] = round(verts[i][0] / s, digits);
+                    verts[i][1] = round(verts[i][1] / s, digits);
+                    verts[i][2] = round(verts[i][2] / s, digits);
 
         # Construct chunks buffer from lists
         progress.step("Compressing output");
