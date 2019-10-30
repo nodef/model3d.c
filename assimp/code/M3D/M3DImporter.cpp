@@ -96,13 +96,14 @@ static const aiImporterDesc desc = {
 
 // workaround: the SDK expects a C callback, but we want to use Assimp::IOSystem to implement that
 extern "C" {
-    struct Assimp::IOSystem* m3dimporter_pIOHandler;
+    void* m3dimporter_pIOHandler;
 
     unsigned char *m3dimporter_readfile(char *fn, unsigned int *size) {
         ai_assert( nullptr != fn );
         ai_assert( nullptr != size );
         std::string file(fn);
-        std::unique_ptr<Assimp::IOStream> pStream( m3dimporter_pIOHandler->Open( file, "rb"));
+        std::unique_ptr<Assimp::IOStream> pStream(
+            (reinterpret_cast<Assimp::IOSystem*>(m3dimporter_pIOHandler))->Open( file, "rb"));
         size_t fileSize = pStream->FileSize();
         // should be allocated with malloc(), because the library will call free() to deallocate
         unsigned char *data = (unsigned char*)malloc(fileSize);
@@ -179,7 +180,8 @@ void M3DImporter::InternReadFile( const std::string &file, aiScene* pScene, IOSy
     if( fileSize < 8 ) {
         throw DeadlyImportError( "M3D-file " + file + " is too small." );
     }
-    unsigned char data[fileSize];
+    std::unique_ptr<unsigned char[]> _buffer (new unsigned char[fileSize]);
+    unsigned char *data( _buffer.get() );
     if(fileSize != pStream->Read(data,1,fileSize)) {
         throw DeadlyImportError( "Failed to read the file " + file + "." );
     }
@@ -629,7 +631,6 @@ void M3DImporter::calculateOffsetMatrix(aiNode *pNode, aiMatrix4x4 *m)
 void M3DImporter::populateMesh(aiMesh *pMesh, std::vector<aiFace> *faces, std::vector<aiVector3D> *vertices,
     std::vector<aiVector3D> *normals, std::vector<aiVector3D> *texcoords, std::vector<aiColor4D> *colors,
     std::vector<unsigned int> *vertexids) {
-    unsigned int i, j, k;
 
     ai_assert(pMesh != nullptr);
     ai_assert(faces != nullptr);
@@ -669,7 +670,7 @@ void M3DImporter::populateMesh(aiMesh *pMesh, std::vector<aiFace> *faces, std::v
         /* we need aiBone with mOffsetMatrix for bones without weights as well */
         if(pMesh->mNumBones) {
             pMesh->mBones = new aiBone*[pMesh->mNumBones];
-            for(i = 0; i < m3d->numbone; i++) {
+            for(unsigned int i = 0; i < m3d->numbone; i++) {
                 aiNode *pNode;
                 pMesh->mBones[i] = new aiBone;
                 pMesh->mBones[i]->mName = aiString(std::string(m3d->bone[i].name));
@@ -682,11 +683,12 @@ void M3DImporter::populateMesh(aiMesh *pMesh, std::vector<aiFace> *faces, std::v
                     pMesh->mBones[i]->mOffsetMatrix = aiMatrix4x4();
             }
             if(vertexids->size()) {
+                unsigned int i, j;
                 // first count how many vertices we have per bone
                 for(i = 0; i < vertexids->size(); i++) {
                     unsigned int s = m3d->vertex[vertexids->at(i)].skinid;
                     if(s != -1U && s!= -2U) {
-                        for(k = 0; k < M3D_NUMBONE && m3d->skin[s].weight[k] > 0.0; k++) {
+                        for(unsigned int k = 0; k < M3D_NUMBONE && m3d->skin[s].weight[k] > 0.0; k++) {
                                 aiString name = aiString(std::string(m3d->bone[m3d->skin[s].boneid[k]].name));
                                 for(j = 0; j < pMesh->mNumBones; j++) {
                                     if(pMesh->mBones[j]->mName == name) {
@@ -709,7 +711,7 @@ void M3DImporter::populateMesh(aiMesh *pMesh, std::vector<aiFace> *faces, std::v
                 for(i = 0; i < vertexids->size(); i++) {
                     unsigned int s = m3d->vertex[vertexids->at(i)].skinid;
                     if(s != -1U && s!= -2U) {
-                        for(k = 0; k < M3D_NUMBONE && m3d->skin[s].weight[k] > 0.0; k++) {
+                        for(unsigned int k = 0; k < M3D_NUMBONE && m3d->skin[s].weight[k] > 0.0; k++) {
                                 aiString name = aiString(std::string(m3d->bone[m3d->skin[s].boneid[k]].name));
                                 for(j = 0; j < pMesh->mNumBones; j++) {
                                     if(pMesh->mBones[j]->mName == name) {

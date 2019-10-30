@@ -74,6 +74,20 @@ typedef uint16_t M3D_INDEX;
 #ifndef M3D_BONEMAXLEVEL
 #define M3D_BONEMAXLEVEL 8
 #endif
+#ifndef _MSC_VER
+#define _inline __inline__
+#define _pack __attribute__((packed))
+#define _unused __attribute__((unused))
+#else
+#define _inline
+#define _pack
+#define _unused
+#endif
+#ifndef  __cplusplus
+#define _register register
+#else
+#define _register
+#endif
 
 /*** File format structures ***/
 
@@ -104,12 +118,12 @@ typedef struct {
     uint32_t length;
     float scale; /* deliberately not M3D_FLOAT */
     uint32_t types;
-} __attribute__((packed)) m3dhdr_t;
+} _pack m3dhdr_t;
 
 typedef struct {
     char magic[4];
     uint32_t length;
-} __attribute__((packed)) m3dchunk_t;
+} _pack m3dchunk_t;
 
 /*** in-memory model structure ***/
 
@@ -125,7 +139,7 @@ typedef struct {
     uint32_t *d;                /* pixels data */
     uint16_t w;                 /* width */
     uint16_t h;                 /* height */
-} __attribute__((packed)) m3dtx_t;
+} _pack m3dtx_t;
 
 typedef struct {
     M3D_INDEX vertexid;
@@ -216,7 +230,6 @@ enum {                          /* aliases */
     m3dp_bump = m3dp_map_Km,
     m3dp_refl = m3dp_map_Pm
 };
-extern m3dpd_t m3d_propertytypes[];
 
 /* material property */
 typedef struct {
@@ -271,7 +284,7 @@ typedef struct {
     char *name;                 /* asset name (same pointer as in texture[].name) */
     uint8_t *data;              /* compressed asset data */
     uint32_t length;            /* compressed data length */
-} __attribute__((packed)) m3di_t;
+} m3di_t;
 
 /*** in-memory model structure ***/
 #define M3D_FLG_FREERAW     (1<<0)
@@ -376,7 +389,7 @@ char *_m3d_safestr(char *in, int morelines);
 #ifdef M3D_IMPLEMENTATION
 #if !defined(M3D_NOIMPORTER) || defined(M3D_EXPORTER)
 /* material property definitions */
-m3dpd_t m3d_propertytypes[] = {
+static m3dpd_t m3d_propertytypes[] = {
     M3D_PROPERTYDEF(m3dpf_color, m3dp_Kd, "Kd"),    /* diffuse color */
     M3D_PROPERTYDEF(m3dpf_color, m3dp_Ka, "Ka"),    /* ambient color */
     M3D_PROPERTYDEF(m3dpf_color, m3dp_Ks, "Ks"),    /* specular color */
@@ -463,14 +476,14 @@ typedef struct
 #define STBI_FREE(p)              M3D_FREE(p)
 #define STBI_REALLOC_SIZED(p,oldsz,newsz) STBI_REALLOC(p,newsz)
 
-__inline__ static stbi_uc stbi__get8(stbi__context *s)
+_inline static stbi_uc stbi__get8(stbi__context *s)
 {
    if (s->img_buffer < s->img_buffer_end)
       return *s->img_buffer++;
    return 0;
 }
 
-__inline__ static int stbi__at_eof(stbi__context *s)
+_inline static int stbi__at_eof(stbi__context *s)
 {
    return s->img_buffer >= s->img_buffer_end;
 }
@@ -513,7 +526,7 @@ static int stbi__errstr(const char *str)
    return 0;
 }
 
-__inline__ static void *stbi__malloc(size_t size)
+_inline static void *stbi__malloc(size_t size)
 {
     return STBI_MALLOC(size);
 }
@@ -663,7 +676,7 @@ typedef struct
    stbi__uint16 value[288];
 } stbi__zhuffman;
 
-__inline__ static int stbi__bitreverse16(int n)
+_inline static int stbi__bitreverse16(int n)
 {
   n = ((n & 0xAAAA) >>  1) | ((n & 0x5555) << 1);
   n = ((n & 0xCCCC) >>  2) | ((n & 0x3333) << 2);
@@ -672,7 +685,7 @@ __inline__ static int stbi__bitreverse16(int n)
   return n;
 }
 
-__inline__ static int stbi__bit_reverse(int v, int bits)
+_inline static int stbi__bit_reverse(int v, int bits)
 {
    STBI_ASSERT(bits <= 16);
    return stbi__bitreverse16(v) >> (16-bits);
@@ -738,7 +751,7 @@ typedef struct
    stbi__zhuffman z_length, z_distance;
 } stbi__zbuf;
 
-__inline__ static stbi_uc stbi__zget8(stbi__zbuf *z)
+_inline static stbi_uc stbi__zget8(stbi__zbuf *z)
 {
    if (z->zbuffer >= z->zbuffer_end) return 0;
    return *z->zbuffer++;
@@ -753,7 +766,7 @@ static void stbi__fill_bits(stbi__zbuf *z)
    } while (z->num_bits <= 24);
 }
 
-__inline__ static unsigned int stbi__zreceive(stbi__zbuf *z, int n)
+_inline static unsigned int stbi__zreceive(stbi__zbuf *z, int n)
 {
    unsigned int k;
    if (z->num_bits < n) stbi__fill_bits(z);
@@ -778,7 +791,7 @@ static int stbi__zhuffman_decode_slowpath(stbi__zbuf *a, stbi__zhuffman *z)
    return z->value[b];
 }
 
-__inline__ static int stbi__zhuffman_decode(stbi__zbuf *a, stbi__zhuffman *z)
+_inline static int stbi__zhuffman_decode(stbi__zbuf *a, stbi__zhuffman *z)
 {
    int b,s;
    if (a->num_bits < 16) stbi__fill_bits(a);
@@ -916,7 +929,7 @@ static int stbi__compute_huffman_codes(stbi__zbuf *a)
    return 1;
 }
 
-__inline__ static int stbi__parse_uncompressed_block(stbi__zbuf *a)
+_inline static int stbi__parse_uncompressed_block(stbi__zbuf *a)
 {
    stbi_uc header[4];
    int len,nlen,k;
@@ -1035,7 +1048,7 @@ static stbi__pngchunk stbi__get_chunk_header(stbi__context *s)
    return c;
 }
 
-__inline__ static int stbi__check_png_header(stbi__context *s)
+_inline static int stbi__check_png_header(stbi__context *s)
 {
    static stbi_uc png_sig[8] = { 137,80,78,71,13,10,26,10 };
    int i;
@@ -1979,7 +1992,7 @@ M3D_INDEX _m3d_gettx(m3d_t *model, m3dread_t readfilecb, m3dfree_t freecb, char 
         i = strlen(fn);
         if(i < 5 || fn[i - 4] != '.') {
             fn2 = (char*)M3D_MALLOC(i + 5);
-            if(!fn2) { model->errcode = M3D_ERR_ALLOC; return -1U; }
+            if(!fn2) { model->errcode = M3D_ERR_ALLOC; return (M3D_INDEX)-1U; }
             memcpy(fn2, fn, i);
             memcpy(fn2+i, ".png", 5);
             buff = (*readfilecb)(fn2, &len);
@@ -1997,12 +2010,12 @@ M3D_INDEX _m3d_gettx(m3d_t *model, m3dread_t readfilecb, m3dfree_t freecb, char 
                 break;
             }
     }
-    if(!buff) return -1U;
+    if(!buff) return (M3D_INDEX)-1U;
     i = model->numtexture++;
     model->texture = (m3dtx_t*)M3D_REALLOC(model->texture, model->numtexture * sizeof(m3dtx_t));
     if(!model->texture) {
         if(freecb) (*freecb)(buff);
-        model->errcode = M3D_ERR_ALLOC; return -1U;
+        model->errcode = M3D_ERR_ALLOC; return (M3D_INDEX)-1U;
     }
     model->texture[i].w = model->texture[i].h = 0; model->texture[i].d = NULL;
     if(buff[0] == 0x89 && buff[1] == 'P' && buff[2] == 'N' && buff[3] == 'G') {
@@ -2030,15 +2043,14 @@ M3D_INDEX _m3d_gettx(m3d_t *model, m3dread_t readfilecb, m3dfree_t freecb, char 
         M3D_FREE(model->texture[i].d);
         model->errcode = M3D_ERR_UNKIMG;
         model->numtexture--;
-        return -1U;
+        return (M3D_INDEX)-1U;
     }
     model->texture[i].name = fn;
     return i;
 }
 
 /* helper function to load and generate a procedural surface */
-void _m3d_getpr(m3d_t *model, __attribute__((unused)) m3dread_t readfilecb, __attribute__((unused))  m3dfree_t freecb,
-    __attribute__((unused))  char *fn)
+void _m3d_getpr(m3d_t *model, _unused m3dread_t readfilecb, _unused  m3dfree_t freecb, _unused char *fn)
 {
 #ifdef M3D_PR_INTERP
     unsigned int i, len = 0;
@@ -2067,7 +2079,7 @@ void _m3d_getpr(m3d_t *model, __attribute__((unused)) m3dread_t readfilecb, __at
 }
 /* helpers to read indices from data stream */
 #define M3D_GETSTR(x) do{offs=0;data=_m3d_getidx(data,model->si_s,&offs);x=offs?((char*)model->raw+16+offs):NULL;}while(0)
-__inline__ static unsigned char *_m3d_getidx(unsigned char *data, char type, M3D_INDEX *idx)
+_inline static unsigned char *_m3d_getidx(unsigned char *data, char type, M3D_INDEX *idx)
 {
     switch(type) {
         case 1: *idx = data[0] > 253 ? (int8_t)data[0] : data[0]; data++; break;
@@ -3191,7 +3203,7 @@ m3db_t *m3d_pose(m3d_t *model, M3D_INDEX actionid, uint32_t msec)
                     p = &model->vertex[ret[i].ori];
                     f = &model->vertex[tmp[i].ori];
                     v = &model->vertex[j];
-                    d = (p->w * f->w + p->x * f->x + p->y * f->y + p->z * f->z < 0) ? -1 : 1;
+                    d = (p->w * f->w + p->x * f->x + p->y * f->y + p->z * f->z < 0) ? (M3D_FLOAT)-1.0 : (M3D_FLOAT)1.0;
                     v->x = p->x + t * (d*f->x - p->x);
                     v->y = p->y + t * (d*f->y - p->y);
                     v->z = p->z + t * (d*f->z - p->z);
@@ -3356,10 +3368,10 @@ static uint32_t _m3d_stridx(m3dstr_t *str, uint32_t numstr, char *s)
 }
 
 /* compare two colors by HSV value */
-__inline__ static int _m3d_cmapcmp(const void *a, const void *b)
+_inline static int _m3d_cmapcmp(const void *a, const void *b)
 {
     uint8_t *A = (uint8_t*)a,  *B = (uint8_t*)b;
-    register int m, vA, vB;
+    _register int m, vA, vB;
     /* get HSV value for A */
     m = A[2] < A[1]? A[2] : A[1]; if(A[0] < m) m = A[0];
     vA = A[2] > A[1]? A[2] : A[1]; if(A[0] > vA) vA = A[0];
@@ -3457,7 +3469,7 @@ static unsigned char *_m3d_addidx(unsigned char *out, char type, uint32_t idx) {
 /* round a vertex position */
 static void _m3d_round(int quality, m3dv_t *src, m3dv_t *dst)
 {
-    register int t;
+    _register int t;
     /* copy additional attributes */
     if(src != dst) memcpy(dst, src, sizeof(m3dv_t));
     /* round according to quality */
@@ -3511,7 +3523,7 @@ unsigned char *m3d_save(m3d_t *model, int quality, int flags, unsigned int *size
     char *sn = NULL, *sl = NULL, *sa = NULL, *sd = NULL;
     unsigned char *out = NULL, *z = NULL, weights[M3D_NUMBONE];
     unsigned int i, j, k, l, len, chunklen, *length;
-    register float scale = 0.0f, min_x, max_x, min_y, max_y, min_z, max_z;
+    float scale = 0.0f, min_x, max_x, min_y, max_y, min_z, max_z;
     uint32_t idx, numcmap = 0, *cmap = NULL, numvrtx = 0, numtmap = 0, numbone = 0;
     uint32_t numskin = 0, numactn = 0, *actn = NULL, numstr = 0, nummtrl = 0, maxt = 0;
     m3dstr_t *str = NULL;
@@ -4351,16 +4363,16 @@ namespace M3D {
             Model() {
                 this->model = (m3d_t*)malloc(sizeof(m3d_t)); memset(this->model, 0, sizeof(m3d_t));
             }
-            Model(__attribute__((unused)) const std::string &data, __attribute__((unused)) m3dread_t ReadFileCB,
-                __attribute__((unused)) m3dfree_t FreeCB, __attribute__((unused)) M3D::Model mtllib) {
+            Model(_unused const std::string &data, _unused m3dread_t ReadFileCB,
+                _unused m3dfree_t FreeCB, _unused M3D::Model mtllib) {
 #ifndef M3D_NOIMPORTER
                 this->model = m3d_load((unsigned char *)data.data(), ReadFileCB, FreeCB, mtllib.model);
 #else
                 Model();
 #endif
             }
-            Model(__attribute__((unused)) const std::vector<unsigned char> data, __attribute__((unused)) m3dread_t ReadFileCB,
-                __attribute__((unused)) m3dfree_t FreeCB, __attribute__((unused)) M3D::Model mtllib) {
+            Model(_unused const std::vector<unsigned char> data, _unused m3dread_t ReadFileCB,
+                _unused m3dfree_t FreeCB, _unused M3D::Model mtllib) {
 #ifndef M3D_NOIMPORTER
                 this->model = m3d_load((unsigned char *)&data[0], ReadFileCB, FreeCB, mtllib.model);
 #else
@@ -4412,7 +4424,7 @@ namespace M3D {
                         !this->model->material[idx].prop) return -1.0f;
                     for (int i = 0; i < this->model->material[idx].numprop; i++) {
                         if (this->model->material[idx].prop[i].type == type)
-                            return this->model->material[idx].prop[i].value.num;
+                            return this->model->material[idx].prop[i].value.fnum;
                     }
                     return -1.0f;
                 }
@@ -4462,7 +4474,7 @@ namespace M3D {
             std::vector<std::unique_ptr<m3dchunk_t>> getUnknowns() { return this->model->unknown ?
                 std::vector<std::unique_ptr<m3dchunk_t>>(this->model->unknown,
                 this->model->unknown + this->model->numunknown) : std::vector<std::unique_ptr<m3dchunk_t>>(); }
-            std::vector<unsigned char> Save(__attribute__((unused)) int quality, __attribute__((unused)) int flags) {
+            std::vector<unsigned char> Save(_unused int quality, _unused int flags) {
 #ifdef M3D_EXPORTER
                 unsigned int size;
                 unsigned char *ptr = m3d_save(this->model, quality, flags, &size);

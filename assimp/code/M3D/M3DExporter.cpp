@@ -142,11 +142,10 @@ void M3DExporter::doExport (
     }
 
     // use malloc() here because m3d_free() will call free()
-    m3d = (m3d_t*)malloc(sizeof(m3d_t));
+    m3d = (m3d_t*)calloc(1, sizeof(m3d_t));
     if(!m3d) {
         throw DeadlyExportError( "memory allocation error" );
     }
-    memset(m3d, 0, sizeof(m3d_t));
     m3d->name = _m3d_safestr((char*)&mScene->mRootNode->mName.data, 2);
 
     // Create a model from assimp structures
@@ -201,7 +200,9 @@ void M3DExporter::NodeWalk(const aiNode* pNode, aiMatrix4x4 m)
                 throw DeadlyExportError( "memory allocation error" );
             }
             /* set all index to -1 by default */
-            memset(&m3d->face[n], 255, sizeof(m3df_t));
+            m3d->face[n].vertex[0] = m3d->face[n].vertex[1] = m3d->face[n].vertex[2] =
+            m3d->face[n].normal[0] = m3d->face[n].normal[1] = m3d->face[n].normal[2] =
+            m3d->face[n].texcoord[0] = m3d->face[n].texcoord[1] = m3d->face[n].texcoord[2] = -1U;
             m3d->face[n].materialid = mi;
             for(k = 0; k < face->mNumIndices; k++) {
                 // get the vertex's index
@@ -209,11 +210,12 @@ void M3DExporter::NodeWalk(const aiNode* pNode, aiMatrix4x4 m)
                 // multiply the position vector by the transformation matrix
                 aiVector3D v = mesh->mVertices[l];
                 v *= nm;
-                memset(&vertex, 0, sizeof(m3dv_t));
                 vertex.x = v.x;
                 vertex.y = v.y;
                 vertex.z = v.z;
                 vertex.w = 1.0;
+                vertex.color = 0;
+                vertex.skinid = -1U;
                 // add color if defined
                 if(mesh->HasVertexColors(0))
                     vertex.color = mkColor(&mesh->mColors[0][l]);
@@ -262,7 +264,7 @@ uint32_t M3DExporter::mkColor(aiColor4D* c)
 // add a material to the output
 M3D_INDEX M3DExporter::addMaterial(const aiMaterial *mat)
 {
-    unsigned int i, j, mi = -1U;
+    unsigned int mi = -1U;
     aiColor4D c;
     aiString name;
     ai_real f;
@@ -272,13 +274,14 @@ M3D_INDEX M3DExporter::addMaterial(const aiMaterial *mat)
         strcmp((char*)&name.data, AI_DEFAULT_MATERIAL_NAME)) {
         // check if we have saved a material by this name. This has to be done
         // because only the referenced materials should be added to the output
-        for(i = 0; i < m3d->nummaterial; i++)
+        for(unsigned int i = 0; i < m3d->nummaterial; i++)
             if(!strcmp((char*)&name.data, m3d->material[i].name)) {
                 mi = i;
                 break;
             }
         // if not found, add the material to the output
         if(mi == -1U) {
+            unsigned int k;
             mi = m3d->nummaterial++;
             m3d->material = (m3dm_t*)M3D_REALLOC(m3d->material, m3d->nummaterial
                 * sizeof(m3dm_t));
@@ -289,9 +292,8 @@ M3D_INDEX M3DExporter::addMaterial(const aiMaterial *mat)
             m3d->material[mi].numprop = 0;
             m3d->material[mi].prop = NULL;
             // iterate through the material property table and see what we got
-            for(unsigned int k = 0;
-                k < sizeof(m3d_propertytypes)/sizeof(m3d_propertytypes[0]);
-                k++) {
+            for(k = 0; k < 15; k++) {
+                unsigned int j;
                 if(m3d_propertytypes[k].format == m3dpf_map)
                     continue;
                 if(aiProps[k].pKey) {
@@ -338,6 +340,7 @@ M3D_INDEX M3DExporter::addMaterial(const aiMaterial *mat)
                     mat->GetTexture((aiTextureType)aiTxProps[k].type,
                         aiTxProps[k].index, &name, NULL, NULL, NULL,
                         NULL, NULL) == AI_SUCCESS) {
+                        unsigned int i;
                         for(j = name.length-1; j > 0 && name.data[j]!='.'; j++);
                         if(j && name.data[j]=='.' &&
                             (name.data[j+1]=='p' || name.data[j+1]=='P') &&
