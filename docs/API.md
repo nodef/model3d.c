@@ -62,6 +62,8 @@ Configuration
 | `M3D_NOIMPORTER`     | define this to avoid including the Model 3D importer implementation     |
 | `M3D_ASCII`          | define this to support the ASCII Model 3D variant too (import / export) |
 | `M3D_NOANIMATION`    | define this to skip animation API and pre-calculated bone matrices      |
+| `M3D_NONORMALS`      | don't calculate smooth normals if they are not loaded from file         |
+| `M3D_NOWEIGHTS`      | don't calculate weight list per bones                                   |
 | `M3D_LOG(s)`         | specify a call to your logger function. Argument "s" is a C string      |
 | `M3D_DOUBLE`         | define to use double precision coordinates in the in-memory structures  |
 | `M3D_SMALLINDEX`     | cut in half the index size if you're fine with 65534 (see below)        |
