@@ -17,6 +17,10 @@ It does not hide the in-memory model behind complex node trees and funny methods
 structure, because it is YOUR model, after all. Use as you see best fit in your engine. Everything is indexed, so fast access
 guaranteed.
 
+By default, only the C API is included. To get the C++ wrapper that uses std::string and std::vector, define `M3D_CPPWRAPPER`.
+Note that there's absolutely no logic in the C++ class, string and vector is only used as a container for C variables. This means
+that the code only uses their constructors in the "return" statement.
+
 Loading Models
 --------------
 

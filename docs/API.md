@@ -20,6 +20,13 @@ version with a newer picture decoder should there be any bug.
 ```
 Including stb_image is optional, m3d.h can load PNG files on its own.
 
+By default, only the C API is used. To include the C++ wrapper class, use
+```c
+#define M3D_IMPLEMENTATION
+#define M3D_CPPWRAPPER
+#include <m3d.h>
+```
+
 Thread-Safety
 -------------
 
@@ -58,6 +65,7 @@ Configuration
 | Define               | Description                                                             |
 |----------------------|-------------------------------------------------------------------------|
 | `M3D_IMPLEMENTATION` | controls if the header should include the implementation too            |
+| `M3D_CPPWRAPPER`     | define this to include the C++ wrapper                                  |
 | `M3D_EXPORTER`       | define this to also include the Model 3D exporter's implementation      |
 | `M3D_NOIMPORTER`     | define this to avoid including the Model 3D importer implementation     |
 | `M3D_ASCII`          | define this to support the ASCII Model 3D variant too (import / export) |

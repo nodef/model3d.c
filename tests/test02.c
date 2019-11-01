@@ -34,6 +34,7 @@
 #include <stdio.h>
 
 #define M3D_IMPLEMENTATION
+#define M3D_CPPWRAPPER
 #define M3D_ASCII
 #include <m3d.h>
 

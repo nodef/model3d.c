@@ -4362,7 +4362,7 @@ memerr: if(face) M3D_FREE(face);
 
 #ifdef  __cplusplus
 }
-
+#ifdef M3D_CPPWRAPPER
 #include <vector>
 #include <string>
 #include <memory>
@@ -4554,6 +4554,7 @@ namespace M3D {
 
 #endif /* impl */
 }
+#endif
 
 #endif /* __cplusplus */
 
