@@ -410,8 +410,8 @@ typedef struct {
     m3da_t *action;             /* action animations */
     M3D_INDEX numinlined;
     m3di_t *inlined;            /* inlined assets */
-    M3D_INDEX numunknown;
-    m3dchunk_t **unknown;       /* unknown chunks, application / engine specific data probably */
+    M3D_INDEX numextra;
+    m3dchunk_t **extra;         /* unknown chunks, application / engine specific data probably */
 } m3d_t;
 
 /*** export parameters ***/
@@ -2702,18 +2702,18 @@ m3d_t *m3d_load(unsigned char *data, m3dread_t readfilecb, m3dfree_t freecb, m3d
                 if(!*pe || *pe == '\r' || *pe == '\n') goto asciiend;
                 buff = (unsigned char*)_m3d_findnl(ptr);
                 k = ((uint32_t)((uint64_t)buff - (uint64_t)ptr) / 3) + 1;
-                i = model->numunknown++;
-                model->unknown = (m3dchunk_t**)M3D_REALLOC(model->unknown, model->numunknown * sizeof(m3dchunk_t*));
-                if(!model->unknown) goto memerr;
-                model->unknown[i] = (m3dchunk_t*)M3D_MALLOC(k + sizeof(m3dchunk_t));
-                if(!model->unknown[i]) goto memerr;
-                memcpy(&model->unknown[i]->magic, pe, 4);
-                model->unknown[i]->length = sizeof(m3dchunk_t);
-                pe = (char*)model->unknown[i] + sizeof(m3dchunk_t);
+                i = model->numextra++;
+                model->extra = (m3dchunk_t**)M3D_REALLOC(model->extra, model->numextra * sizeof(m3dchunk_t*));
+                if(!model->extra) goto memerr;
+                model->extra[i] = (m3dchunk_t*)M3D_MALLOC(k + sizeof(m3dchunk_t));
+                if(!model->extra[i]) goto memerr;
+                memcpy(&model->extra[i]->magic, pe, 4);
+                model->extra[i]->length = sizeof(m3dchunk_t);
+                pe = (char*)model->extra[i] + sizeof(m3dchunk_t);
                 while(*ptr && *ptr != '\r' && *ptr != '\n') {
                     ptr = _m3d_gethex(ptr, &k);
                     *pe++ = (uint8_t)k;
-                    model->unknown[i]->length++;
+                    model->extra[i]->length++;
                 }
             } else
                 goto asciiend;
@@ -3233,10 +3233,10 @@ memerr:         M3D_LOG("Out of memory");
                 }
             }
         } else {
-            i = model->numunknown++;
-            model->unknown = (m3dchunk_t**)M3D_REALLOC(model->unknown, model->numunknown * sizeof(m3dchunk_t*));
-            if(!model->unknown) goto memerr;
-            model->unknown[i] = (m3dchunk_t*)data;
+            i = model->numextra++;
+            model->extra = (m3dchunk_t**)M3D_REALLOC(model->extra, model->numextra * sizeof(m3dchunk_t*));
+            if(!model->extra) goto memerr;
+            model->extra[i] = (m3dchunk_t*)data;
         }
     }
     /* calculate normals, normalize skin weights, create bone/vertex cross-references and calculate transform matrices */
@@ -3531,10 +3531,10 @@ void m3d_free(m3d_t *model)
             for(i = 0; i < model->numtexture; i++)
                 if(model->texture[i].name)
                     M3D_FREE(model->texture[i].name);
-        if(model->unknown)
-            for(i = 0; i < model->numunknown; i++)
-                if(model->unknown[i])
-                    M3D_FREE(model->unknown[i]);
+        if(model->extra)
+            for(i = 0; i < model->numextra; i++)
+                if(model->extra[i])
+                    M3D_FREE(model->extra[i]);
     }
 #endif
     if(model->flags & M3D_FLG_FREERAW) M3D_FREE(model->raw);
@@ -3580,7 +3580,7 @@ void m3d_free(m3d_t *model)
         M3D_FREE(model->action);
     }
     if(model->inlined) M3D_FREE(model->inlined);
-    if(model->unknown) M3D_FREE(model->unknown);
+    if(model->extra) M3D_FREE(model->extra);
     free(model);
 }
 #endif
@@ -4416,19 +4416,19 @@ memerr: if(vrtxidx) M3D_FREE(vrtxidx);
             }
         }
         /* extra info */
-        if(model->numunknown && (flags & M3D_EXP_EXTRA)) {
-            for(i = 0; i < model->numunknown; i++) {
-                if(model->unknown[i]->length < 9) continue;
-                ptr -= (uint64_t)out; len = (uint64_t)ptr + 17 + model->unknown[i]->length * 3;
+        if(model->numextra && (flags & M3D_EXP_EXTRA)) {
+            for(i = 0; i < model->numextra; i++) {
+                if(model->extra[i]->length < 9) continue;
+                ptr -= (uint64_t)out; len = (uint64_t)ptr + 17 + model->extra[i]->length * 3;
                 out = (unsigned char*)M3D_REALLOC(out, len); ptr += (uint64_t)out;
                 if(!out) { setlocale(LC_NUMERIC, ol); goto memerr; }
                 ptr += sprintf(ptr, "Extra %c%c%c%c\r\n",
-                    model->unknown[i]->magic[0] > ' ' ? model->unknown[i]->magic[0] : '_',
-                    model->unknown[i]->magic[1] > ' ' ? model->unknown[i]->magic[1] : '_',
-                    model->unknown[i]->magic[2] > ' ' ? model->unknown[i]->magic[2] : '_',
-                    model->unknown[i]->magic[3] > ' ' ? model->unknown[i]->magic[3] : '_');
-                for(j = 0; j < model->unknown[i]->length; j++)
-                    ptr += sprintf(ptr, "%02x ", *((unsigned char *)model->unknown + sizeof(m3dchunk_t) + j));
+                    model->extra[i]->magic[0] > ' ' ? model->extra[i]->magic[0] : '_',
+                    model->extra[i]->magic[1] > ' ' ? model->extra[i]->magic[1] : '_',
+                    model->extra[i]->magic[2] > ' ' ? model->extra[i]->magic[2] : '_',
+                    model->extra[i]->magic[3] > ' ' ? model->extra[i]->magic[3] : '_');
+                for(j = 0; j < model->extra[i]->length; j++)
+                    ptr += sprintf(ptr, "%02x ", *((unsigned char *)model->extra + sizeof(m3dchunk_t) + j));
                 ptr--;
                 ptr += sprintf(ptr, "\r\n\r\n");
             }
@@ -4825,14 +4825,14 @@ memerr: if(vrtxidx) M3D_FREE(vrtxidx);
             }
         }
         /* extra chunks */
-        if(model->numunknown && model->unknown && (flags & M3D_EXP_EXTRA)) {
-            for(j = 0; j < model->numunknown; j++) {
-                if(!model->unknown[j] || model->unknown[j]->length < 8)
+        if(model->numextra && model->extra && (flags & M3D_EXP_EXTRA)) {
+            for(j = 0; j < model->numextra; j++) {
+                if(!model->extra[j] || model->extra[j]->length < 8)
                     continue;
-                chunklen = model->unknown[j]->length;
+                chunklen = model->extra[j]->length;
                 h = (m3dhdr_t*)M3D_REALLOC(h, len + chunklen);
                 if(!h) goto memerr;
-                memcpy((uint8_t*)h + len, model->unknown[j], chunklen);
+                memcpy((uint8_t*)h + len, model->extra[j], chunklen);
                 len += chunklen;
             }
         }
@@ -5008,9 +5008,9 @@ namespace M3D {
                 return std::vector<m3db_t>(pose, pose + this->model->numbone); }
             std::vector<m3di_t> getInlinedAssets() { return this->model->inlined ? std::vector<m3di_t>(this->model->inlined,
                 this->model->inlined + this->model->numinlined) : std::vector<m3di_t>(); }
-            std::vector<std::unique_ptr<m3dchunk_t>> getUnknowns() { return this->model->unknown ?
-                std::vector<std::unique_ptr<m3dchunk_t>>(this->model->unknown,
-                this->model->unknown + this->model->numunknown) : std::vector<std::unique_ptr<m3dchunk_t>>(); }
+            std::vector<std::unique_ptr<m3dchunk_t>> getExtras() { return this->model->extra ?
+                std::vector<std::unique_ptr<m3dchunk_t>>(this->model->extra,
+                this->model->extra + this->model->numextra) : std::vector<std::unique_ptr<m3dchunk_t>>(); }
             std::vector<unsigned char> Save(_unused int quality, _unused int flags) {
 #ifdef M3D_EXPORTER
                 unsigned int size;
@@ -5072,7 +5072,7 @@ namespace M3D {
             std::vector<m3dtr_t> getActionFrame(int aidx, int fidx, std::vector<m3dtr_t> skeleton);
             std::vector<m3db_t> getActionPose(int aidx, unsigned int msec);
             std::vector<m3di_t> getInlinedAssets();
-            std::vector<std::unique_ptr<m3dchunk_t>> getUnknowns();
+            std::vector<std::unique_ptr<m3dchunk_t>> getExtras();
             std::vector<unsigned char> Save(int quality, int flags);
     };
 

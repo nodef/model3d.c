@@ -135,8 +135,8 @@ the material any time you like, the exporter will group faces of the same materi
 ```
 Shape[ (name)]
 use[ (material name)]
-inc (shape name) (position vertex) (orientation and scaling quaternion)
-bone (bone name) (position vertex) (orientation and scaling quaternion)
+inc (shape id) (position vertexid) (orientation and scaling quaternion vertexid)
+bone (bone id) (position vertexid) (orientation and scaling quaternion vertexid)
 (command) [arguments]
 ```
 Names for shapes are mandatory. Describes the model by a list of parameterized mathematical shape commands. Uses shperes,

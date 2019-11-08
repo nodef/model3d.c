@@ -161,8 +161,8 @@ minus 16. The first 4 strings have special meaning.
 | 3rd  | Author: nickname, email, homepage or github URL etc.            |
 | 4th  | Comments, descriptions. May contain '\n' newline character      |
 
-The other strings are identifiers, should not contain ' ' space nor ':' drive separator neither '/' and '\' directory separators
-(those must be replaced by an '_' underscore), and for compatibility should only use latin letters and numbers (a-zA-Z0-9_),
+The other strings are identifiers, should not contain ' ' space nor ':' drive separator neither '/' and '\\' directory separators
+(those must be replaced by an '\_' underscore), and for compatibility should only use latin letters and numbers (a-zA-Z0-9\_),
 although UTF-8 is allowed (as other symbols and multibytes does not interfere with file specification for sure). Those are the
 names of the bones, materials, actions etc. Generated names should begin with an identifier type byte, and followed by 3-7 hex
 numbers, like "b001" (bone #1), "m0FF" (material #255), "a003" (action #3) or "t080" (texture #128). There's no limit to the
@@ -316,7 +316,7 @@ are for display properties (used by almost every engine), while magic values 64 
 For convenience, the ASCII variant's keywords are shown in quotes next to the records. Texture maps has exactly the same
 keywords, except they are prefixed by "map_". Where map keyword has an alias, it's mentioned. There are no texture options
 (like mirroring), simply invert UV coodinates in vertices and scale your texture properly in advance. Material properties can
-be configured for the API in [m3d.h](https://gitlab.com/bztsrc/model3d/blob/master/m3d.h) in `m3d_propertytypes` static array.
+be configured for the API in [m3d.h](https://gitlab.com/bztsrc/model3d/blob/master/m3d.h) in `m3d_propertytypes[]` static array.
 I strongly discourage to change the default property identifiers defined here, however you are free to add your own properties.
 
 ### Scalar Display Properties
@@ -334,6 +334,7 @@ I strongly discourage to change the default property identifiers defined here, h
 | 8        | uint8     | "il"    | illumination model                                                 |
 
 (Illumination model is just informational, has the same values as a Wavefront OBJ. It is simply ignored by PBR-shaders.)
+
 | il | Description                                            |
 |----|--------------------------------------------------------|
 |  0 | Color on and ambient off (no shading)                  |
@@ -381,8 +382,8 @@ I strongly discourage to change the default property identifiers defined here, h
 
 ## Face
 
-The face can be described in several ways. There are two kinds of chunks to do so, and a Model 3D file must have at least one of
-those chunks to describe geometry. In both cases the purpose is to connect the vertexes to create a surface for the model. Usually
+The face can be described in several ways. There are three kinds of chunks to do so, and a Model 3D file must have at least one
+of those chunks to describe geometry. For all chunks the purpose is to connect the vertexes to create a surface for the model. Usually
 there's only one face chunk, but if the model consist of more separated parts, could be more (however model importers should
 handle those as if there were one big concatenated chunk).
 
@@ -422,7 +423,7 @@ encoded in the magic byte's least significant 4 bits. The number of vertices is 
 | 4-7       | number of points int this poly (3 = triangle, 4 = quad, ...)  |
 
 Please note that the file format is capable of storing points, lines, triangles, quads and other polygons up to 15 sides, however
-the [importer library](https://gitlab.com/bztsrc/model3d/blob/master/m3d.h) only supports the most common triangle meshes for now.
+the [M3D SDK](https://gitlab.com/bztsrc/model3d/blob/master/m3d.h) only supports the most common triangle meshes for now.
 
 | Magic bit | Description                                                   |
 |-----------|---------------------------------------------------------------|

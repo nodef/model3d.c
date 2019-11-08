@@ -67,9 +67,8 @@ the resulting memory footprint does.
 
 The format eagers to store pre-processed values to make model loading as fast as possible. There're no miracles, those
 processing has to be done somewhere. M3D SDK chooses to do those in the exporter, meaning saving into Model 3D can be slow
-(but in return, loading is always lightning fast). Don't be surprised if m3dconv runs for several minutes, espesially with
-high resolution models with tens (or even hundreds) of thousands of polygons. A game ready, low polygon count model (few
-thousand polygons tops) should be exported in no time.
+(but in return, loading is always lightning fast). A game ready, low polygon count model (few thousand polygons tops) should be
+exported in no time.
 
 Configuration
 -------------
@@ -187,7 +186,7 @@ sense with the binary format and do nothing with ASCII output.
 If you want to inline textures or scripts, then you'll have to fill up the `m3d_t.inlined` array with file contents, and pass
 `M3D_EXP_INLINE` in flags.
 
-To store engine specific data into the output, then you'll have to fill up the `m3d_t.unknown` array with chunk pointers and
+To store engine specific data into the output, then you'll have to fill up the `m3d_t.extra` array with chunk pointers and
 pass `M3D_EXP_EXTRA` in flags.
 
 Usually this function is "It Just Works" (TM). However you may encounter strange models, in which case there are export flags
@@ -533,11 +532,12 @@ Returns the parameterized mathematical formulas to generate the model's face. Ea
 ```
 typedef struct {
     uint16_t type;              /* shape type */
-    void *arg;                  /* arguments array */
+    uint32_t *arg;              /* arguments array */
 } m3dc_t;
 std::vector<m3dc_t> M3D::Model.getShapeCommands(int idx)
 ```
-The recognized commands are defined in the `m3d_commandtypes[]` static array.
+The recognized commands are defined in the `m3d_commandtypes[]` static array. Because the argument list is universal, you
+have to cast its elements according to the command specified by type.
 
 ### Get Action Animations
 
@@ -629,10 +629,10 @@ typedef struct {
     char magic[4];
     uint32_t length;
 } m3dchunk_t;
-uint32_t m3d_t.numunknown / m3dchunk_t **m3d_t.unknown
-std::vector<std::unique_ptr<m3dchunk_t>> M3D::Model.getUnknowns()
+uint32_t m3d_t.numextra / m3dchunk_t **m3d_t.extra
+std::vector<std::unique_ptr<m3dchunk_t>> M3D::Model.getExtras()
 ```
-Return unknown (unparsed) chunks. The first character, magic\[0] should *not* be an uppercase Latin letter (a-z, symbols etc. only),
+Return extra (unparsed) chunks. The first character, magic\[0] should *not* be an uppercase Latin letter (a-z, symbols etc. only),
 to avoid accidental collision with standardized chunks. If a chunks turns out to be useful, it may be included in the later editions
 of the Model 3D specification with full uppercase magic. The (length - 8) bytes long data which follows the header is totally up
 to the engine to parse. Most probably it should cast these chunks with some struct typedef depending on their magic value.

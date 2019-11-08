@@ -696,9 +696,9 @@ void dump_cstruct(m3d_t *model)
         "  numface:%d, face:0x%lx,\n", model->numvertex, (uint64_t)model->vertex, model->numskin, (uint64_t)model->skin,
         model->nummaterial, (uint64_t)model->material, model->numface, (uint64_t)model->face);
     printf("  numshape:%d, shape:0x%lx,\n  numaction:%d, action:0x%lx,\n  numinlined:%d, inlined:0x%lx,\n"
-        "  numunknown:%d, unknown:0x%lx\n", model->numshape, (uint64_t)model->shape,
+        "  numextra:%d, extra:0x%lx\n", model->numshape, (uint64_t)model->shape,
         model->numaction, (uint64_t)model->action, model->numinlined, (uint64_t)model->inlined,
-        model->numunknown, (uint64_t)model->unknown);
+        model->numextra, (uint64_t)model->extra);
     printf("}\n\n");
 
     if(model->numcmap && model->cmap && model->ci_s != 8) {
