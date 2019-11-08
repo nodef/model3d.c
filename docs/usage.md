@@ -64,6 +64,7 @@ omited.
 
 Here's a read file callback example which simply reads files from the current working directory:
 ```c
+/* C */
 unsigned char *readfile(char *filename, unsigned int *size)
 {
     FILE *f;
@@ -247,6 +248,7 @@ query those mappings, use:
 | float     | v    | the Y coordinate    |
 
 ```c
+/* C */
 for(i = 0; i < myModel->numtmap; i++) {
     printf("texture coordinate map id %d, coordinates (%g, %g)\n",
         i,
@@ -273,6 +275,7 @@ This is very simple, and goes just like the textures:
 | m3dp_t*   | prop    | property list           |
 
 ```c
+/* C */
 for(i = 0; i < myModel->nummaterial; i++) {
     printf("materialid %d, name %s, number of properties %d, property list %p\n",
         i,
@@ -562,12 +565,14 @@ If the model has bones and skin, then the vertex list also contains orientation 
 If by any chance the w component of the quaternion is missing (it is 1.0) in the vertex array, then you can recalculate it using
 this formula:
 ```c
+/* C */
 m3dv_t *vertex = myModel->vertex[quatid];
 float w = 1.0 - vertex->x * vertex->x - vertex->y * vertex->y - vertex->z * vertex->z;
 vertex->w = w < 0.0 ? 0.0 : -sqrtf(w);
 ```
 To convert an orientation quaternion into a transformation matrix to rotate points, you can do:
 ```c
+/* C */
 m3dv_t *vertex = myModel->vertex[quatid];
 float xx = vertex->x * vertex->x, xy = vertex->x * vertex->y, xz = vertex->x * vertex->z, xw = vertex->x * vertex->w;
 float yy = vertex->y * vertex->y, yz = vertex->y * vertex->z, yw = vertex->y * vertex->w;
@@ -580,6 +585,7 @@ float rotationMatrix[4 * 4] = {
     0,             0,             0,             1
 };
 ```
+For C++ you probably use a math library to do this for you, like GLM.
 
 #### Skin
 
@@ -875,10 +881,8 @@ if(myModel->vertex[vertexId].skinid != -1U && myModel->vertex[vertexId].skinid !
     /* iterate on bone id + weight pairs */
     for(j = 0; j < M3D_NUMBONE && myModel->skin[skinid].weight[j] > 0.0; j++) {
         /* copy to a temporary vector, we don't want to ruin myModel->vertex[] */
-        tmp[0] = myModel->vertex[vertexId].x;
-        tmp[1] = myModel->vertex[vertexId].y;
-        tmp[2] = myModel->vertex[vertexId].z;
-        tmp[3] = 1.0;
+        tmp[0] = myModel->vertex[vertexId].x; tmp[1] = myModel->vertex[vertexId].y;
+        tmp[2] = myModel->vertex[vertexId].z; tmp[3] = 1.0;
         /* convert from bind-pose model space into bone-local */
         multiply_vec4_by_mat4(&tmp, &myModel->bone[ myModel->skin[skinid].boneid[j] ].mat4);
         /* convert from bone-local to animation-pose model space */
@@ -947,6 +951,7 @@ For that, you should fill in `myModel->name`, `myModel->license`, `myModel->auth
 textures to the `myModel->inlined` array, and save with `M3D_EXP_INLINED` flag. Always use zlib compression for distributed models,
 and double check if the model's orientation is correct (+Y up, +X right, +Z front and the model is facing you).
 ```c
+/* C */
 myModel->name = "A Simple Model";                       /* use UTF-8 encoding only */
 myModel->license = "GPL";
 mymodel->author = "me <me@somemail.com>";               /* use an email or repo url */
@@ -973,6 +978,7 @@ not PNGs and not in the texture list, are considered to be procedural surface sc
 `M3D_EXP_INLINE` flag, and also a corresponding "PROC" chunk will be generated for them. Unlike PNG textures, the inlined
 scripts must have a proper file extension in their names.
 ```c
+/* C */
 myModel->numinlined = 1;
 myModel->inlined = (m3di_t*) malloc( 1 * sizeof(m3di_t) );
 
@@ -988,6 +994,7 @@ This is as easy as adding buffers to the `myModel->extra` array. Those buffers m
 
 Once you have that array, you can pass `M3D_EXP_EXTRA` flag, and those chunks will be saved into the resulting model file.
 ```c
+/* C */
 ((m3dchunk_t*)somebuffer)->magic[0] = 'b';              /* use lowercase to avoid interference */
 ((m3dchunk_t*)somebuffer)->magic[1] = 'l';
 ((m3dchunk_t*)somebuffer)->magic[2] = 'n';
