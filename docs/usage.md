@@ -425,6 +425,7 @@ mathematical formulas, called shapes. These are very similar in structure to mat
 | m3dc_t*   | cmd     | command list            |
 
 ```c
+/* C */
 for(i = 0; i < myModel->numshape; i++) {
     printf("shapeid %d, name %s, number of commands %d, command list %p\n",
         i,
@@ -445,8 +446,7 @@ Similarly to other structs, the C++ wrapper provides two more getters, one for t
 | Type      | Name    | Desciprition            |
 |-----------|---------|-------------------------|
 | uint16_t  | type    | type of the command     |
-| uint16_t  | numarg  | number of arguments     |
-| void*     | arg     | arguments               |
+| uint32_t* | arg     | arguments               |
 
 Here the arguments are determined by the type, similarly to the material properties. The difference is, each command allowed
 to have an arbitrary number of arguments.
@@ -454,6 +454,8 @@ to have an arbitrary number of arguments.
 Type 0 (use material) has one argument, which is an index to a material.
 
 Type 1 (include shape) has three arguments, shape index, position vertex index, rotation and scaling vertex (quaternion) index.
+
+Type 2 (include mesh) has three arguments, bone index (which selects part of the polygon mesh), position and rotation index.
 
 For other types, see the [shape documentation](https://gitlab.com/bztsrc/model3d/blob/master/docs/shape.md).
 
