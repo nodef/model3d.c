@@ -1,6 +1,11 @@
 Mathematical Shapes in Model 3D Files
 =====================================
 
+These are stored in "SHPE" ([binary](https://gitlab.com/bztsrc/model3d/blob/master/docs/m3d_format.md)) and
+"Shape" ([ASCII](https://gitlab.com/bztsrc/model3d/blob/master/docs/a3d_format.md)) chunks. The binary format uses the Id,
+and encodes the arguments according to the specified format. The ASCII variant uses the Keyword column, and encodes
+material as string, vc_t as a floating point number, and everything else as an integer.
+
 | Id  | Keyword    | Arguments           | Description                                           |
 |----:|------------|---------------------|-------------------------------------------------------|
 |   0 | "use"      | mi_t                | use material                                          |

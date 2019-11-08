@@ -7,7 +7,7 @@ Preface
 -------
 
 The M3D SDK is following the K.I.S.S. principle (keep it simple, stupid). Therefore it's a single ANSI C/C++ header file which
-provides 13 typedef structs (this includes material properties and animations as well) and only 5 functions:
+provides 16 typedef structs (this includes material properties, shapes and animations as well) and only 5 functions:
 - 1 to decode a compressed model
 - 1 to free an in-memory model
 - 1 to encode an in-memory model
@@ -15,7 +15,7 @@ provides 13 typedef structs (this includes material properties and animations as
 
 It does not hide the in-memory model behind complex node trees and funny methods. It provides full access to the in-memory
 structure, because it is YOUR model, after all. Use as you see best fit in your engine. Everything is indexed, so fast access
-guaranteed.
+guaranteed. The structure was designed in a way so that for static models you can directly feed it into VBO / EBO lists.
 
 By default, only the C API is included. To get the C++ wrapper that uses std::string and std::vector, define `M3D_CPPWRAPPER`.
 Note that there's absolutely no logic in the C++ class, string and vector is only used as a container for C variables. This means
@@ -902,4 +902,110 @@ skeleton = myModel->getActionPose(0, 9999);
 
 The biggest advantage of skin groups is that they are small (4 or 8 pairs), they use pre-calculated matrices only, so you
 can easily pass them to a vertex shader, and let the GPU do the math for you.
+
+Saving Models
+-------------
+
+Similarly to the importer, the exporter has only one function, which does not care about file systems and operates in memory only.
+It compresses the in-memory structure into on disk format and returns that in a newly allocated buffer.
+```c
+/* C */
+unsigned int size;
+unsigned char *ucharbuffer = m3d_save(myModel, M3D_EXP_FLOAT, M3D_EXP_INLINE | M3D_EXP_EXTRA, &size);
+
+/* C++ */
+std::vector<unsigned char> myModel->Save(M3D_EXP_FLOAT, M3D_EXP_INLINE | M3D_EXP_EXTRA);
+```
+Now you can save the returned buffer into a file if you wish (or you can stream it over network etc.).
+
+### Model Quality
+
+Model 3D files can store models with different quality. This is specified in the `quality` argument. Each level doubles the
+required number of bytes to store the model.
+
+| Number | Quality            | Description                                  |
+|-------:|--------------------|----------------------------------------------|
+|      0 | M3D_EXP_INT8       | export with -128 to 127 coordinate precision |
+|      1 | M3D_EXP_INT16      | export with -32768 to 32767 precision        |
+|      2 | M3D_EXP_FLOAT      | export with 32 bit floating point precision  |
+|      3 | M3D_EXP_DOUBLE     | export with 64 bit floatint point precision  |
+
+Most game models, which are already converted to low polygon count can be saved with quality 0 without loosing any detail. If
+your model turns out to be "squarey", save with quality 1 as that would suffice in almost every cases. If you want to store
+a model for engineering purposes, then you can use quality 2 which would store the coordinates in floating point numbers. For
+some extreme cases, you can also use the highest quality 3, but for that you have to include the M3D SDK with the `M3D_DOUBLE`
+define (so that the in-memory model would use double precision in the first place).
+
+### Saving Raw Binary for Game Engines
+
+If you don't care about model size, faster loading time is more important to you, then you can pass `M3D_EXP_NOZLIB` in flags.
+Then the resulting buffer will contain an uncompressed M3D model and thus you'll save the decompression time on load.
+
+### Saving into Distribution Format
+
+For that, you should fill in `myModel->name`, `myModel->license`, `myModel->author` fields, specify the model's size, add all
+textures to the `myModel->inlined` array, and save with `M3D_EXP_INLINED` flag. Always use zlib compression for distributed models,
+and double check if the model's orientation is correct (+Y up, +X right, +Z front and the model is facing you).
+```c
+myModel->name = "A Simple Model";                       /* use UTF-8 encoding only */
+myModel->license = "GPL";
+mymodel->author = "me <me@somemail.com>";               /* use an email or repo url */
+myModel->scale = 0.75; /* in SI meters */
+
+myModel->numinlined = 2;
+myModel->inlined = (m3di_t*) malloc( 2 * sizeof(m3di_t) );
+
+myModel->inlined[0].name = "hair";                      /* don't use ".png" extension */
+myModel->inlined[0].length = hair_png_filesize;
+myModel->inlined[0].data = &hair_png_filecontent;
+
+myModel->inlined[1].name = "coat";
+myModel->inlined[1].length = coat_png_filesize;
+myModel->inlined[1].data = &coat_png_filecontent;
+```
+Only PNG textures are allowed, they should use palettes, and should be minimized (for example with the tinypng.com service).
+
+### Adding Scripts
+
+Scripts has to be added into the `myModel->inlined` array. If those are also listed in the `myModel->texture` array, then they
+will be interpreted as procedural texture scripts, and only saved if `M3D_EXP_INLINE` flag is also set. Other files which are
+not PNGs and not in the texture list, are considered to be procedural surface scripts. Those will be saved regardless to the
+`M3D_EXP_INLINE` flag, and also a corresponding "PROC" chunk will be generated for them. Unlike PNG textures, the inlined
+scripts must have a proper file extension in their names.
+```c
+myModel->numinlined = 1;
+myModel->inlined = (m3di_t*) malloc( 1 * sizeof(m3di_t) );
+
+myModel->inlined[0].name = "shpere.lua";                /* always use proper extension for scripts */
+myModel->inlined[0].length = strlen(lua_script) + 1;
+myModel->inlined[0].data = lua_script;
+```
+
+### Adding Your Own Engine-Specific Chunks
+
+This is as easy as adding buffers to the `myModel->extra` array. Those buffers must start with a proper chunk header, that is
+4 bytes magic identifier (should be lowercase) and 4 bytes little-endian chunk size. The rest of the buffer is up to you.
+
+Once you have that array, you can pass `M3D_EXP_EXTRA` flag, and those chunks will be saved into the resulting model file.
+```c
+((m3dchunk_t*)somebuffer)->magic[0] = 'b';              /* use lowercase to avoid interference */
+((m3dchunk_t*)somebuffer)->magic[1] = 'l';
+((m3dchunk_t*)somebuffer)->magic[2] = 'n';
+((m3dchunk_t*)somebuffer)->magic[3] = 'd';
+((m3dchunk_t*)somebuffer)->length = somebuffer_size;    /* length must include the 8 bytes header */
+
+myModel->numextra = 1;
+myModel->extra = (m3dchunk_t**) malloc( 1 * sizeof(m3dchunk_t*) );
+
+MyModel->extra[0] = (m3dchunk_t*)somebuffer;
+```
+The `myModel->extra` array is copied into the output as-is, there's absolutely no check on the magic. Therefore you can pass
+handcrafted standard M3D chunks too with this option, so be aware not to start your own chunks with an upper-case letter.
+
+### Saving into ASCII
+
+If you have included the M3D SDK with the `M3D_ASCII` define, then you can pass `M3D_EXP_ASCII` in the flags. As a result,
+the exporter will return a zero terminated, UTF-8 string instead of a binary bit-chunk. For ASCII files, the quality is
+not important, because it stores coordinates as strings. Also `M3D_EXP_NOZLIB` and `M3D_EXP_INLINE` has no effect, because
+a zero terminated string can't have binary blobs.
 
