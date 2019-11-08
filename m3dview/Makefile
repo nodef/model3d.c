@@ -24,7 +24,7 @@
 # DEALINGS IN THE SOFTWARE.
 #
 
-CFLAGS = -I ../ -ansi -pedantic -Wall -Wextra
+CFLAGS = -I ../ -ansi -pedantic -Wall -Wextra -g
 LIBS =
 SRCS = viewer.c
 TARGET = m3dview
@@ -82,8 +82,13 @@ LIBS = -lGL -lglut
 endif
 ifeq ($(DRIVER), MINGW_SDL)
 SRCS += sdl.c
+ifeq ($(PREVIEW), 1)
+CFLAGS += -I/usr/include/GL -I/usr/include/SDL2 -DPREVIEW=1
+LIBS = -lGL -lSDL2 -lSDL2_image -lSDL2_gfx
+else
 CFLAGS += -I/usr/include/GL -I/usr/include/SDL2
 LIBS = -lGL -lSDL2
+endif
 endif
 
 all: $(TARGET)
@@ -96,4 +101,4 @@ else
 endif
 
 clean:
-	rm $(TARGET) || true
+	rm *.o $(TARGET) || true

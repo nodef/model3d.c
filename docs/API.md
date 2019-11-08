@@ -27,13 +27,6 @@ By default, only the C API is used. To include the C++ wrapper class, use
 #include <m3d.h>
 ```
 
-Thread-Safety
--------------
-
-All functions operate excusively on a context passed to them, no global variables used at all. Therefore the API is entirely
-thread-safe, regardless to thread implementation. Just don't pass the same context to it in two different threads at the same
-time, and everything will be fine.
-
 Usage Overview
 --------------
 
@@ -58,6 +51,25 @@ Model 3D into an easily traversable in-memory structure.
 |                   |                           |                       |
 +== Distribution ===+========= CPU RAM =========+------- GPU RAM -------+
 ```
+
+Thread-Safety
+-------------
+
+All functions operate excusively on a context passed to them, no global variables used at all. Therefore the API is entirely
+thread-safe, regardless to thread implementation. Just don't pass the same context to it in two different threads at the same
+time, and everything will be fine.
+
+Execution Time
+--------------
+
+The importer is all about speed, even if that means more memory. The exporter is quite the contrary, speed there doesn't matter,
+the resulting memory footprint does.
+
+The format eagers to store pre-processed values to make model loading as fast as possible. There're no miracles, those
+processing has to be done somewhere. M3D SDK chooses to do those in the exporter, meaning saving into Model 3D can be slow
+(but in return, loading is always lightning fast). Don't be surprised if m3dconv runs for several minutes, espesially with
+high resolution models with tens (or even hundreds) of thousands of polygons. A game ready, low polygon count model (few
+thousand polygons tops) should be exported in no time.
 
 Configuration
 -------------
@@ -122,7 +134,7 @@ This function requires two optional function callbacks that you should provide. 
 a pointer to the file's contents (or `NULL` if file was not found); the second receives that same pointer and should free it. It
 is possible to implement these callbacks in a way that they return a pointer to a static buffer, therefore free can be omitted.
 If both omited, then external assets will not be used. Without an external asset (no callbacks or file not found) the model will
-be looked up for inlined assets, providing a reasonable default. For C++, you must declare the callbacks with `extern "C"`.
+still be looked up for inlined assets, providing a default texture. For C++, you must declare the callbacks with `extern "C"`.
 
 #### Parameters
 
@@ -322,12 +334,14 @@ last integer error code, and enumerates as:
 | M3D_ERR_UNKMESH    | unknown mesh record (only triangles supported)    |
 | M3D_ERR_UNKIMG     | unknown image format (PNG only)                   |
 | M3D_ERR_UNKFRAME   | unknown action or frame or missing bones          |
+| M3D_ERR_UNKCMD     | unknown shape command record                      |
 | M3D_ERR_TRUNC      | either the precision or number of bones truncated |
 | M3D_ERR_CMAP       | too many or no chunk of this kind                 |
 | M3D_ERR_TMAP       | too many or no chunk of this kind                 |
 | M3D_ERR_VRTS       | too many or no chunk of this kind                 |
 | M3D_ERR_BONE       | too many or no chunk of this kind                 |
 | M3D_ERR_MTRL       | too many or no chunk of this kind                 |
+| M3D_ERR_SHPE       | too many or no chunk of this kind                 |
 
 The importer tries to load as much as possible. Not all errors are fatal; for example if a material property can't be read, the
 importer will continue parsing with other chunks. Therefore `m3d_t.errcode` contains only the very last error code. Non fatal
@@ -503,6 +517,28 @@ Returns the triangles which makes up the model's face. Material id of -1 (or 0xF
 colors. Otherwise it indexes an element from the m3d_t.material array. The same stands for all the other indices, -1 means unset,
 other values index an element from their corresponding arrays.
 
+(Note: there's no numproc / proc because those scripts generate into numface / face.)
+
+```
+typedef struct {
+    char *name;                 /* name of the mathematical shape */
+    uint32_t numcmd;            /* number of commands */
+    m3dc_t *cmd;                /* commands array */
+} m3dh_t;
+uint32_t m3d_t.numshape / m3dh_t *m3d_t.shape
+std::vector<m3dh_t> M3D::Model.getShape()
+std::string M3D::Model.getShapeName(int idx)
+```
+Returns the parameterized mathematical formulas to generate the model's face. Each command looks like:
+```
+typedef struct {
+    uint16_t type;              /* shape type */
+    void *arg;                  /* arguments array */
+} m3dc_t;
+std::vector<m3dc_t> M3D::Model.getShapeCommands(int idx)
+```
+The recognized commands are defined in the `m3d_commandtypes[]` static array.
+
 ### Get Action Animations
 
 ```c
@@ -655,31 +691,6 @@ Adds a color to the color map, making sure that it's unique and the color map ke
 uint32_t _m3d_cmapidx(uint32_t *cmap, uint32_t numcmap, uint32_t color);
 ```
 Returns the index of a color in the color map.
-
-```c
-m3dv_t *_m3d_addvrtx(m3dv_t *vrtx, uint32_t *numvrtx, m3dv_t *v, uint32_t *idx);
-```
-Adds a vertex to the list, making sure that the list elements remains unique, returning the vertex index in idx.
-
-```c
-m3dv_t *_m3d_addnorm(m3dv_t *vrtx, uint32_t *numvrtx, m3dv_t *v, uint32_t *idx);
-```
-Same as the function above, except it only checks vertex coordinates, and not color or skin id. For adding normals.
-
-```c
-m3dti_t *_m3d_addtmap(m3dti_t *tmap, uint32_t *numtmap, m3dti_t *t, uint32_t *idx);
-```
-Adds a UV to the list, making sure that the list elements remains unique, returning the UV index in idx.
-
-```c
-m3ds_t *_m3d_addskin(m3ds_t *skin, uint32_t *numskin, m3ds_t *s, uint32_t *idx);
-```
-Adds a bone id weight pairs list to the skin list, making sure that the list remains unique, returning skin id in idx.
-
-```c
-m3dm_t **_m3d_addmtrl(m3dm_t **mtrl, uint32_t *nummtrl, m3dm_t *m, uint32_t *idx);
-```
-Keeps a list of used materials. Unlike the others, this operates on a pointer list, and does not add materials to the model.
 
 ```c
 char *_m3d_prtbone(char *ptr, m3d_t *model, uint32_t parent, uint32_t level);

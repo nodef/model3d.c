@@ -29,6 +29,7 @@
  */
 
 #include "viewer.h"
+#include "font6.h"
 #define M3D_IMPLEMENTATION
 #define M3D_ASCII
 #include <m3d.h>
@@ -38,14 +39,15 @@
 /* variables */
 unsigned char *buff = NULL;
 unsigned int size, actionid = 0, frame = -1U, fpsdivisor = 1, lastframe = 0;
-char *wintitle = NULL;
+char *wintitle = NULL, infostr[64];
 m3d_t *model = NULL;
 int screenw = 640, screenh = 480, doframe = 0;
 int mousebtn = 0, mousemove = 0, mousex = 0, mousey = 0;
 float mindist = 1, maxdist = 25, distance = 5, pitch = 0/*-35.264*/, yaw = 0/*45*/;
 float light_position[4] = { -1, 2, 2, 0 }, light_color[4] = { 1, 1, 0.5, 1 }, shadow_color[4] = { 0, 0, 0, 0 };
-unsigned int numvbo = 0;
+unsigned int numvbo = 0, numtexture, texture[32];
 m3dv_t *vbo = NULL;
+unsigned char checker_data[4*128*128];
 
 /**
  * File reader callback for the M3D SDK, also used to load the model
@@ -68,8 +70,6 @@ unsigned char *readfile(char *fn, unsigned int *size)
         } else
             *size = 0;
         fclose(f);
-    } else {
-        fprintf(stderr, "m3dview: unable to open %s\n", fn);
     }
     return ret;
 }
@@ -82,7 +82,11 @@ void load(int argc, char **argv)
     /* check arguments */
     if(argc < 2) {
         printf("Model 3D Viewer by bzt Copyright (C) 2019 MIT license\n\n"
-           "./m3dview <m3d file>\n\n");
+           "./m3dview <m3d file>"
+#ifdef PREVIEW
+           " [out.png]"
+#endif
+           "\n\n");
         exit(0);
     }
     /* read the file */
@@ -101,6 +105,8 @@ void load(int argc, char **argv)
         strcat(wintitle, model->license);
         strcat(wintitle, ")");
     }
+    sprintf(infostr, "%d triangles, %d vertices (%d bit), %d actions",
+        model->numface, model->numvertex, model->vc_s << 3, model->numaction);
 }
 
 /**
@@ -128,23 +134,31 @@ void set_color(uint32_t c, float *f) {
 }
 
 /**
- * Set material to use. No textures yet
+ * Set material to use.
  */
 void set_material(unsigned int mi)
 {
-    unsigned int i;
+    unsigned int i, t;
     float color[4];
     m3dm_t *m;
 
     if(mi == -1U || mi >= model->nummaterial) return;
     m = &model->material[mi];
+    glEnd();
+    /* reset GL material */
+    glDisable(GL_TEXTURE_2D);
+    glColor4f(0.5, 0.3, 0.1, 1);
+    set_color(0, (float*)&color);
+    glMaterialfv(GL_FRONT_AND_BACK, GL_AMBIENT, (GLfloat*)&color);
+    glMaterialfv(GL_FRONT_AND_BACK, GL_SPECULAR, (GLfloat*)&color);
+    glMaterialfv(GL_FRONT_AND_BACK, GL_EMISSION, (GLfloat*)&color);
+    glMaterialf(GL_FRONT_AND_BACK, GL_SHININESS, 0.0);
+    /* update with what we have in this new material */
     for(i = 0; i < m->numprop; i++) {
         switch(m->prop[i].type) {
             case m3dp_Kd:
                 set_color(m->prop[i].value.color, (float*)&color);
                 glColor4fv((GLfloat*)&color);
-/*
-                glMaterialfv(GL_FRONT_AND_BACK, GL_DIFFUSE, (GLfloat*)&color);
             break;
             case m3dp_Ka:
                 set_color(m->prop[i].value.color, (float*)&color);
@@ -157,13 +171,21 @@ void set_material(unsigned int mi)
             case m3dp_Ke:
                 set_color(m->prop[i].value.color, (float*)&color);
                 glMaterialfv(GL_FRONT_AND_BACK, GL_EMISSION, (GLfloat*)&color);
-*/
             break;
             case m3dp_Ns:
                 glMaterialf(GL_FRONT_AND_BACK, GL_SHININESS, m->prop[i].value.fnum);
             break;
+            case m3dp_map_Kd:
+                if(numtexture) {
+                    t = m->prop[i].value.textureid < numtexture ? m->prop[i].value.textureid + 1 : 0;
+                    glEnable(GL_TEXTURE_2D);
+                    glBindTexture(GL_TEXTURE_2D, texture[t]);
+                }
+            break;
         }
     }
+    glBegin(GL_TRIANGLES);
+    return;
 }
 
 /**
@@ -217,12 +239,14 @@ void continous(void)
     } else
         frame = 0;
 
-    name = doframe ? actionid < model->numaction ? model->action[actionid].name : "(bind-pose)" : model->name;
+    name = doframe ? (actionid < model->numaction ? model->action[actionid].name : "(bind-pose)") : model->name;
 
     title = (char*)malloc(strlen(name) + 64);
     if(title) {
         if(doframe)
-            sprintf(title, "Model 3D Viewer: %s (frame %4d / %4d)", name, frame + 1, model->action[actionid].numframe);
+            sprintf(title, "Model 3D Viewer: %s (frame %4d / %4d)", name,
+                actionid < model->numaction ? frame + 1 : 1,
+                actionid < model->numaction ? model->action[actionid].numframe : 1);
         else
             sprintf(title, "Model 3D Viewer: %s", model->name);
         set_title(title);
@@ -235,8 +259,8 @@ void continous(void)
  */
 void zoomin(void)
 {
-    distance -= 0.5;
-    if(distance < mindist) distance = mindist;
+    distance -= 0.01 * distance;
+    if(distance < 0.000001) distance = 0.000001;
 }
 
 /**
@@ -244,8 +268,27 @@ void zoomin(void)
  */
 void zoomout(void)
 {
-    distance += 0.5;
-    if(distance > maxdist) distance = maxdist;
+    distance += 0.01 * distance;
+    if(distance > 100000) distance = 100000;
+}
+
+/**
+ * Print an UTF-8 string
+ */
+void glPrint(char *s)
+{
+    unsigned int c;
+    while(*s) {
+        if((*s & 128) != 0) {
+            if(!(*s & 32)) { c = ((*s & 0x1F)<<6)|(*(s+1) & 0x3F); s++; } else
+            if(!(*s & 16)) { c = ((*s & 0xF)<<12)|((*(s+1) & 0x3F)<<6)|(*(s+2) & 0x3F); s += 2; } else
+            if(!(*s & 8)) { c = ((*s & 0x7)<<18)|((*(s+1) & 0x3F)<<12)|((*(s+2) & 0x3F)<<6)|(*(s+3) & 0x3F); *s += 3; }
+            else c = 0;
+        } else c = *s;
+        s++;
+        if(c >= (unsigned int)(sizeof(font)/sizeof(font[0]))) c = 0;
+        glBitmap(FONT_WIDTH, FONT_HEIGHT, 0, 0, (float)FONT_WIDTH, 0.0, ((unsigned char*)&font + c * FONT_HEIGHT));
+    }
 }
 
 /**
@@ -254,6 +297,7 @@ void zoomout(void)
 void setupgl(void)
 {
     unsigned int i, j, k;
+
     glEnable(GL_MULTISAMPLE);
     glEnable(GL_NORMALIZE);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
@@ -285,6 +329,44 @@ void setupgl(void)
                 /* copy vertex skinid to normal, normals usually are skin neutral in models */
                 vbo[k+1].skinid = vbo[k+0].skinid;
             }
+    }
+    /* set up GL textures */
+    glGetIntegerv(GL_MAX_COMBINED_TEXTURE_IMAGE_UNITS, (GLint*)&numtexture);
+    if(numtexture > 31) numtexture = 31;
+    if(numtexture < 1) return;
+    memset(texture, 0, sizeof(texture));
+    glGenTextures(numtexture, (GLuint*)&texture);
+    for (j = k = 0; j < 128; j++)
+        for (i = 0; i < 128; i++) {
+            checker_data[k++] = 127 + ((((i>>5) & 1) ^ ((j>>5) & 1)) << 5);
+            checker_data[k++] = 85;
+            checker_data[k++] = 25;
+            checker_data[k++] = 255;
+        }
+    glBindTexture(GL_TEXTURE_2D, texture[0]);
+    glTexParameteri(GL_TEXTURE_2D, GL_GENERATE_MIPMAP, GL_TRUE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 128, 128, 0, GL_RGBA, GL_UNSIGNED_BYTE, checker_data);
+    /* add textures from model */
+    if(model->numtexture) {
+        for(i = 0; i < numtexture && i < model->numtexture; i++) {
+            if(!model->texture[i].w || !model->texture[i].h || !model->texture[i].d) {
+                fprintf(stderr, "m3dview: unable to load texture '%s'\n", model->texture[i].name);
+                texture[1 + i] = texture[0];
+                continue;
+            }
+            glBindTexture(GL_TEXTURE_2D, texture[1 + i]);
+            glTexParameteri(GL_TEXTURE_2D, GL_GENERATE_MIPMAP, GL_TRUE);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, model->texture[i].w, model->texture[i].h, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                model->texture[i].d);
+        }
     }
 }
 
@@ -343,8 +425,8 @@ void display(unsigned int msec)
     if(mousemove) {
         yaw -= mousex * 0.3;
         pitch -= mousey * 0.2;
-        if (pitch < -85) pitch = -85;
-        if (pitch > 85) pitch = 85;
+        if (pitch < -90) pitch = -90;
+        if (pitch > 90) pitch = 90;
         if (yaw < 0) yaw += 360;
         if (yaw > 360) yaw -= 360;
         mousemove = 0;
@@ -369,28 +451,33 @@ void display(unsigned int msec)
     glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
 
     /* draw the coordinate system */
-    glDisable(GL_LIGHTING);
-    glBegin(GL_LINES);
-    glColor4f(1, 0, 0, 1);
-    glVertex3f(0, 0, 0); glVertex3f(1, 0, 0);
-    glColor4f(0.5, 0.4, 0.4, 1);
-    glVertex3f(0, 0, 0); glVertex3f(-1, 0, 0);
-    glColor4f(0, 1, 0, 1);
-    glVertex3f(0, 0, 0); glVertex3f(0, 1, 0);
-    glColor4f(0.4, 0.5, 0.4, 1);
-    glVertex3f(0, 0, 0); glVertex3f(0, -1, 0);
-    glColor4f(0, 0, 1, 1);
-    glVertex3f(0, 0, 0); glVertex3f(0, 0, 1);
-    glColor4f(0.4, 0.4, 0.5, 1);
-    glVertex3f(0, 0, 0); glVertex3f(0, 0, -1);
-    glEnd();
+    if(msec) {
+        glDisable(GL_LIGHTING);
+        glBegin(GL_LINES);
+        glColor4f(1, 0, 0, 1);
+        glVertex3f(0, 0, 0); glVertex3f(1, 0, 0);
+        glColor4f(0.5, 0.4, 0.4, 1);
+        glVertex3f(0, 0, 0); glVertex3f(-1, 0, 0);
+        glColor4f(0, 1, 0, 1);
+        glVertex3f(0, 0, 0); glVertex3f(0, 1, 0);
+        glColor4f(0.4, 0.5, 0.4, 1);
+        glVertex3f(0, 0, 0); glVertex3f(0, -1, 0);
+        glColor4f(0, 0, 1, 1);
+        glVertex3f(0, 0, 0); glVertex3f(0, 0, 1);
+        glColor4f(0.4, 0.4, 0.5, 1);
+        glVertex3f(0, 0, 0); glVertex3f(0, 0, -1);
+        glEnd();
+    }
     glColor4f(0.5, 0.3, 0.1, 1);
 
     /* draw the mesh */
     glEnable(GL_COLOR_MATERIAL);
     glEnable(GL_LIGHTING);
     glEnable(GL_LIGHT0);
-
+    if(model->numtexture) {
+        glEnable(GL_TEXTURE_2D);
+        glBindTexture(GL_TEXTURE_2D, texture[0]);
+    }
     glAlphaFunc(GL_GREATER, 0.2);
     glEnable(GL_ALPHA_TEST);
     glEnable(GL_BLEND);
@@ -425,21 +512,53 @@ void display(unsigned int msec)
             if(mi == -1U && c != lc) {
                 lc = c;
                 set_color(c, (float*)&color);
-                /*glMaterialfv(GL_FRONT_AND_BACK, GL_DIFFUSE, (GLfloat*)&color);*/
                 glColor4fv((GLfloat*)&color);
+            }
+            if(model->face[i].texcoord[j] != -1U) {
+                glTexCoord2f(model->tmap[model->face[i].texcoord[j]].u, 1.0 - model->tmap[model->face[i].texcoord[j]].v);
             }
             /* add the vertex */
             glVertex3f(v->x, v->y, v->z);
         }
     }
     glEnd();
-    /* finalize */
+
     glDisable(GL_BLEND);
     glDisable(GL_ALPHA_TEST);
+    glDisable(GL_TEXTURE_2D);
     glDisable(GL_LIGHTING);
     glDisable(GL_COLOR_MATERIAL);
     glDisable(GL_DEPTH_TEST);
-    glFlush();
+    /* on screen text */
+    if(msec) {
+        glMatrixMode(GL_PROJECTION);
+        glLoadIdentity();
+        glOrtho(0, screenw, screenh, 0, -1, 1);
+        glMatrixMode(GL_MODELVIEW);
+        glLoadIdentity();
+        glColor4f(1, 1, 1, 1);
+        glPushClientAttrib( GL_CLIENT_PIXEL_STORE_BIT );
+        glPixelStorei( GL_UNPACK_SWAP_BYTES,  GL_FALSE );
+        glPixelStorei( GL_UNPACK_LSB_FIRST,   GL_FALSE );
+        glPixelStorei( GL_UNPACK_ROW_LENGTH,  0        );
+        glPixelStorei( GL_UNPACK_SKIP_ROWS,   0        );
+        glPixelStorei( GL_UNPACK_SKIP_PIXELS, 0        );
+        glPixelStorei( GL_UNPACK_ALIGNMENT,   1        );
+        glRasterPos2f(0.0, (float)FONT_HEIGHT);
+        glPrint(model->name);
+        glPrint(" (");
+        glPrint(model->license[0] ? model->license : "no license");
+        glPrint(", ");
+        glPrint(model->author[0] ? model->author : "no author");
+        glPrint(")");
+        glRasterPos2f(0.0, (float)(FONT_HEIGHT*2));
+        glPrint(infostr);
+        if(model->numaction) {
+            glPrint(", current: ");
+            glPrint(actionid < model->numaction ? model->action[actionid].name : "(bind-pose)");
+        }
+        glPopClientAttrib( );
+    }
 }
 
 /**

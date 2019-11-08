@@ -64,12 +64,12 @@ These are referenced from "Procedural" chunks. They receive a library, which can
 The library's functions are very similar to Wavefront OBJ's statements, but their arguments are calculated and they're called in
 run-time.
 
-| Lua Function                                                | OBJ equiv. | Description                                          |
-|-------------------------------------------------------------|------------|------------------------------------------------------|
-| `vertexIndex = m3d.getVertex(color, x, y, z, w)`            | v or vn    | returns the vertex index for the given coordinates   |
-| `uvIndex = m3d.getUV(u, v)`                                 | vt         | returns the UV index for the given coordinates       |
-| `m3d.useMaterial(material name)`                            | usemtl     | sets the material for the given material name string |
-| `m3d.addTriangle(v1, v2, v3)`                               | f v        | adds a simple triangle using 3 vertex indices        |
-| `m3d.addTriangleUV(v1, uv1, v2, uv2, v3, uv3)`              | f v/t      | adds triangle with UV coordinates                    |
-| `m3d.addTriangleN(v1, n1, v2, n2, v3, n3)`                  | f v//n     | adds triangle with normals                           |
-| `m3d.addTriangleUVN(v1, uv1, n1, v2, uv2, n2, v3, uv3, n3)` | f v/t/n    | adds triangle with UV coordinates and normals        |
+| Lua Function                                                | OBJ equiv. | Description                                        |
+|-------------------------------------------------------------|------------|----------------------------------------------------|
+| `vertexIndex = m3d.getVertex(color, x, y, z, w)`            | v or vn    | returns the vertex index for the given coordinates |
+| `uvIndex = m3d.getUV(u, v)`                                 | vt         | returns the UV index for the given coordinates     |
+| `m3d.useMaterial(material name)`                            | usemtl     | sets the material given by material name string    |
+| `m3d.addTriangle(v1, v2, v3)`                               | f v        | adds a simple triangle using 3 vertex indices      |
+| `m3d.addTriangleUV(v1, uv1, v2, uv2, v3, uv3)`              | f v/t      | adds triangle with UV coordinates                  |
+| `m3d.addTriangleN(v1, n1, v2, n2, v3, n3)`                  | f v//n     | adds triangle with normals                         |
+| `m3d.addTriangleUVN(v1, uv1, n1, v2, uv2, n2, v3, uv3, n3)` | f v/t/n    | adds triangle with UV coordinates and normals      |

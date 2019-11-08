@@ -19,7 +19,11 @@ guaranteed.
 
 By default, only the C API is included. To get the C++ wrapper that uses std::string and std::vector, define `M3D_CPPWRAPPER`.
 Note that there's absolutely no logic in the C++ class, string and vector is only used as a container for C variables. This means
-that the code only uses their constructors in the "return" statement.
+that the code only uses their constructors in the "return" statement. If you want, you can do the same in your own wrapper
+class that could use any container class.
+
+All typedefs have the form `m3dX_t`. Normally `X` is one or two letters, for example `a` for action, `b` for bone, `m` for
+material etc. However there are long names defined too if you'd prefer more readable code.
 
 Loading Models
 --------------
@@ -163,7 +167,7 @@ float model_size_in_meters = myModel->getScale();
 This is very simple. Color codes are uint32_t RGBA values, where red is the least significant byte. Without a material
 (see below), a renderer should revert to these diffuse colors.
 
-`m3dv_t`:
+`m3dv_t` / `m3d_vertex_t`:
 
 | Type     | Name   | Desciprition          |
 |----------|--------|-----------------------|
@@ -204,9 +208,10 @@ coordinate system to facing you.
 
 Uncompressed textures can be accessed in an uniform way, regardless if they were inlined, loaded as external assets or
 [generated](https://gitlab.com/bztsrc/blob/master/docs/procedural.md) on-the-fly. The SDK also has done the favour to decode
-PNGs for you without external libraries. The C++ wrapper has a getter which receives a texture id and returns the texture name.
+PNGs for you without external libraries. The C++ wrapper has a getter which receives a texture id and returns the texture name
+as std::string.
 
-`m3dtx_t`:
+`m3dtx_t` / `m3d_texturedata_t`:
 
 | Type      | Name | Desciprition        |
 |-----------|------|---------------------|
@@ -234,7 +239,7 @@ std::string first_textures_name = myModel->getTextureName(0);
 Now parts of the textures are mapped by coordinates. Model faces are referencing those by indices, called texture map index. To
 query those mappings, use:
 
-`m3dti_t`:
+`m3dti_t` / `m3d_textureindex_t`:
 
 | Type      | Name | Desciprition        |
 |-----------|------|---------------------|
@@ -259,7 +264,7 @@ invert V (the Y coordinate) and pass it as `1.0 - myModel->tmap[i].v` to the VBO
 
 This is very simple, and goes just like the textures:
 
-`m3dm_t`:
+`m3dm_t` / `m3d_material_t`:
 
 | Type      | Name    | Desciprition            |
 |-----------|---------|-------------------------|
@@ -281,7 +286,7 @@ std::vector<m3dm_t> materials = myModel->getMaterials();
 ```
 Most SDKs provide a complex system to get the material properties. Model 3D does not complicate things.
 
-`m3dp_t`:
+`m3dp_t` / `m3d_property_t`:
 
 | Type      | Name    | Desciprition            |
 |-----------|---------|-------------------------|
@@ -372,7 +377,7 @@ should use the color in the vertex list. If texcoord\[0] is -1, then the triangl
 In the table I've noted the arrays for which the specific indices are. Notes: for normals, you just simply discard the `color` and
 `w` fields of the vertex.
 
-`m3df_t`:
+`m3df_t` / `m3d_face_t`:
 
 | Type          | Name       | Desciprition                       |
 |---------------|------------|------------------------------------|
@@ -403,6 +408,55 @@ std::vector<m3df_t> modelface = myModel->getFace();
 
 The order of the triangle edges is always counter-clockwise, according to the right-hand rule.
 
+#### Alternative to Mesh
+
+The M3D file format can store other than triangle meshes. First, it is capable of storing other polygons than triangles, but
+the M3D SDK only handles triangles for now.
+
+Second, there's a completely different way to describe the model than a list of polygons. This mode uses parameterized
+mathematical formulas, called shapes. These are very similar in structure to materials:
+
+`m3dh_t` / `m3d_shape_t`:
+
+| Type      | Name    | Desciprition            |
+|-----------|---------|-------------------------|
+| char*     | name    | name of the shape       |
+| uint32_t  | numcmd  | number of commands      |
+| m3dc_t*   | cmd     | command list            |
+
+```c
+for(i = 0; i < myModel->numshape; i++) {
+    printf("shapeid %d, name %s, number of commands %d, command list %p\n",
+        i,
+        myModel->shape[i].name,
+        myModel->shape[i].numcmd,
+        myModel->shape[i].cmd);
+}
+
+/* C++ */
+std::vector<m3dh_t> shape = myModel->getShape();
+std::string first_shape_name = myModel->getShapeName(0);
+std::vector<m3dc_t> first_shape_commands = myModel->getShapeCommands(0);
+```
+Similarly to other structs, the C++ wrapper provides two more getters, one for the name, and one for the commands.
+
+`m3dc_t` / `m3d_shapecommand_t`:
+
+| Type      | Name    | Desciprition            |
+|-----------|---------|-------------------------|
+| uint16_t  | type    | type of the command     |
+| uint16_t  | numarg  | number of arguments     |
+| void*     | arg     | arguments               |
+
+Here the arguments are determined by the type, similarly to the material properties. The difference is, each command allowed
+to have an arbitrary number of arguments.
+
+Type 0 (use material) has one argument, which is an index to a material.
+
+Type 1 (include shape) has three arguments, shape index, position vertex index, rotation and scaling vertex (quaternion) index.
+
+For other types, see the [shape documentation](https://gitlab.com/bztsrc/model3d/blob/master/docs/shape.md).
+
 ### Getting the Skeleton
 
 This means actually two things. First, you have to get the bone hierarchy, which tells you which bone is related to which; and next,
@@ -419,7 +473,7 @@ skeleton.
 
 Similarly to textures and materials, the C++ wrapper has a getter which receives the bone id and returns its name.
 
-`m3db_t`:
+`m3db_t` / `m3d_bone_t`:
 
 | Type       | Name      | Desciprition                               |
 |------------|-----------|--------------------------------------------|
@@ -491,7 +545,7 @@ For convenience, bones has a cross-reference list for the vertices they control.
 vertex skin ids only), rather generated dynamically for the in-memory stucture. The `weight` array has two fields, the `vertexid`
 and the `weight`.
 
-`m3dw_t`:
+`m3dw_t` / `m3d_weight_t`:
 
 | Type      | Name      | Desciprition                               |
 |-----------|-----------|--------------------------------------------|
@@ -533,7 +587,7 @@ record stores a quaternion). The weights must sum up to 1.0, and it tells how mu
 If there's only one bone id, then weight must be 1.0 and means that that bone controls the vertex exclusively. A pair is only
 valid if weight is greater than zero. There can be up to `M3D_NUMBONE` pairs, which is by default 4, but can be defined as 8.
 
-`m3ds_t`:
+`m3ds_t` / `m3d_skin_t`:
 
 | Type                   | Name   | Desciprition          |
 |------------------------|--------|-----------------------|
@@ -595,7 +649,7 @@ getters for conveniece. Each action is a short animation with frames, like "walk
 
 (Before we get deeper in how the frames are stored, you should know that there's an API to extract the model in animation-pose.)
 
-`m3da_t`:
+`m3da_t` / `m3d_action_t`:
 
 | Type      | Name         | Desciprition                     |
 |-----------|--------------|----------------------------------|
@@ -624,7 +678,7 @@ std::vector<m3dfr_t> first_actions_frames = myModel->getActionFrames(0);
 So far so good. Things are getting messy from here, because each frame contains another array, the list of transformations
 on the bones. As usual, there's a C++ getter here, which now requires animation index and also a frame index.
 
-`m3dfr_t`:
+`m3dfr_t` / `m3d_frame_t`:
 
 | Type      | Name          | Desciprition                     |
 |-----------|---------------|----------------------------------|
@@ -632,7 +686,7 @@ on the bones. As usual, there's a C++ getter here, which now requires animation 
 | uint32_t  | numtransform  | number of transformations        |
 | m3dtr_t*  | transform     | transformations array            |
 
-`m3dtr_t`:
+`m3dtr_t` / `m3d_tranform_t`:
 
 | Type      | Name   | Desciprition                             |
 |-----------|--------|------------------------------------------|
@@ -681,7 +735,7 @@ as `frameid` and NULL as `skeleton`. It will return a bone list for the __animat
 `frameid + 1`, and the skeleton returned by the previous call. This skeleton is an array of `m3dtr_t` structs, and has exactly as
 many elements as `myModel->numbone`.
 
-`m3dtr_t`:
+`m3dtr_t` / `m3d_transform_t`:
 
 | Type      | Name   | Desciprition                             |
 |-----------|--------|------------------------------------------|
@@ -768,7 +822,7 @@ Both will return an array which looks exactly like `myModel->bone`, has `m3db_t`
 transformation matrix is updated for this skeleton pose, but this time it takes from bone-space to animated model-space which is
 appropriate for skinning.
 
-`m3db_t`:
+`m3db_t` / `m3d_bone_t`:
 
 | Type       | Name      | Desciprition                               |
 |------------|-----------|--------------------------------------------|

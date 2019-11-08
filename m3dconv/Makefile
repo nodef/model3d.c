@@ -24,7 +24,7 @@
 # DEALINGS IN THE SOFTWARE.
 #
 
-CFLAGS = -I ../ -ansi -pedantic -Wall -Wextra
+CFLAGS = -I ../ -ansi -pedantic -Wall -Wextra -g
 LIBS = -lassimp
 
 SRCS = $(wildcard *.c)

@@ -38,8 +38,9 @@ int dump_file(unsigned char *data, unsigned int size, int dump)
     static char *cn[] = { "int8_t", "int16_t", "float", "double" };
     static char *in[] = { "uint8_t", "uint16_t", "uint32_t", "(none)" };
     static char *pf[] = { "color ", "uint8 ", "uint16", "uint32", "float ", "map   " };
-    unsigned int len, vc_s, vi_s, si_s, ci_s, ti_s, bi_s, nb_s, sk_s, fi_s, *cmap = NULL;
-    int i, j, k, l, d;
+    unsigned int len, vc_s, vi_s, si_s, ci_s, ti_s, bi_s, nb_s, sk_s, fi_s, hi_s, *cmap = NULL;
+    int i, j, k, l, m, d, nv = 0, nt = 0, nb = 0, nc = 0;
+    m3dcd_t *cd;
 
     if(!data || !size) return 1;
     if(M3D_CHUNKMAGIC(data, '3','D','M','O')) {
@@ -95,6 +96,7 @@ int dump_file(unsigned char *data, unsigned int size, int dump)
                 nb_s = 1 << ((i >>12) & 3);  /* number of bones per vertex */
                 sk_s = 1 << ((i >>14) & 3);  /* skin index size */
                 fi_s = 1 << ((i >>16) & 3);  /* frame counter size */
+                hi_s = 1 << ((i >>18) & 3);  /* shape index size */
 
                 if(dump > 1) {
                     printf("    vc_t %d %-10s (vertex coordinate)\n", i & 3, cn[i & 3]); i >>= 2;
@@ -106,6 +108,7 @@ int dump_file(unsigned char *data, unsigned int size, int dump)
                     printf("    nb_t %d %d/vertex   (number of bones per vertex)\n", i & 3, nb_s); i >>= 2;
                     printf("    sk_t %d %-10s (skin index)\n", i & 3, in[i & 3]); i >>= 2;
                     printf("    fi_t %d %-10s (frame counter)\n", i & 3, in[i & 3]); i >>= 2;
+                    printf("    hi_t %d %-10s (shape index)\n", i & 3, in[i & 3]); i >>= 2;
                 }
                 if(data[((m3dhdr_t*)data)->length - 1]) { fprintf(stderr, "ERROR: Bad chunk size\n"); return 1; }
                 out = data + sizeof(m3dhdr_t);
@@ -137,6 +140,7 @@ int dump_file(unsigned char *data, unsigned int size, int dump)
                     ((m3dhdr_t*)data)->length);
                 if(ci_s >= 4) { fprintf(stderr, "ERROR: There should be no color map\n"); }
                 if(((m3dhdr_t*)data)->length & 3) { fprintf(stderr, "ERROR: Bad chunk size\n"); return 1; }
+                nc = ((m3dhdr_t*)data)->length / 4;
                 if(dump > 1) {
                     printf("  Data:  ");
                     for(i = 0; i < (int)(((m3dhdr_t*)data)->length/4) - 2; i++, out += 4)
@@ -151,9 +155,9 @@ int dump_file(unsigned char *data, unsigned int size, int dump)
                     "  Length: %d\n",
                     ((m3dhdr_t*)data)->length);
                 i = 2 * vc_s;
-                j = (((m3dhdr_t*)data)->length-8)/i;
-                if(dump == 2) printf("  NumUV: %d, reclen %d (use -ddd to dump all)\n", j, i);
-                if((unsigned int)j*i != (((m3dhdr_t*)data)->length-8))
+                nt = (((m3dhdr_t*)data)->length-8)/i;
+                if(dump > 1) printf("  NumUV: %d, reclen %d (use -ddd to dump all)\n", nt, i);
+                if((unsigned int)nt*i != (((m3dhdr_t*)data)->length-8))
                     { fprintf(stderr, "ERROR: Bad chunk size\n"); return 1; }
                 if(dump > 2) {
                     for(i = 0; i < (int)((((m3dhdr_t*)data)->length - 8)/(2*vc_s)); i++) {
@@ -194,12 +198,12 @@ int dump_file(unsigned char *data, unsigned int size, int dump)
                     "  Length: %d\n",
                     ((m3dhdr_t*)data)->length);
                 if(ci_s < 4 && !cmap) { fprintf(stderr, "ERROR: there should be a color map\n"); }
-                i = 4*vi_s + (ci_s!=8 ? ci_s : 0) + (sk_s!=8 ? sk_s : 0);
-                j = (((m3dhdr_t*)data)->length-8)/i;
-                if(dump == 2) printf("  Numvertex: %d, reclen %d (use -ddd to dump all)\n", j, i);
-                if((unsigned int)(j*i) != (((m3dhdr_t*)data)->length-8)) { fprintf(stderr, "ERROR: Bad chunk size\n"); return 1; }
+                i = 4*vc_s + (ci_s!=8 ? ci_s : 0) + (sk_s!=8 ? sk_s : 0);
+                nv = (((m3dhdr_t*)data)->length-8)/i;
+                if(dump > 1) printf("  Numvertex: %d, reclen %d (use -ddd to dump all)\n", nv, i);
+                if((unsigned int)(nv*i) != (((m3dhdr_t*)data)->length-8)) { fprintf(stderr, "ERROR: Bad chunk size\n"); return 1; }
                 if(dump > 2) {
-                    for(i = 0; out < chend && i < j; i++) {
+                    for(i = 0; out < chend && i < nv; i++) {
                         printf("  %5d. ", i);
                         switch(vc_s) {
                             case 1:
@@ -233,11 +237,13 @@ int dump_file(unsigned char *data, unsigned int size, int dump)
                                 out += 32;
                             break;
                         }
+                        m = 0;
                         switch(ci_s) {
-                            case 1: printf("%02x (#%08x) ", out[0], cmap ? cmap[out[0]] : 0); out++; break;
-                            case 2: printf("%04x (#%08x) ", *((uint16_t*)out), cmap ? cmap[*((uint16_t*)out)] : 0); out += 2; break;
+                            case 1: printf("%02x (#%08x) ", out[0], cmap ? cmap[out[0]] : 0); m = out[0]; out++; break;
+                            case 2: printf("%04x (#%08x) ", *((uint16_t*)out), cmap ? cmap[*((uint16_t*)out)] : 0); m = *((uint16_t*)out); out += 2; break;
                             case 4: printf("%08x (#%08x) ", *((uint32_t*)out), *((uint32_t*)out)); out += 4; break;
                         }
+                        if(m >= nc) { printf("\n"); fprintf(stderr, "ERROR: cmap index out of bound\n"); return 1; }
                         switch(sk_s) {
                             case 1: printf("%02x (skin=%d) ", out[0], (int8_t)out[0]); out++; break;
                             case 2: printf("%04x (skin=%d) ", *((uint16_t*)out), *((int16_t*)out)); out += 2; break;
@@ -252,11 +258,11 @@ int dump_file(unsigned char *data, unsigned int size, int dump)
 
             if(M3D_CHUNKMAGIC(data, 'B','O','N','E')) {
                 chend = data + ((m3dhdr_t*)data)->length;
-                k = 0;
+                nb = 0;
                 switch(bi_s) {
-                    case 1: k = out[0]; out++; break;
-                    case 2: k = *((uint16_t*)out); out += 2; break;
-                    case 4: k = *((uint32_t*)out); out += 4; break;
+                    case 1: nb = out[0]; out++; break;
+                    case 2: nb = *((uint16_t*)out); out += 2; break;
+                    case 4: nb = *((uint32_t*)out); out += 4; break;
                 }
                 l = 0;
                 switch(sk_s) {
@@ -268,19 +274,22 @@ int dump_file(unsigned char *data, unsigned int size, int dump)
                     "  Length: %d\n"
                     "  #Bones: %d\n"
                     "  #Skins: %d\n",
-                    ((m3dhdr_t*)data)->length, k, l);
+                    ((m3dhdr_t*)data)->length, nb, l);
                 if(bi_s >= 4 || sk_s >= 4) { fprintf(stderr, "ERROR: there should be no skeleton\n"); }
-                if(((m3dhdr_t*)data)->length < 8 + k*(bi_s + si_s + 2*vi_s) + l*bi_s)
+                if(!nv) { fprintf(stderr, "ERROR: bones without vertex list\n"); return 1; }
+                if(((m3dhdr_t*)data)->length < 8 + nb*(bi_s + si_s + 2*vi_s) + l*bi_s)
                     { fprintf(stderr, "ERROR: Bad chunk size\n"); return 1; }
                 if(dump > 1) {
                     printf("    Bone Hierarchy\n");
-                    for(i = 0; i < k; i++) {
+                    for(i = 0; i < nb; i++) {
                         printf("  %5d. ", i);
+                        j = nb;
                         switch(bi_s) {
-                            case 1: printf("%02x (parent=%d) ", out[0], (int8_t)out[0]); out++; break;
-                            case 2: printf("%04x (parent=%d) ", *((uint16_t*)out), *((int16_t*)out)); out += 2; break;
-                            case 4: printf("%08x (parent=%d) ", *((uint32_t*)out), *((int32_t*)out)); out += 4; break;
+                            case 1: printf("%02x (parent=%d) ", out[0], (int8_t)out[0]); j = (int8_t)out[0]; out++; break;
+                            case 2: printf("%04x (parent=%d) ", *((uint16_t*)out), *((int16_t*)out)); j = *((int16_t*)out); out += 2; break;
+                            case 4: printf("%08x (parent=%d) ", *((uint32_t*)out), *((int32_t*)out)); j = *((int32_t*)out); out += 4; break;
                         }
+                        if(j != -1 && j >= nb) { printf("\n"); fprintf(stderr, "ERROR: bone index out of bound\n"); return 1; }
                         j = 0;
                         switch(si_s) {
                             case 1: j = out[0]; out++; break;
@@ -289,16 +298,20 @@ int dump_file(unsigned char *data, unsigned int size, int dump)
                         }
                         printf(si_s == 1 ? "%02x '%s' " : (si_s == 2 ? "%04x '%s' " : "%08x '%s' "),
                             j, j ? str + j : "");
+                        j = nv;
                         switch(vi_s) {
-                            case 1: printf("%02x (pos=%d) ", out[0], (int8_t)out[0]); out++; break;
-                            case 2: printf("%04x (pos=%d) ", *((uint16_t*)out), *((int16_t*)out)); out += 2; break;
-                            case 4: printf("%08x (pos=%d) ", *((uint32_t*)out), *((int32_t*)out)); out += 4; break;
+                            case 1: printf("%02x (pos=%d) ", out[0], (int8_t)out[0]); j = out[0]; out++; break;
+                            case 2: printf("%04x (pos=%d) ", *((uint16_t*)out), *((int16_t*)out)); j = *((uint16_t*)out); out += 2; break;
+                            case 4: printf("%08x (pos=%d) ", *((uint32_t*)out), *((int32_t*)out)); j = *((uint32_t*)out); out += 4; break;
                         }
+                        if(j >= nv) { printf("\n"); fprintf(stderr, "ERROR: vertex index out of bound\n"); return 1; }
+                        j = nv;
                         switch(vi_s) {
-                            case 1: printf("%02x (ori=%d) ", out[0], (int8_t)out[0]); out++; break;
-                            case 2: printf("%04x (ori=%d) ", *((uint16_t*)out), *((int16_t*)out)); out += 2; break;
-                            case 4: printf("%08x (ori=%d) ", *((uint32_t*)out), *((int32_t*)out)); out += 4; break;
+                            case 1: printf("%02x (ori=%d) ", out[0], (int8_t)out[0]); j = out[0]; out++; break;
+                            case 2: printf("%04x (ori=%d) ", *((uint16_t*)out), *((int16_t*)out)); j = *((uint16_t*)out); out += 2; break;
+                            case 4: printf("%08x (ori=%d) ", *((uint32_t*)out), *((int32_t*)out)); j = *((uint32_t*)out); out += 4; break;
                         }
+                        if(j >= nv) { printf("\n"); fprintf(stderr, "ERROR: vertex index out of bound\n"); return 1; }
                         printf("\n");
                     }
                     printf("    Skin (bone id and weight pairs for vertices)\n");
@@ -311,11 +324,13 @@ int dump_file(unsigned char *data, unsigned int size, int dump)
                         } else
                             for(j = 0; j < (int)nb_s; j++) { printf(" %02x (w=%g) ", out[0], ((float)(out[0])) / 255); out++; }
                         for(j = 0; j < (int)nb_s && weights[j]; j++) {
+                            m = nb;
                             switch(bi_s) {
-                                case 1: printf("%02x (bone=%d) ", out[0], out[0]); out++; break;
-                                case 2: printf("%04x (bone=%d) ", *((uint16_t*)out), *((uint16_t*)out)); out += 2; break;
-                                case 4: printf("%08x (bone=%d) ", *((uint32_t*)out), *((uint32_t*)out)); out += 4; break;
+                                case 1: printf("%02x (bone=%d) ", out[0], out[0]); m = out[0]; out++; break;
+                                case 2: printf("%04x (bone=%d) ", *((uint16_t*)out), *((uint16_t*)out)); m = *((uint16_t*)out); out += 2; break;
+                                case 4: printf("%08x (bone=%d) ", *((uint32_t*)out), *((uint32_t*)out)); m = *((uint32_t*)out); out += 4; break;
                             }
+                            if(m >= nb) { printf("\n"); fprintf(stderr, "ERROR: bone index out of bound\n"); return 1; }
                         }
                         printf("\n");
                     }
@@ -352,11 +367,14 @@ int dump_file(unsigned char *data, unsigned int size, int dump)
                         out++;
                         switch(k) {
                             case m3dpf_color:
+                                if(!cmap && (ci_s==1 || ci_s==2)) { printf("\n"); fprintf(stderr, "ERROR: missing color map\n"); return 1; }
+                                m = 0;
                                 switch(ci_s) {
-                                    case 1: printf("%02x (#%08x)", out[0], cmap[out[0]]); out++; break;
-                                    case 2: printf("%04x (#%08x)", *((uint16_t*)out), cmap[*((uint16_t*)out)]); out += 2; break;
+                                    case 1: printf("%02x (#%08x)", out[0], cmap[out[0]]); m = out[0]; out++; break;
+                                    case 2: printf("%04x (#%08x)", *((uint16_t*)out), cmap[*((uint16_t*)out)]); m = *((uint16_t*)out); out += 2; break;
                                     case 4: printf("%08x (#%08x)", *((uint32_t*)out), *((uint32_t*)out)); out += 4; break;
                                 }
+                                if(m >= nc) { printf("\n"); fprintf(stderr, "ERROR: cmap index out of bound\n"); return 1; }
                             break;
                             case m3dpf_uint8: printf("%02x (%d)", out[0], out[0]); out++; break;
                             case m3dpf_uint16: printf("%04x (%d)", *((uint16_t*)out), *((uint16_t*)out)); out += 2; break;
@@ -404,6 +422,7 @@ int dump_file(unsigned char *data, unsigned int size, int dump)
                     "  Length: %d\n",
                     ((m3dhdr_t*)data)->length);
                 if(((m3dhdr_t*)data)->length < 9 + 3 * vi_s) { fprintf(stderr, "ERROR: Bad chunk size\n"); return 1; }
+                if(!nv) { fprintf(stderr, "ERROR: mesh without vertex list\n"); return 1; }
                 if(dump > 1) {
                     d = 0;
                     for(i = 0; out < chend; i++) {
@@ -424,31 +443,36 @@ int dump_file(unsigned char *data, unsigned int size, int dump)
                             k = *out++;
                             l = k >> 4;
                             if(dump>2)printf(" (edge=%d%s%s) { ", l, k & 1 ? ",uv" : "", k & 2 ? ",n" : "");
+                            if(!nt && (k & 1)) { fprintf(stderr, "ERROR: UV index without texture map\n"); return 1; }
                             for(j = 0; j < l; j++) {
                                 if(dump > 2) {
                                     if(j) printf(", ");
                                     switch(vi_s) {
-                                        case 1: printf("%02x (p=%d)", out[0], (int8_t)out[0]); out++; break;
-                                        case 2: printf("%04x (p=%d)", *((uint16_t*)out), *((int16_t*)out)); out += 2; break;
-                                        case 4: printf("%08x (p=%d)", *((uint32_t*)out), *((int32_t*)out)); out += 4; break;
+                                        case 1: printf("%02x (p=%d)", out[0], (int8_t)out[0]); m = out[0]; out++; break;
+                                        case 2: printf("%04x (p=%d)", *((uint16_t*)out), *((int16_t*)out)); m = *((uint16_t*)out); out += 2; break;
+                                        case 4: printf("%08x (p=%d)", *((uint32_t*)out), *((int32_t*)out)); m = *((uint32_t*)out); out += 4; break;
                                     }
+                                    if(m >= nv) { printf("\n"); fprintf(stderr, "ERROR: vertex index out of bound\n"); return 1; }
                                 } else out += vi_s;
                                 if(k & 1) {
                                     if(dump > 2) {
                                         switch(ti_s) {
-                                            case 1: printf(" %02x (uv=%d)", out[0], (int8_t)out[0]); out++; break;
-                                            case 2: printf(" %04x (uv=%d)", *((uint16_t*)out), *((int16_t*)out)); out += 2; break;
-                                            case 4: printf(" %08x (uv=%d)", *((uint32_t*)out), *((int32_t*)out)); out += 4; break;
+                                            case 1: printf("%02x (uv=%d)", out[0], (int8_t)out[0]); m = out[0]; out++; break;
+                                            case 2: printf("%04x (uv=%d)", *((uint16_t*)out), *((int16_t*)out)); m = *((uint16_t*)out); out += 2; break;
+                                            case 4: printf("%08x (uv=%d)", *((uint32_t*)out), *((int32_t*)out)); m = *((uint32_t*)out); out += 4; break;
                                         }
+                                        if(m >= nt) { printf("\n"); fprintf(stderr, "ERROR: UV index out of bound\n"); return 1; }
                                     } else if(ti_s != 8) out += ti_s;
                                 }
                                 if(k & 2) {
                                     if(dump > 2) {
+                                        m = nv;
                                         switch(vi_s) {
-                                            case 1: printf(" %02x (n=%d)", out[0], (int8_t)out[0]); out++; break;
-                                            case 2: printf(" %04x (n=%d)", *((uint16_t*)out), *((int16_t*)out)); out += 2; break;
-                                            case 4: printf(" %08x (n=%d)", *((uint32_t*)out), *((int32_t*)out)); out += 4; break;
+                                            case 1: printf(" %02x (n=%d)", out[0], (int8_t)out[0]); m = out[0]; out++; break;
+                                            case 2: printf(" %04x (n=%d)", *((uint16_t*)out), *((int16_t*)out)); m = *((uint16_t*)out); out += 2; break;
+                                            case 4: printf(" %08x (n=%d)", *((uint32_t*)out), *((int32_t*)out)); m = *((uint32_t*)out); out += 4; break;
                                         }
+                                        if(m >= nv) { printf("\n"); fprintf(stderr, "ERROR: vertex index out of bound\n"); return 1; }
                                     } else out += vi_s;
                                 }
                             }
@@ -457,6 +481,84 @@ int dump_file(unsigned char *data, unsigned int size, int dump)
                     }
                     if(dump == 2) printf("  NumFace %d (use -ddd to dump all)\n", d);
                     if(out != chend) { fprintf(stderr, "ERROR: Bad chunk size\n"); return 1; }
+                }
+                printf("\n");
+            } else
+
+            if(M3D_CHUNKMAGIC(data, 'S','H','P','E')) {
+                chend = data + ((m3dhdr_t*)data)->length;
+                i = 0;
+                switch(si_s) {
+                    case 1: i = out[0]; out++; break;
+                    case 2: i = *((uint16_t*)out); out += 2; break;
+                    case 4: i = *((uint32_t*)out); out += 4; break;
+                }
+                printf("Shape Chunk\n  Magic:  SHPE\n"
+                    "  Length: %d\n"
+                    "  Name:   ",
+                    ((m3dhdr_t*)data)->length);
+                if(dump > 1)
+                    printf(si_s == 1 ? "%02x " : (si_s == 2 ? "%04x " : "%08x "), i);
+                printf("'%s'\n", i ? str + i : "");
+                if(((m3dhdr_t*)data)->length < 8 + si_s + 1) { fprintf(stderr, "ERROR: Bad chunk size\n"); return 1; }
+                if(dump > 1) {
+                    while(out < chend) {
+                        for(i = 0, j = 256; i < (int)(sizeof(m3d_propertytypes)/sizeof(m3d_propertytypes[0])); i++)
+                            if(m3d_propertytypes[i].id == out[0] ||
+                                m3d_propertytypes[i].id + 128 == out[0]) { j = i; break; }
+                        k = *out++;
+                        if(k & 0x80) { k &= 0x7F; k |= (*out++ << 7); }
+                        if(k >= (int)(sizeof(m3d_commandtypes)/sizeof(m3d_commandtypes[0])))
+                            { printf("    %04x unknown command?\n", k); break; }
+                        cd = &m3d_commandtypes[k];
+                        if(k < 128) printf("    %02x", out[-1]);
+                        else printf("    %02x%02x", out[-2], out[-1]);
+                        printf(" m3dc_%s ", cd->key);
+                        for(k = 0; k < cd->p; k++)
+                            switch(cd->a[k]) {
+                                case m3dcp_mi_t:
+                                    i = 0;
+                                    switch(si_s) {
+                                        case 1: i = out[0]; out++; break;
+                                        case 2: i = *((uint16_t*)out); out += 2; break;
+                                        case 4: i = *((uint32_t*)out); out += 4; break;
+                                    }
+                                    printf(si_s == 1 ? "%02x " : (si_s == 2 ? "%04x " : "%08x "), i);
+                                    printf("(material='%s') ", i ? str + i : "");
+                                break;
+                                case m3dcp_bi_t:
+                                    m = nb;
+                                    switch(bi_s) {
+                                        case 1: printf("%02x (bone=%d) ", out[0], out[0]); m = out[0]; out++; break;
+                                        case 2: printf("%04x (bone=%d) ", *((uint16_t*)out), *((uint16_t*)out)); m = *((uint16_t*)out); out += 2; break;
+                                        case 4: printf("%08x (bone=%d) ", *((uint32_t*)out), *((uint32_t*)out)); m = *((uint32_t*)out); out += 4; break;
+                                    }
+                                    if(m >= nb) { printf("\n"); fprintf(stderr, "ERROR: bone index out of bound\n"); return 1; }
+                                break;
+                                case m3dcp_hi_t:
+                                    switch(hi_s) {
+                                        case 1: printf("%02x (shape=%d) ", out[0], out[0]); out++; break;
+                                        case 2: printf("%04x (shape=%d) ", *((uint16_t*)out), *((uint16_t*)out)); out += 2; break;
+                                        case 4: printf("%08x (shape=%d) ", *((uint32_t*)out), *((uint32_t*)out)); out += 4; break;
+                                    }
+                                break;
+                                case m3dcp_vi_t:
+                                    m = nv;
+                                    switch(vi_s) {
+                                        case 1: printf("%02x (pos/ori=%d) ", out[0], out[0]); m = out[0]; out++; break;
+                                        case 2: printf("%04x (pos/ori=%d) ", *((uint16_t*)out), *((uint16_t*)out)); m = *((uint16_t*)out); out += 2; break;
+                                        case 4: printf("%08x (pos/ori=%d) ", *((uint32_t*)out), *((uint32_t*)out)); m = *((uint32_t*)out); out += 4; break;
+                                    }
+                                    if(m >= nv) { printf("\n"); fprintf(stderr, "ERROR: vertex index out of bound\n"); return 1; }
+                                break;
+                                case m3dcp_vc_t: printf("%08x (%g) ", *((uint32_t*)out), *((float*)out)); out += 4; break;
+                                case m3dcp_i1_t: printf("%02x (%d) ", *((uint8_t*)out), *((int8_t*)out)); out++; break;
+                                case m3dcp_i2_t: printf("%04x (%d) ", *((uint16_t*)out), *((int16_t*)out)); out += 2; break;
+                                case m3dcp_i4_t: printf("%08x (%d) ", *((uint32_t*)out), *((int32_t*)out)); out += 4; break;
+                                default: printf("\n"); fprintf(stderr, "ERROR: unknown command argument type\n"); return 1;
+                            }
+                        printf("\n");
+                    }
                 }
                 printf("\n");
             } else
@@ -480,7 +582,9 @@ int dump_file(unsigned char *data, unsigned int size, int dump)
                 printf("'%s'\n"
                     "  #Frames:  %d\n"
                     "  Duration: %g sec\n",  i ? str + i : "", j, ((float)d)/1000);
+                if(j < 1 || d < 10) { fprintf(stderr, "ERROR: Bad duration or bad number of frames\n"); return 1; }
                 if(bi_s >= 4 || fi_s >= 4) { fprintf(stderr, "ERROR: there should be no action chunk\n"); }
+                if(!nv) { fprintf(stderr, "ERROR: action chunk without vertex list\n"); return 1; }
                 if(((m3dhdr_t*)data)->length < 8 + si_s + 6 + j * (4 + fi_s + 2 * vi_s))
                     { fprintf(stderr, "ERROR: Bad chunk size\n"); return 1; }
                 if(dump > 1) {
@@ -500,23 +604,31 @@ int dump_file(unsigned char *data, unsigned int size, int dump)
                             { fprintf(stderr, "ERROR: invalid number of transforms\n"); return 1; }
                         for(l = 0; l < k; l++) {
                             printf("      ");
-                            switch(fi_s) {
-                                case 1: printf("%02x (bone=%d) ", out[0], out[0]); out++; break;
-                                case 2: printf("%04x (bone=%d) ", *((uint16_t*)out), *((uint16_t*)out)); out += 2; break;
-                                case 4: printf("%08x (bone=%d) ", *((uint32_t*)out), *((uint32_t*)out)); out += 4; break;
+                            m = nb;
+                            switch(bi_s) {
+                                case 1: printf("%02x (bone=%d) ", out[0], out[0]); m = out[0]; out++; break;
+                                case 2: printf("%04x (bone=%d) ", *((uint16_t*)out), *((uint16_t*)out)); m = *((uint16_t*)out); out += 2; break;
+                                case 4: printf("%08x (bone=%d) ", *((uint32_t*)out), *((uint32_t*)out)); m = *((uint32_t*)out); out += 4; break;
                             }
+                            if(m >= nb) { printf("\n"); fprintf(stderr, "ERROR: bone index out of bound\n"); return 1; }
                             switch(vi_s) {
                                 case 1:
-                                    printf("%02x (pos=%d) ", out[0], out[0]); out++;
-                                    printf("%02x (ori=%d)\n", out[0], out[0]); out++;
+                                    printf("%02x (pos=%d) ", out[0], out[0]); m = out[0]; out++;
+                                    if(m >= nv) { printf("\n"); fprintf(stderr, "ERROR: vertex index out of bound\n"); return 1; }
+                                    printf("%02x (ori=%d)\n", out[0], out[0]); m = out[0]; out++;
+                                    if(m >= nv) { printf("\n"); fprintf(stderr, "ERROR: vertex index out of bound\n"); return 1; }
                                 break;
                                 case 2:
-                                    printf("%04x (pos=%d) ", *((uint16_t*)out), *((uint16_t*)out)); out += 2;
-                                    printf("%04x (ori=%d)\n", *((uint16_t*)out), *((uint16_t*)out)); out += 2;
+                                    printf("%04x (pos=%d) ", *((uint16_t*)out), *((uint16_t*)out)); m = *((uint16_t*)out); out += 2;
+                                    if(m >= nv) { printf("\n"); fprintf(stderr, "ERROR: vertex index out of bound\n"); return 1; }
+                                    printf("%04x (ori=%d)\n", *((uint16_t*)out), *((uint16_t*)out)); m = *((uint16_t*)out); out += 2;
+                                    if(m >= nv) { printf("\n"); fprintf(stderr, "ERROR: vertex index out of bound\n"); return 1; }
                                 break;
                                 case 4:
-                                    printf("%08x (pos=%d) ", *((uint32_t*)out), *((uint32_t*)out)); out += 4;
-                                    printf("%08x (ori=%d)\n", *((uint32_t*)out), *((uint32_t*)out)); out += 4;
+                                    printf("%08x (pos=%d) ", *((uint32_t*)out), *((uint32_t*)out)); m = *((uint32_t*)out); out += 4;
+                                    if(m >= nv) { printf("\n"); fprintf(stderr, "ERROR: vertex index out of bound\n"); return 1; }
+                                    printf("%08x (ori=%d)\n", *((uint32_t*)out), *((uint32_t*)out)); m = *((uint32_t*)out); out += 4;
+                                    if(m >= nv) { printf("\n"); fprintf(stderr, "ERROR: vertex index out of bound\n"); return 1; }
                                 break;
                             }
                         }
@@ -563,6 +675,7 @@ int dump_file(unsigned char *data, unsigned int size, int dump)
 void dump_cstruct(m3d_t *model)
 {
     unsigned int i, j, k, l;
+    m3dcd_t *cd;
 
     if(!model) {
         printf("m3d_load() returned NULL, probably memory allocation error\n");
@@ -571,9 +684,9 @@ void dump_cstruct(m3d_t *model)
     printf("m3d_t = {\n"
         "  raw:0x%lx, flags:0x%x, errcode:%d,\n"
         , (uint64_t)model->raw, model->flags, model->errcode);
-    printf("  vc_s:%d, vi_s:%d, si_s:%d, ci_s:%d, ti_s:%d, bi_s:%d, nb_s:%d, sk_s:%d, fi_s:%d\n",
+    printf("  vc_s:%d, vi_s:%d, si_s:%d, ci_s:%d, ti_s:%d, bi_s:%d, nb_s:%d, sk_s:%d, fi_s:%d, hi_s:%d\n",
         model->vc_s, model->vi_s, model->si_s, model->ci_s, model->ti_s,
-        model->bi_s, model->nb_s, model->sk_s, model->fi_s);
+        model->bi_s, model->nb_s, model->sk_s, model->fi_s, model->hi_s);
     printf("  name:\"%s\"\n  license:\"%s\"\n  author:\"%s\"\n  desc:\"%s\"\n  scale:%g\n",
         model->name, model->license, model->author, model->desc, model->scale);
     printf("  numcmap:%d, cmap:0x%lx,\n  numtmap:%d, tmap:0x%lx,\n  numtexture:%d, texture:0x%lx,\n  numbone:%d, bone:0x%lx,\n",
@@ -582,7 +695,8 @@ void dump_cstruct(m3d_t *model)
     printf("  numvertex:%d, vertex:0x%lx,\n  numskin:%d, skin:0x%lx,\n  nummaterial:%d, material:0x%lx,\n"
         "  numface:%d, face:0x%lx,\n", model->numvertex, (uint64_t)model->vertex, model->numskin, (uint64_t)model->skin,
         model->nummaterial, (uint64_t)model->material, model->numface, (uint64_t)model->face);
-    printf("  numaction:%d, action:0x%lx,\n  numinlined:%d, inlined:0x%lx,\n  numunknown:%d, unknown:0x%lx\n",
+    printf("  numshape:%d, shape:0x%lx,\n  numaction:%d, action:0x%lx,\n  numinlined:%d, inlined:0x%lx,\n"
+        "  numunknown:%d, unknown:0x%lx\n", model->numshape, (uint64_t)model->shape,
         model->numaction, (uint64_t)model->action, model->numinlined, (uint64_t)model->inlined,
         model->numunknown, (uint64_t)model->unknown);
     printf("}\n\n");
@@ -616,6 +730,30 @@ void dump_cstruct(m3d_t *model)
                 model->face[i].materialid, model->face[i].vertex[0], model->face[i].vertex[1], model->face[i].vertex[2],
                 model->face[i].normal[0], model->face[i].normal[1], model->face[i].normal[2],
                 model->face[i].texcoord[0], model->face[i].texcoord[1], model->face[i].texcoord[2]);
+        printf("\n}\n\n");
+    }
+
+    if(model->numshape && model->shape) {
+        printf("m3d_t.shape[%d] = {", model->numshape);
+        for(i = 0; i < model->numshape; i++) {
+            printf("%s\n  /* %d. */ { name:\"%s\", numcmd:%d, cmd[%d] = {", i ? ", ":" ", i,
+                model->shape[i].name, model->shape[i].numcmd, model->shape[i].numcmd);
+            for(j = 0; j < model->shape[i].numcmd; j++) {
+                printf("%s\n      { type:%d, ", j ? ", ":" ", model->shape[i].cmd[j].type);
+                if(model->shape[i].cmd[j].type >= (unsigned int)(sizeof(m3d_commandtypes)/sizeof(m3d_commandtypes[0])))
+                    { printf("unknown command type? }"); continue; }
+                if(!model->shape[i].cmd[j].arg) { printf("arg = NULL? }"); continue; }
+                cd = &m3d_commandtypes[model->shape[i].cmd[j].type];
+                printf("arg[%d] = { ", cd->p);
+                for(k = 0; k < cd->p; k++) {
+                    if(j) printf(", ");
+                    if(cd->a[k] == m3dcp_vc_t) printf("%g", *((float*)&model->shape[i].cmd[j].arg[k]));
+                    else printf("%d", model->shape[i].cmd[j].arg[k]);
+                }
+                printf(" }");
+            }
+            printf("\n    }\n  }");
+        }
         printf("\n}\n\n");
     }
 

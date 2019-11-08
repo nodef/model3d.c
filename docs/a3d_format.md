@@ -130,7 +130,17 @@ use[ (material name)]
 ```
 Multiple meshes should be loaded into a single mesh list. A polygon can contain 1 to 15 vertices, however the loader and exporter
 right now is limited to triangles only. A simple "use" keyword without a material name reverts to vertex colors. You can change
-the material any time you like, but grouping faces of the same material together produces a smaller model file.
+the material any time you like, the exporter will group faces of the same material together which produces a smaller model file.
+
+```
+Shape[ (name)]
+use[ (material name)]
+inc (shape name) (position vertex) (orientation and scaling quaternion)
+bone (bone name) (position vertex) (orientation and scaling quaternion)
+(command) [arguments]
+```
+Names for shapes are mandatory. Describes the model by a list of parameterized mathematical shape commands. Uses shperes,
+cylinders, Beziér curves, B-Splines, NURBS, etc. For more details, see [shape documentation](https://gitlab.com/bztsrc/model3d/blob/master/docs/shape.md).
 
 ## Actions
 

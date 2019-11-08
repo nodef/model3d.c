@@ -58,7 +58,7 @@ to orientation, that cannot be detected).
 
 The file always starts with a pair of file header and model header chunks. Other chunks are optional, but in a specific order: if
 a chunk defines something that another chunk references, then the definition chunk should came first. The usual ordering is as
-follows: 3DMO, HEAD, CMAP, TMAP, VRTS, BONE, MTRL*, PROC*/MESH*, ACTN*, ASET*, OMD3.
+follows: 3DMO, HEAD, CMAP, TMAP, VRTS, BONE, MTRL*, PROC*/MESH*/SHPE*, ACTN*, ASET*, OMD3.
 
 All chunks with invalid magic (that is, starts with a non-uppercase Latin letter) are reserved for application-specific purposes.
 For example one could store Blender specific data in 'blnd' chunk. Full uppecase magics mean standardized chunks.
@@ -109,6 +109,7 @@ This field encodes the different data types used in the model as follows:
 | 12 -13 | nb_t   | number of bones count      |
 | 14 -15 | sk_t   | skin index type            |
 | 16 -17 | fi_t   | frame bones count          |
+| 18-19  | hi_t   | shape index type           |
 
 The type definition of the vertex coordinates (vc_t):
 
@@ -135,8 +136,8 @@ For all the other index and count types the bits are:
 | 10     | uint32_t | from 0 to 2^32  |
 | 11     | -        | (not defined)   |
 
-Here "not defined" does not mean that the value is not defined, but that the corresponding chunk in the file
-does not exists.
+Here "not defined" does not mean that the value is not defined by the specification, but that the corresponding chunk
+in the file does not exists so the index is not defined in the model.
 
 The number of bones per vertex (nb_t) also encodes power of two values, and describes how many bone can influence
 a skin point vertex in skeletal animation.
@@ -402,15 +403,15 @@ This chunk describes the face by connecting the vertices with polygons. Those ar
 direction, specifing the normal vector according to the right-hand rule. This can be overriden by records containing
 normal vector information, but it is strongly recommended to keep CCW even with normals.
 
-| Type     | Description                                                                              |
-|----------|------------------------------------------------------------------------------------------|
-| uint32_t | magic 'MESH'                                                                             |
-| uint32_t | length                                                                                   |
-| x        | variable length records                                                                  |
+| Type     | Description                                     |
+|----------|-------------------------------------------------|
+| uint32_t | magic 'MESH'                                    |
+| uint32_t | length                                          |
+| x        | variable length records                         |
 
 #### Record Magic
 
-Each record has vertex indices at minimum, but depending how they describe the geometric shape they may have more data. This is
+Each record has vertex indices at minimum, but depending how they describe the polygon they may have more data. This is
 encoded in the magic byte's least significant 4 bits. The number of vertices is encoded int the magic's most significant 4 bits.
 
 | Magic bit | Description                                                   |
@@ -418,7 +419,7 @@ encoded in the magic byte's least significant 4 bits. The number of vertices is 
 | 0         | texture coordinate index in the record                        |
 | 1         | normal vector index in the record                             |
 | 2-3       | reserved for future use, must be zero                         |
-| 4-7       | number of points int this shape (3 = triangle, 4 = quad, ...) |
+| 4-7       | number of points int this poly (3 = triangle, 4 = quad, ...)  |
 
 Please note that the file format is capable of storing points, lines, triangles, quads and other polygons up to 15 sides, however
 the [importer library](https://gitlab.com/bztsrc/model3d/blob/master/m3d.h) only supports the most common triangle meshes for now.
@@ -428,7 +429,7 @@ the [importer library](https://gitlab.com/bztsrc/model3d/blob/master/m3d.h) only
 | 0-3       | property (0 - material)                                       |
 | 4-7       | must be zero                                                  |
 
-Records with zero vertices are special records, which set particular properties. Subsequent shapes are all expected to have the
+Records with zero vertices are special records, which set particular properties. Subsequent polygons are all expected to have the
 same property that these records set (currently only material). The property's value follows the magic byte, and its size depends
 on the property's type.
 
@@ -486,6 +487,60 @@ For convenience, here are the record formats written out for triangle meshes:
 | vi_t    | vertex index                           |
 | ti_t    | texture coordinate index               |
 | vi_t    | vertex index of normal vector          |
+
+### Mathematical Shapes
+
+This chunk describes the face by parameterized mathematical formulas of shapes.
+
+| Type     | Description                                     |
+|----------|-------------------------------------------------|
+| uint32_t | magic 'SHPE'                                    |
+| uint32_t | length                                          |
+| si_t     | offset to the string table, name of the shape   |
+| x        | variable length records                         |
+
+Each record starts with a magic, which defines the type and number of its arguments and thus the length of the record. Just like
+with meshes, the magic 0 encodes use material, and string offset 0 means revert to vertex colors.
+
+| Type    | Description                                      |
+|---------|--------------------------------------------------|
+| uint8_t | magic 0, use material                            |
+| si_t    | offset to the string table, name of the material |
+
+Magic value 1 encodes parameterized back-reference:
+
+| Type    | Description                                      |
+|---------|--------------------------------------------------|
+| uint8_t | magic 1, use shape                               |
+| hi_t    | shape index                                      |
+| vi_t    | new shape position                               |
+| vi_t    | new shape orientation and scaling                |
+
+With record magic 2, a part of the polygon mesh can be included:
+
+| Type    | Description                                      |
+|---------|--------------------------------------------------|
+| uint8_t | magic 2, use bone                                |
+| bi_t    | bone index                                       |
+| vi_t    | new bone mesh position                           |
+| vi_t    | new bone mesh orientation and scaling            |
+
+Other magic encode shapes with arguments:
+
+| Type    | Description                       |
+|---------|-----------------------------------|
+| uint8_t | 0xxxxxxx magic 3-127, shape type  |
+| x       | arguments                         |
+
+| Type    | Description                       |
+|---------|-----------------------------------|
+| uint8_t | 1xxxxxxx magic LSB, 128-32767     |
+| uint8_t | xxxxxxxx magic MSB shape type     |
+| x       | arguments                         |
+
+With two bytes magics, you have to skip the most significant bit of the first byte: type = (magic\[1] << 7) | (magic\[0] & 0x7F).
+These records describe shapes like spheres, cylinders, Beziér curves, B-Splines, NURBS etc. For a full list, consult the
+[shapes documentation](https://gitlab.com/bztsrc/model3d/blob/master/docs/shapes.md).
 
 ## Actions and Animations
 
@@ -550,11 +605,12 @@ desirable for model distribution. This chunk is optional, and may appear several
 | si_t     | offset to the string table, asset name or identifier                          |
 | x        | inlined texture script or image                                               |
 
-When the asset is generated using mathematical formulas, then the identifier must end in the corresponding script extension
-(.lua, .cxc, .cxb, .cxs etc.). For PNG, the extension is omited. A texture should be looked for on the file system as
-"(identifier).png", "(identifier)", and then fall back to the inlined version if those not found. Other image formats are
-deliberately not supported: PNG has a very efficient compression rate, and it supports 32 bit RGBA, 16 bit and 8 bit
-grayscale. Also decoder is embedded in the .m3d library.
+When the asset is generated using procedural expression, then the identifier must end in the corresponding script extension
+(.lua, .cxc, .cxb, .cxs etc.). For PNG, the extension is omited. A texture should be looked for inlined version and then
+fallback on the file system as "(identifier).png", "(identifier)". Other image formats are deliberately not supported: PNG has
+a very efficient compression rate, and it supports 32 bit RGBA, 16 bit and 8 bit grayscale. It is almost always enough to store
+PNGs with a palette (textures tend to have limited number of colors), which makes it smaller than with any other format. Also
+decoder is embedded in the .m3d library.
 
 ## End Chunk
 

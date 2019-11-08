@@ -6,12 +6,12 @@ A small command line tool to convert [Model 3D](https://gitlab.com/bztsrc/model3
 Main purpose: [assimp](https://assimp.org) requires external linkage, and using it is a tricky thing to do, which can get messy
 pretty quickly if you need skeletal information too. It requires lots of memory, and it is slow (you have to match nodes by
 comparing strings). With this tool you can incorporate all of that complexity and overhead into your build environment, and in
-your application you can deal with an uniform 3D model structure that has a more effective index only representation.
+your application you deal with a simple, truly uniform 3D model structure that has a more effective index only representation.
 
 ```
 Model 3D Converter by bzt Copyright (C) 2019 MIT license
 
-./m3dconv [-0|-1|-2|-3] [-u|-A] [-i] [-x|-X] [-y|-Y] [-z|-Y] [-r] [-C] [-N] [-U] [-M] [-f <delay>] [-s <size>] [-n <name>] [-l <license>] [-a <author>] [-c <comment>] <in> <out.m3d>
+./m3dconv [-0|-1|-2|-3] [-u|-A] [-i|-e] [-x|-X] [-y|-Y] [-z|-Y] [-r] [-g|-G] [-w] [-C] [-N] [-U] [-M] [-f <delay>] [-s <size>] [-n <name>] [-l <license>] [-a <author>] [-c <comment>] [-v|-vv] <in> <out.m3d>
 ./m3dconv -m [-u|-A] [-i] [-n <name>] [-l <license>] [-a <author>] [-c <comment>] <in1.m3d> [<in2.m3d> ...] <out.m3d>
 ./m3dconv [-d|-dd|-ddd|-D] <in.m3d>
 
@@ -22,6 +22,7 @@ Model 3D Converter by bzt Copyright (C) 2019 MIT license
  -u:    save uncompressed binary model
  -A:    save in ASCII format
  -i:    inline assets (like textures)
+ -e:    extract inlined assets
  -x:    rotate model +90 degrees clock-wise around its X axis in place
  -X:    rotate model +90 degrees clock-wise around the X axis
  -y:    rotate model +90 degrees clock-wise around its Y axis in place
@@ -29,6 +30,9 @@ Model 3D Converter by bzt Copyright (C) 2019 MIT license
  -z:    rotate model +90 degrees clock-wise around its Z axis in place
  -Z:    rotate model +90 degrees clock-wise around the Z axis
  -r:    convert to right-handed coordinate system
+ -g:    move model to ground (only positive Y, and centered X, Z)
+ -G:    move model global, to absolute center
+ -w:    recalculate world transformation
  -C:    don't normalize coordinates (only for debug purposes)
  -N:    don't save normal vectors
  -U:    don't save texture UV coordinates
@@ -40,6 +44,7 @@ Model 3D Converter by bzt Copyright (C) 2019 MIT license
  -a:    set author's name, contact (email address or git repo etc.)
  -c:    set comment on model
  -m:    create material library
+ -v:    verbose
  -d:    dump contents of a M3D file
  -D:    dump the m3d_t in-memory structure
  in:    input file(s), any format that assimp can handle
@@ -51,11 +56,12 @@ Usage Examples
 
 ### Converting From Other Formats
 
-Any format that [assimp](https://assimp.org) understands can be used.
+Any model format that [assimp](https://assimp.org) understands can be used.
 ```
 ./m3dconv example.3ds example.m3d
 ```
-Supported features: vertices (with colors), indices, materials, textures, UV coordinates and normals, bones, skin, animations.
+Supported features: vertices (with colors), indices, materials, textures, UV coordinates and normals, bones, skin, animations,
+inlined assets.
 
 By default, the .m3d file will store coordinates with the smallest 8 bit precision. If that is not enough for you (model loses
 details), then
@@ -64,12 +70,14 @@ details), then
 ```
 saves model using a 65536 x 65536 x 65536 grid, and `-2` uses floating point numbers. The WusonBlitz0.m3d model in the
 [models](https://gitlab.com/bztsrc/model3d/tree/master/models) directory was saved using a 256 x 256 x 256 grid without loosing
-quality. The WusonBlitz1.m3d uses 65536 x 65536 x 65536 grid, and it is indistinguishable from the WusonBlitz2.m3d, which
-uses floating points, and therefore require more storage.
+significant quality. The WusonBlitz1.m3d uses 65536 x 65536 x 65536 grid, and it is indistinguishable from the WusonBlitz2.m3d,
+which uses floating points, and therefore requires twice the storage space.
+
+Regardless which quality level you choose, you'll always get floating point coordinates in the in-memory structure.
 
 ### Model Orientation, Position and Normalization
 
-Model's orientation in .M3D format is important. You must save the model so that it would face towards you, when +Y is up, +X is
+Model's orientation in M3D format is important. You must save the model so that it would face towards you, when +Y is up, +X is
 on the right and +Z is front. If the original model has different orientation, then you can use `X`, `Y`, `Z` flags to rotate the
 model around the given axis by +90 degrees clock-wise. You can also repeat those flags, for example to rotate around the Y axis
 by +180 degrees and +90 degrees around the X:
@@ -78,17 +86,24 @@ by +180 degrees and +90 degrees around the X:
 ```
 Note that you can rotate the model around its own axii as well. For example, if a model has only positive Y coordinates, then
 rotating around the Z axis 180 degree would change those coordinates into negative ones (obviously). But if you use lowercase
-letters, like `-z`, then the model will be rotated in place, meaning all of their Y coordinates would remain positive.
+letters, like `-z`, then the model will be rotated in place, meaning all of the Y coordinates would remain positive.
 
-If the model looks inside-out, then most likely it was created in a left-handed coordinate system. Exporters should never do that,
-they must save models in a right-handed system. However if you run into a model which is bad, you can convert it with:
+If you want to move the model to the ground (X, Z plane), use
+```
+./m3dconv -g misplaced.3ds onground.m3d
+```
+This will center the model along the X and Z axii, and move it to positive Y coordinates so that the smallest Y coordinate
+will be 0.0. You can also center on the Y axis too with `-G` (center globally).
+
+If the model looks inside-out, then most likely it was created in a left-handed coordinate system. Exporters should never do
+that, they must save models in a right-handed system. However if you run into a model which is bad, you can fix it with:
 ```
 ./m3dconv -r lefthanded.blend righthanded.m3d
 ```
 This will change the order of triangle points from CW to CCW.
 
-Models saved in .M3D files must have coordinates normalized in -1.0 .. 1.0, meaning they must fit in a unit cube, and they must
-fill in the unit cube. This is calculated automatically by the converter. If you want to avoid this coordinate normalization, use
+Models saved in M3D files must have coordinates normalized in -1.0 .. 1.0, meaning they must fit in a unit cube, and they must
+fill up the unit cube. This is calculated automatically by the converter. If you want to avoid this coordinate normalization, use
 the `-C` command line flag, but this is for debugging only. Never use unnormalized models. If you are not satisfied how the
 converter scales the model, scale it yourself manually before you convert it.
 
@@ -101,28 +116,38 @@ should take 3 times longer,
 ```
 ./m3dconv -f 3 notickpersec.b3d goodfps.m3d
 ```
-This will multiply the frame's millisec timestamp by 100, thus encoding 10 frames per second. To check the actions' durations
-and each frame's timestamps, you can use
-```
-./m3dconv -dd goodfps.m3d
-```
+This will multiply the frame's millisec timestamp by 3, thus encoding 333 frames per second. To check the actions' durations
+and each frame's timestamps, you can use the `-dd` flag to dump frames, see below.
 
 ### Creating a Model for Distribution
 
 For that, you should specify the model's name, license, name the author, and you should inline textures into the model file:
 ```
-./m3dconv -n "A cube" -l "GPL" -a "AtomAnt aacoolmodels@github" -i example.blend example.m3d
+./m3dconv -n "A cube" -l "GPL" -a "AtomAnt aacoolmodels@github" -i example.blend distributed.m3d
 ```
 Double check if the model's orientation is correct.
 
+### Extracting Textures from Distributed Model
+
+To do the opposite, use
+```
+./m3dconv -e distributed.m3d ingamemodel.m3d
+```
+This will extract all textures as PNG files into the same directory, leaving only the references to them in the second M3D file.
+
+This also works on material libraries with inlined textures:
+```
+./m3dconv -e mtllib.m3d mtldefonly.m3d
+```
+
 ### Creating ASCII output
 
-It is a human readable format, similar to Wavefront OBJ, but it does not store materials in separate files, and it's a bit more
-compact.
+A3D is a human readable format, similar to Wavefront OBJ, but it does not use separate mtl files, instead stores materials
+inlined, and it's a bit more compact than OBJ.
 ```
 ./m3dconv -A example.pbx example.a3d
 ```
-The converter can also read those [.a3d ASCII variants](https://gitlab.com/bztsrc/model3d/blob/master/docs/a3d_format.md) and
+The converter can also read these [.a3d ASCII variants](https://gitlab.com/bztsrc/model3d/blob/master/docs/a3d_format.md) and
 convert them into binary .m3d files.
 
 ### Creating Material Library
@@ -141,10 +166,10 @@ You can dump all bytes in hex and explanation next to them. For example, to show
 It can quickly check if a model has a skeleton for example, and very useful if you're writing your own parser.
 This also validates the model file, looking for inconsistencies. If anything is wrong with the file, it will tell.
 
-Dumping the in-memory structure is also possible, and it is very useful when you're integrating m3d_t into your engine. It can
+Dumping the in-memory structure is also possible, which is very useful when you're integrating m3d_t into your engine. It can
 also tell you how would a certain model be represented in-memory if it were loaded from an .m3d file.
 ```
 ./m3dconv -D example.blend
 ```
-Note the difference between `-d` and `-D`: the former dumps the file before it is parsed, the latter the in-memory format after
-the file was parsed.
+Note the difference between `-d` and `-D`: the former dumps the raw M3D file before it is parsed, while the latter dumps the
+in-memory format after parsing.

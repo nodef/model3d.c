@@ -907,7 +907,7 @@ def write_m3d(context,
         else:
             nb_s = 8
         fi_s = idxsize(fi_m)
-        flags = (use_quality << 0) | (vi_s << 2) | (si_s << 4) | (ci_s << 6) | (ti_s << 8) | (bi_s << 10) | (nb_s << 12) | (sk_s << 14) | (fi_s << 16)
+        flags = (use_quality << 0) | (vi_s << 2) | (si_s << 4) | (ci_s << 6) | (ti_s << 8) | (bi_s << 10) | (nb_s << 12) | (sk_s << 14) | (fi_s << 16) | (3 << 18)
         buf = pack("<f", use_scale) + pack("<I", flags) + st
         buf = b'HEAD' + pack("<I",len(buf) + 8) + buf
 

@@ -35,6 +35,50 @@
 SDL_Window *window;
 int running = 1, px = 0, py = 0;
 
+#ifdef PREVIEW
+#include <SDL_image.h>
+#include <SDL2_rotozoom.h>
+#include <m3d.h>
+extern float pitch, yaw;
+extern m3d_t *model;
+/**
+ * Save the rendered frame into a preview PNG file
+ */
+void save_window(char *fn)
+{
+    unsigned int i, *pix = (unsigned int*)malloc(screenw * 4);
+    SDL_Surface *image = SDL_CreateRGBSurface(SDL_SWSURFACE, screenw, screenh, 32, 0xFF, 0xFF00, 0xFF0000, 0xFF000000);
+    SDL_Surface *scaled;
+    if(!image) return;
+    glReadBuffer(GL_FRONT);
+    glReadPixels(0, 0, screenw, screenh, GL_RGBA, GL_UNSIGNED_BYTE, image->pixels);
+    if(pix) {
+        for(i = 0; i < (unsigned int)screenh / 2; i++) {
+            memcpy(pix, (unsigned char*)(image->pixels) + i * image->pitch, screenw * 4);
+            memcpy((unsigned char*)(image->pixels) + i * image->pitch, (unsigned char*)(image->pixels) + (screenh - i - 1) * image->pitch, screenw * 4);
+            memcpy((unsigned char*)(image->pixels) + (screenh - i - 1) * image->pitch, pix, screenw * 4);
+        }
+        free(pix);
+    }
+    for(i = 0; i < (unsigned int)screenh * image->pitch/4; i++)
+        if(((unsigned int*)(image->pixels))[i] == 0xFF666666) ((unsigned int*)(image->pixels))[i] = 0;
+/*
+    scaled = SDL_CreateRGBSurface(SDL_SWSURFACE, 320, 240, 32, 0xFF, 0xFF00, 0xFF0000, 0xFF000000);
+    SDL_SetSurfaceBlendMode(scaled, SDL_BLENDMODE_BLEND);
+    SDL_BlitScaled(image, NULL, scaled, NULL);
+*/
+    scaled = zoomSurface(image, 320.0/(double)screenw, 240.0/(double)screenh, 1);
+    IMG_Init(IMG_INIT_PNG);
+    IMG_SavePNG(scaled, fn);
+    IMG_Quit();
+    SDL_FreeSurface(image);
+    SDL_FreeSurface(scaled);
+    printf("%s\n%s, %s\n%d,%d,%d,%d,%d,%d,%d,%d\n", model->name, model->license, model->author, model->numface, model->numtmap,
+        model->numface ? (model->face[0].normal[0] != -1U && !(model->flags & M3D_FLG_GENNORM) ? 1 : 0): 0, model->numvertex,
+        model->nummaterial, model->numtexture, model->numbone, model->numaction);
+}
+#endif
+
 /**
  * Set window title
  */
@@ -61,6 +105,17 @@ int main(int argc, char **argv)
         error("unable to create SDL window");
     ctx = SDL_GL_CreateContext(window);
     SDL_GL_MakeCurrent(window, ctx);
+#ifdef PREVIEW
+    if(argc > 2) {
+        pitch = -30;
+        yaw = 30;
+        setupgl();
+        display(0);
+        SDL_GL_SwapWindow(window);
+        save_window(argv[2]);
+        running = 0;
+    } else
+#endif
     setupgl();
     while(running) {
         /* hadle events */
@@ -69,6 +124,7 @@ int main(int argc, char **argv)
                 case SDL_QUIT: running = 0; break;
                 case SDL_KEYDOWN:
                     switch(e.key.keysym.sym) {
+                        case SDLK_q:
                         case SDLK_ESCAPE: running = 0; break;
                         case SDLK_UP: mousex = 0; mousey = -10; mousemove = 1; break;
                         case SDLK_DOWN: mousex = 0; mousey = 10; mousemove = 1; break;
@@ -89,7 +145,7 @@ int main(int argc, char **argv)
                         case SDLK_6:
                         case SDLK_7:
                         case SDLK_8:
-                        case SDLK_9: fpsdiv(key-SDLK_0); break;
+                        case SDLK_9: fpsdiv(e.key.keysym.sym-SDLK_0); break;
                     }
                 break;
                 case SDL_WINDOWEVENT:
