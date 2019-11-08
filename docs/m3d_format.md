@@ -12,6 +12,10 @@ too which is less space efficient but editable with a standard text editor and i
 
 (Hint: you can use `m3dconv -d` or `m3dconv -dd` to dump the contents of a binary Model 3D file.)
 
+__IMPORTANT NOTE__ the license is MIT. This does not mean you should change the basic structure of an M3D file in any way. The
+intention with the permissive license is to allow embedding M3D into any project (Open Source, proprietary, hobby and commertial),
+and to allow you to specify and add your own chunks; and *not* to mess up M3D compatibility between software. Keep this in mind!
+
 ## Quick Glossary
 
  - texture: a 2d image, inlined or stored separately to the model
