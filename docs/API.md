@@ -537,7 +537,7 @@ typedef struct {
 std::vector<m3dc_t> M3D::Model.getShapeCommands(int idx)
 ```
 The recognized commands are defined in the `m3d_commandtypes[]` static array. Because the argument list is universal, you
-have to cast its elements according to the command specified by type.
+have to cast its elements according to the command specified by type. These commands describe for example NURBS surfaces.
 
 ### Get Action Animations
 

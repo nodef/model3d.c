@@ -460,7 +460,8 @@ Type 1 (include shape) has three arguments, shape index, position vertex index, 
 
 Type 2 (include mesh) has three arguments, bone index (which selects part of the polygon mesh), position and rotation index.
 
-For other types, see the [shape documentation](https://gitlab.com/bztsrc/model3d/blob/master/docs/shape.md).
+For other types, see the [shape documentation](https://gitlab.com/bztsrc/model3d/blob/master/docs/shape.md). They describe
+Bezier surfaces, NURBS and geometrical shapes like spheres.
 
 ### Getting the Skeleton
 

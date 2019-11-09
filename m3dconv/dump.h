@@ -39,7 +39,7 @@ int dump_file(unsigned char *data, unsigned int size, int dump)
     static char *in[] = { "uint8_t", "uint16_t", "uint32_t", "(none)" };
     static char *pf[] = { "color ", "uint8 ", "uint16", "uint32", "float ", "map   " };
     unsigned int len, vc_s, vi_s, si_s, ci_s, ti_s, bi_s, nb_s, sk_s, fi_s, hi_s, *cmap = NULL;
-    int i, j, k, l, m, d, nv = 0, nt = 0, nb = 0, nc = 0;
+    int i, j, k, l, m, n, d, nv = 0, nt = 0, nb = 0, nc = 0;
     m3dcd_t *cd;
 
     if(!data || !size) return 1;
@@ -514,8 +514,8 @@ int dump_file(unsigned char *data, unsigned int size, int dump)
                         if(k < 128) printf("    %02x", out[-1]);
                         else printf("    %02x%02x", out[-2], out[-1]);
                         printf(" m3dc_%s ", cd->key);
-                        for(k = 0; k < cd->p; k++)
-                            switch(cd->a[k]) {
+                        for(k = n = 0, l = cd->p; k < l; k++)
+                            switch(cd->a[k < cd->p ? k : (k % cd->p) + n]) {
                                 case m3dcp_mi_t:
                                     i = 0;
                                     switch(si_s) {
@@ -551,10 +551,22 @@ int dump_file(unsigned char *data, unsigned int size, int dump)
                                     }
                                     if(m >= nv) { printf("\n"); fprintf(stderr, "ERROR: vertex index out of bound\n"); return 1; }
                                 break;
+                                case m3dcp_ti_t:
+                                    m = nt;
+                                    switch(ti_s) {
+                                        case 1: printf("%02x (uv=%d) ", out[0], out[0]); m = out[0]; out++; break;
+                                        case 2: printf("%04x (uv=%d) ", *((uint16_t*)out), *((uint16_t*)out)); m = *((uint16_t*)out); out += 2; break;
+                                        case 4: printf("%08x (uv=%d) ", *((uint32_t*)out), *((uint32_t*)out)); m = *((uint32_t*)out); out += 4; break;
+                                    }
+                                    if(m >= nt) { printf("\n"); fprintf(stderr, "ERROR: tmap index out of bound\n"); return 1; }
+                                break;
                                 case m3dcp_vc_t: printf("%08x (%g) ", *((uint32_t*)out), *((float*)out)); out += 4; break;
                                 case m3dcp_i1_t: printf("%02x (%d) ", *((uint8_t*)out), *((int8_t*)out)); out++; break;
                                 case m3dcp_i2_t: printf("%04x (%d) ", *((uint16_t*)out), *((int16_t*)out)); out += 2; break;
                                 case m3dcp_i4_t: printf("%08x (%d) ", *((uint32_t*)out), *((int32_t*)out)); out += 4; break;
+                                case m3dcp_va_t: printf("%08x (va_args=%d) ", *((uint32_t*)out), *((int32_t*)out));
+                                    m = *((int32_t*)out); out += 4; n = k; l += m * (cd->p - k - 1);
+                                break;
                                 default: printf("\n"); fprintf(stderr, "ERROR: unknown command argument type\n"); return 1;
                             }
                         printf("\n");

@@ -140,7 +140,7 @@ bone (bone id) (position vertexid) (orientation and scaling quaternion vertexid)
 (command) [arguments]
 ```
 Names for shapes are mandatory. Describes the model by a list of parameterized mathematical shape commands. Uses shperes,
-cylinders, Beziér curves, B-Splines, NURBS, etc. For more details, see [shape documentation](https://gitlab.com/bztsrc/model3d/blob/master/docs/shape.md).
+cylinders, Bezier curves, B-Splines, NURBS, etc. For more details, see [shape documentation](https://gitlab.com/bztsrc/model3d/blob/master/docs/shape.md).
 
 ## Actions
 

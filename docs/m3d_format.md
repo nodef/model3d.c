@@ -544,7 +544,7 @@ Other magic encode shapes with arguments:
 | x       | arguments                         |
 
 With two bytes magics, you have to skip the most significant bit of the first byte: type = (magic\[1] << 7) | (magic\[0] & 0x7F).
-These records describe shapes like spheres, cylinders, Beziér curves, B-Splines, NURBS etc. For a full list, consult the
+These records describe shapes like spheres, cylinders, Bezier curves, B-Splines, NURBS etc. For a full list, consult the
 [shapes documentation](https://gitlab.com/bztsrc/model3d/blob/master/docs/shape.md).
 
 ## Actions and Animations

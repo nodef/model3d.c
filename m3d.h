@@ -286,13 +286,45 @@ typedef struct {
 } m3df_t;
 #define m3d_face_t m3df_t
 
-/* shape command types */
+/* shape command types. must match the row in m3d_commandtypes */
 enum {
     /* special commands */
     m3dc_use = 0,               /* use material */
     m3dc_inc,                   /* include another shape */
     m3dc_bone,                  /* include part of polygon mesh */
-    /* shapes, see m3d_commandtypes */
+    /* approximations */
+    m3dc_div,                   /* subdivision by constant resolution for both u, v */
+    m3dc_sub,                   /* subdivision by constant, different for u and v */
+    m3dc_len,                   /* spacial subdivision by maxlength */
+    m3dc_dist,                  /* subdivision by maxdistance and maxangle */
+    /* modifiers */
+    m3dc_degu,                  /* degree for both u, v */
+    m3dc_deg,                   /* separate degree for u and v */
+    m3dc_rangeu,                /* range for u */
+    m3dc_range,                 /* range for u and v */
+    m3dc_paru,                  /* u parameters (knots) */
+    m3dc_parv,                  /* v parameters */
+    m3dc_trim,                  /* outer trimming curve */
+    m3dc_hole,                  /* inner trimming curve */
+    m3dc_scrv,                  /* spacial curve */
+    m3dc_sp,                    /* special points */
+    /* helper curves */
+    m3dc_bez1,                  /* Bezier 1D */
+    m3dc_bsp1,                  /* B-spline 1D */
+    m3dc_bez2,                  /* bezier 2D */
+    m3dc_bsp2,                  /* B-spline 2D */
+    /* surfaces */
+    m3dc_bez,                   /* Bezier 3D */
+    m3dc_bezu,                  /* with control and UV */
+    m3dc_bezn,                  /* with control and normal */
+    m3dc_bezun,                 /* with control, UV, normal */
+    m3dc_nurbs,                 /* B-spline 3D */
+    m3dc_nurbsu,
+    m3dc_nurbsn,
+    m3dc_nurbsun,
+    m3dc_conn,                 /* connect surfaces */
+    /* geometrical */
+    m3dc_line,
     m3dc_shpere,
     m3dc_cylinder,
     m3dc_torus,
@@ -304,22 +336,23 @@ enum {
     m3dcp_mi_t = 1,             /* material index */
     m3dcp_hi_t,                 /* shape index */
     m3dcp_bi_t,                 /* bone index */
+    m3dcp_ti_t,                 /* texture map index */
     m3dcp_vi_t,                 /* vertex index */
     m3dcp_vc_t,                 /* coordinate or radius, float scalar */
     m3dcp_i1_t,                 /* int8 scalar */
     m3dcp_i2_t,                 /* int16 scalar */
-    m3dcp_i4_t                  /* int32 scalar */
+    m3dcp_i4_t,                 /* int32 scalar */
+    m3dcp_va_t                  /* variodic arguments */
 };
 
 #define M3D_CMDMAXARG 8         /* if you increase this, add more arguments to the macro below */
 typedef struct {
 #ifdef M3D_ASCII
-#define M3D_CMDDEF(i,n,p,a,b,c,d,e,f,g,h) { (char*)(n), (i), (p), { (a), (b), (c), (d), (e), (f), (g), (h) } }
+#define M3D_CMDDEF(t,n,p,a,b,c,d,e,f,g,h) { (char*)(n), (p), { (a), (b), (c), (d), (e), (f), (g), (h) } }
     char *key;
 #else
-#define M3D_CMDDEF(i,n,p,a,b,c,d,e,f,g,h) { (i), (p), { (a), (b), (c), (d), (e), (f), (g), (h) } }
+#define M3D_CMDDEF(t,n,p,a,b,c,d,e,f,g,h) { (p), { (a), (b), (c), (d), (e), (f), (g), (h) } }
 #endif
-    uint8_t id;
     uint8_t p;
     uint8_t a[M3D_CMDMAXARG];
 } m3dcd_t;
@@ -500,9 +533,43 @@ static m3dpd_t m3d_propertytypes[] = {
 };
 /* shape command definitions */
 static m3dcd_t m3d_commandtypes[] = {
+    /* technical */
     M3D_CMDDEF(m3dc_use,     "use",     1, m3dcp_mi_t, 0, 0, 0, 0, 0, 0, 0),
     M3D_CMDDEF(m3dc_inc,     "inc",     3, m3dcp_hi_t, m3dcp_vi_t, m3dcp_vi_t, 0, 0, 0, 0, 0),
     M3D_CMDDEF(m3dc_bone,    "bone",    1, m3dcp_bi_t, m3dcp_vi_t, m3dcp_vi_t, 0, 0, 0, 0, 0),
+    /* approximations */
+    M3D_CMDDEF(m3dc_div,     "div",     1, m3dcp_vc_t, 0, 0, 0, 0, 0, 0, 0),
+    M3D_CMDDEF(m3dc_sub,     "sub",     2, m3dcp_vc_t, m3dcp_vc_t, 0, 0, 0, 0, 0, 0),
+    M3D_CMDDEF(m3dc_len,     "len",     1, m3dcp_vc_t, 0, 0, 0, 0, 0, 0, 0),
+    M3D_CMDDEF(m3dc_dist,    "dist",    2, m3dcp_vc_t, m3dcp_vc_t, 0, 0, 0, 0, 0, 0),
+    /* modifiers */
+    M3D_CMDDEF(m3dc_degu,    "degu",    1, m3dcp_i1_t, 0, 0, 0, 0, 0, 0, 0),
+    M3D_CMDDEF(m3dc_deg,     "deg",     2, m3dcp_i1_t, m3dcp_i1_t, 0, 0, 0, 0, 0, 0),
+    M3D_CMDDEF(m3dc_rangeu,  "rangeu",  1, m3dcp_ti_t, 0, 0, 0, 0, 0, 0, 0),
+    M3D_CMDDEF(m3dc_range,   "range",   2, m3dcp_ti_t, m3dcp_ti_t, 0, 0, 0, 0, 0, 0),
+    M3D_CMDDEF(m3dc_paru,    "paru",    2, m3dcp_va_t, m3dcp_vc_t, 0, 0, 0, 0, 0, 0),
+    M3D_CMDDEF(m3dc_parv,    "parv",    2, m3dcp_va_t, m3dcp_vc_t, 0, 0, 0, 0, 0, 0),
+    M3D_CMDDEF(m3dc_trim,    "trim",    3, m3dcp_va_t, m3dcp_ti_t, m3dcp_i1_t, 0, 0, 0, 0, 0),
+    M3D_CMDDEF(m3dc_hole,    "hole",    3, m3dcp_va_t, m3dcp_ti_t, m3dcp_i1_t, 0, 0, 0, 0, 0),
+    M3D_CMDDEF(m3dc_scrv,    "scrv",    3, m3dcp_va_t, m3dcp_ti_t, m3dcp_i1_t, 0, 0, 0, 0, 0),
+    M3D_CMDDEF(m3dc_sp,      "sp",      2, m3dcp_va_t, m3dcp_vi_t, 0, 0, 0, 0, 0, 0),
+    /* helper curves */
+    M3D_CMDDEF(m3dc_bez1,    "bez1",    2, m3dcp_va_t, m3dcp_vi_t, 0, 0, 0, 0, 0, 0),
+    M3D_CMDDEF(m3dc_bsp1,    "bsp1",    2, m3dcp_va_t, m3dcp_vi_t, 0, 0, 0, 0, 0, 0),
+    M3D_CMDDEF(m3dc_bez2,    "bez2",    2, m3dcp_va_t, m3dcp_vi_t, 0, 0, 0, 0, 0, 0),
+    M3D_CMDDEF(m3dc_bsp2,    "bsp2",    2, m3dcp_va_t, m3dcp_vi_t, 0, 0, 0, 0, 0, 0),
+    /* surfaces */
+    M3D_CMDDEF(m3dc_bez,     "bez",     2, m3dcp_va_t, m3dcp_vi_t, 0, 0, 0, 0, 0, 0),
+    M3D_CMDDEF(m3dc_bezu,    "bezu",    3, m3dcp_va_t, m3dcp_vi_t, m3dcp_ti_t, 0, 0, 0, 0, 0),
+    M3D_CMDDEF(m3dc_bezn,    "bezn",    3, m3dcp_va_t, m3dcp_vi_t, m3dcp_vi_t, 0, 0, 0, 0, 0),
+    M3D_CMDDEF(m3dc_bezun,   "bezun",   4, m3dcp_va_t, m3dcp_vi_t, m3dcp_ti_t, m3dcp_vi_t, 0, 0, 0, 0),
+    M3D_CMDDEF(m3dc_nurbs,   "nurbs",   2, m3dcp_va_t, m3dcp_vi_t, 0, 0, 0, 0, 0, 0),
+    M3D_CMDDEF(m3dc_nurbsu,  "nurbsu",  3, m3dcp_va_t, m3dcp_vi_t, m3dcp_ti_t, 0, 0, 0, 0, 0),
+    M3D_CMDDEF(m3dc_nurbsn,  "nurbsn",  3, m3dcp_va_t, m3dcp_vi_t, m3dcp_vi_t, 0, 0, 0, 0, 0),
+    M3D_CMDDEF(m3dc_nurbsun, "nurbsun", 4, m3dcp_va_t, m3dcp_vi_t, m3dcp_ti_t, m3dcp_vi_t, 0, 0, 0, 0),
+    M3D_CMDDEF(m3dc_conn,    "conn",    6, m3dcp_i1_t, m3dcp_ti_t, m3dcp_i1_t, m3dcp_i1_t, m3dcp_ti_t, m3dcp_i1_t, 0, 0),
+    /* geometrical */
+    M3D_CMDDEF(m3dc_line,    "line",    2, m3dcp_va_t, m3dcp_vi_t, 0, 0, 0, 0, 0, 0),
     M3D_CMDDEF(m3dc_shpere,  "shpere",  2, m3dcp_vi_t, m3dcp_vc_t, 0, 0, 0, 0, 0, 0),
     M3D_CMDDEF(m3dc_cylinder,"cylinder",4, m3dcp_vi_t, m3dcp_vc_t, m3dcp_vi_t, m3dcp_vc_t, 0, 0, 0, 0),
     M3D_CMDDEF(m3dc_torus,   "torus",   4, m3dcp_vi_t, m3dcp_vi_t, m3dcp_vc_t, m3dcp_vc_t, 0, 0, 0, 0),
@@ -2249,7 +2316,7 @@ static M3D_FLOAT _m3d_rsq(M3D_FLOAT x)
 m3d_t *m3d_load(unsigned char *data, m3dread_t readfilecb, m3dfree_t freecb, m3d_t *mtllib)
 {
     unsigned char *end, *chunk, *buff, weights[8];
-    unsigned int i, j, k, n, am, len = 0, reclen, offs;
+    unsigned int i, j, k, l, n, am, len = 0, reclen, offs;
     char *material;
     float f;
 #ifndef M3D_NONORMALS
@@ -2604,15 +2671,19 @@ m3d_t *m3d_load(unsigned char *data, m3dread_t readfilecb, m3dfree_t freecb, m3d
                         j = h->numcmd++;
                         h->cmd = (m3dc_t*)M3D_REALLOC(h->cmd, h->numcmd * sizeof(m3dc_t));
                         if(!h->cmd) goto memerr;
-                        h->cmd[j].type = cd->id;
+                        h->cmd[j].type = k;
                         h->cmd[j].arg = (uint32_t*)M3D_MALLOC(cd->p * sizeof(uint32_t));
                         if(!h->cmd[j].arg) goto memerr;
                         memset(h->cmd[j].arg, 0, cd->p * sizeof(uint32_t));
-                        for(k = 0; k < cd->p; k++) {
+                        for(k = n = 0, l = cd->p; k < l; k++) {
                             ptr = _m3d_findarg(ptr);
                             if(!*ptr) goto asciiend;
-                            if(*ptr == '\r' || *ptr == '\n') break;
-                            switch(cd->a[k]) {
+                            if(*ptr == '[') {
+                                ptr = _m3d_findarg(ptr + 1);
+                                if(!*ptr) goto asciiend;
+                            }
+                            if(*ptr == ']' || *ptr == '\r' || *ptr == '\n') break;
+                            switch(cd->a[k < cd->p ? k : (k % cd->p) + n]) {
                                 case m3dcp_mi_t:
                                     h->cmd[j].arg[k] = -1U;
                                     pe = _m3d_safestr(ptr, 0);
@@ -2627,6 +2698,13 @@ m3d_t *m3d_load(unsigned char *data, m3dread_t readfilecb, m3dfree_t freecb, m3d
                                 case m3dcp_vc_t:
                                     ptr = _m3d_getfloat(ptr, &w);
                                     h->cmd[j].arg[k] = *((uint32_t*)&w);
+                                break;
+                                case m3dcp_va_t:
+                                    ptr = _m3d_getint(ptr, &h->cmd[j].arg[k]);
+                                    n = k; l += h->cmd[j].arg[k] * (cd->p - k - 1);
+                                    h->cmd[i].arg = (uint32_t*)M3D_REALLOC(h->cmd[j].arg, l * sizeof(uint32_t));
+                                    if(!h->cmd[j].arg) goto memerr;
+                                    memset(&h->cmd[j].arg[k + 1], 0, (l - k - 1) * sizeof(uint32_t));
                                 break;
                                 default:
                                     ptr = _m3d_getint(ptr, &h->cmd[j].arg[k]);
@@ -3166,8 +3244,8 @@ memerr:         M3D_LOG("Out of memory");
                     h->cmd[i].arg = (uint32_t*)M3D_MALLOC(cd->p * sizeof(uint32_t));
                     if(!h->cmd[i].arg) goto memerr;
                     memset(h->cmd[i].arg, 0, cd->p * sizeof(uint32_t));
-                    for(k = 0; k < cd->p; k++)
-                        switch(cd->a[k]) {
+                    for(k = n = 0, l = cd->p; k < l; k++)
+                        switch(cd->a[k < cd->p ? k : (k % cd->p) + n]) {
                             case m3dcp_mi_t:
                                 h->cmd[i].arg[k] = -1U;
                                 M3D_GETSTR(material);
@@ -3193,10 +3271,17 @@ memerr:         M3D_LOG("Out of memory");
                             break;
                             case m3dcp_hi_t: data = _m3d_getidx(data, model->hi_s, &h->cmd[i].arg[k]); break;
                             case m3dcp_bi_t: data = _m3d_getidx(data, model->bi_s, &h->cmd[i].arg[k]); break;
+                            case m3dcp_ti_t: data = _m3d_getidx(data, model->ti_s, &h->cmd[i].arg[k]); break;
                             case m3dcp_vi_t: data = _m3d_getidx(data, model->vi_s, &h->cmd[i].arg[k]); break;
                             case m3dcp_i1_t: data = _m3d_getidx(data, 1, &h->cmd[i].arg[k]); break;
                             case m3dcp_i2_t: data = _m3d_getidx(data, 2, &h->cmd[i].arg[k]); break;
                             case m3dcp_i4_t: data = _m3d_getidx(data, 4, &h->cmd[i].arg[k]); break;
+                            case m3dcp_va_t: data = _m3d_getidx(data, 4, &h->cmd[i].arg[k]);
+                                n = k; l += h->cmd[i].arg[k] * (cd->p - k - 1);
+                                h->cmd[i].arg = (uint32_t*)M3D_REALLOC(h->cmd[i].arg, l * sizeof(uint32_t));
+                                if(!h->cmd[i].arg) goto memerr;
+                                memset(&h->cmd[i].arg[k + 1], 0, (l - k - 1) * sizeof(uint32_t));
+                            break;
                         }
                 }
             }
@@ -3791,7 +3876,7 @@ unsigned char *m3d_save(m3d_t *model, int quality, int flags, unsigned int *size
     char vc_s, vi_s, si_s, ci_s, ti_s, bi_s, nb_s, sk_s, fi_s, hi_s;
     char *sn = NULL, *sl = NULL, *sa = NULL, *sd = NULL;
     unsigned char *out = NULL, *z = NULL, weights[M3D_NUMBONE], *norm = NULL;
-    unsigned int i, j, k, l, len, chunklen, *length;
+    unsigned int i, j, k, l, n, len, chunklen, *length;
     M3D_FLOAT scale = (M3D_FLOAT)0.0, min_x, max_x, min_y, max_y, min_z, max_z;
     M3D_INDEX last, *vrtxidx = NULL, *mtrlidx = NULL, *tmapidx = NULL, *skinidx = NULL;
     uint32_t idx, numcmap = 0, *cmap = NULL, numvrtx = 0, maxvrtx = 0, numtmap = 0, maxtmap = 0, numproc = 0;
@@ -3886,15 +3971,22 @@ unsigned char *m3d_save(m3d_t *model, int quality, int flags, unsigned int *size
                     if(cmd->type >= (unsigned int)(sizeof(m3d_commandtypes)/sizeof(m3d_commandtypes[0])) || !cmd->arg)
                         continue;
                     cd = &m3d_commandtypes[cmd->type];
-                    for(k = 0; k < cd->p; k++)
-                        switch(cd->a[k]) {
+                    for(k = n = 0, l = cd->p; k < l; k++)
+                        switch(cd->a[k < cd->p ? k : (k % cd->p) + n]) {
                             case m3dcp_mi_t:
                                 if(!(flags & M3D_EXP_NOMATERIAL) && cmd->arg[k] < model->nummaterial)
                                     mtrlidx[cmd->arg[k]] = 0;
                             break;
+                            case m3dcp_ti_t:
+                                if(!(flags & M3D_EXP_NOTXTCRD) && cmd->arg[k] < model->numtmap)
+                                    tmapidx[cmd->arg[k]] = 0;
+                            break;
                             case m3dcp_vi_t:
                                 if(cmd->arg[k] < model->numvertex)
                                     vrtxidx[cmd->arg[k]] = 0;
+                            break;
+                            case m3dcp_va_t:
+                                n = k; l += cmd->arg[k] * (cd->p - k - 1);
                             break;
                         }
                 }
@@ -4368,13 +4460,14 @@ memerr: if(vrtxidx) M3D_FREE(vrtxidx);
                     for(k = 0; k < cd->p; k++)
                         switch(cd->a[k]) {
                             case m3dcp_mi_t: if(cmd->arg[k] != -1U) { len += strlen(model->material[cmd->arg[k]].name) + 1; } break;
+                            case m3dcp_va_t: len += (cmd->arg[k] + 1) * (cd->p - k - 1) * 16; k = cd->p; break;
                             default: len += 16; break;
                         }
                     out = (unsigned char*)M3D_REALLOC(out, len); ptr += (uint64_t)out;
                     if(!out) { setlocale(LC_NUMERIC, ol); goto memerr; }
                     ptr += sprintf(ptr, "%s", cd->key);
-                    for(k = 0; k < cd->p; k++) {
-                        switch(cd->a[k]) {
+                    for(k = n = 0, l = cd->p; k < l; k++) {
+                        switch(cd->a[k < cd->p ? k : (k % cd->p) + n]) {
                             case m3dcp_mi_t:
                                 if(cmd->arg[k] != -1U) {
                                     sn = _m3d_safestr(model->material[cmd->arg[k]].name, 0);
@@ -4384,10 +4477,13 @@ memerr: if(vrtxidx) M3D_FREE(vrtxidx);
                                 }
                             break;
                             case m3dcp_vc_t: ptr += sprintf(ptr, " %g", *((float*)&cmd->arg[k])); break;
+                            case m3dcp_va_t: ptr += sprintf(ptr, " %d[", cmd->arg[k]);
+                                n = k; l += cmd->arg[k] * (cd->p - k - 1);
+                            break;
                             default: ptr += sprintf(ptr, " %d", cmd->arg[k]); break;
                         }
                     }
-                    ptr += sprintf(ptr, "\r\n");
+                    ptr += sprintf(ptr, "%s\r\n", l > cd->p ? " ]" : "");
                 }
                 ptr += sprintf(ptr, "\r\n");
             }
@@ -4743,8 +4839,8 @@ memerr: if(vrtxidx) M3D_FREE(vrtxidx);
                     cd = &m3d_commandtypes[cmd->type];
                     *out++ = (cmd->type & 0x7F) | (cmd->type > 127 ? 0x80 : 0);
                     if(cmd->type > 127) *out++ = (cmd->type >> 7) & 0xff;
-                    for(k = 0; k < cd->p; k++) {
-                        switch(cd->a[k]) {
+                    for(k = n = 0, l = cd->p; k < l; k++) {
+                        switch(cd->a[k < cd->p ? k : (k % cd->p) + n]) {
                             case m3dcp_mi_t:
                                 out = _m3d_addidx(out, si_s, cmd->arg[k] < model->nummaterial ?
                                     _m3d_stridx(str, numstr, model->material[cmd->arg[k]].name) : 0);
@@ -4760,10 +4856,14 @@ memerr: if(vrtxidx) M3D_FREE(vrtxidx);
                             break;
                             case m3dcp_hi_t: out = _m3d_addidx(out, hi_s, cmd->arg[k]); break;
                             case m3dcp_bi_t: out = _m3d_addidx(out, bi_s, cmd->arg[k]); break;
+                            case m3dcp_ti_t: out = _m3d_addidx(out, ti_s, cmd->arg[k]); break;
                             case m3dcp_vi_t: out = _m3d_addidx(out, vi_s, cmd->arg[k]); break;
                             case m3dcp_i1_t: out = _m3d_addidx(out, 1, cmd->arg[k]); break;
                             case m3dcp_i2_t: out = _m3d_addidx(out, 2, cmd->arg[k]); break;
                             case m3dcp_i4_t: out = _m3d_addidx(out, 4, cmd->arg[k]); break;
+                            case m3dcp_va_t: out = _m3d_addidx(out, 4, cmd->arg[k]);
+                                n = k; l += cmd->arg[k] * (cd->p - k - 1);
+                            break;
                         }
                     }
                 }
