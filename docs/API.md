@@ -514,7 +514,7 @@ std::vector<m3df_t> M3D::Model.getFace()
 ```
 Returns the triangles which makes up the model's face. Material id of -1 (or 0xFFFFFFFF) denotes no material, revert to vertex
 colors. Otherwise it indexes an element from the m3d_t.material array. The same stands for all the other indices, -1 means unset,
-other values index an element from their corresponding arrays.
+other values index an element from their corresponding arrays. The mesh is only the primary face if shapes are not defined.
 
 (Note: there's no numproc / proc because those scripts generate into numface / face.)
 
@@ -538,6 +538,8 @@ std::vector<m3dc_t> M3D::Model.getShapeCommands(int idx)
 ```
 The recognized commands are defined in the `m3d_commandtypes[]` static array. Because the argument list is universal, you
 have to cast its elements according to the command specified by type. These commands describe for example NURBS surfaces.
+If `numshape` is greater than zero, then the primary face of the model is the shape list, and not the mesh (there's a command
+for including the mesh into shape-space).
 
 ### Get Action Animations
 

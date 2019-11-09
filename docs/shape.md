@@ -2,8 +2,8 @@ Mathematical Shapes in Model 3D Files
 =====================================
 
 These are stored in "SHPE" ([binary](https://gitlab.com/bztsrc/model3d/blob/master/docs/m3d_format.md)) and
-"Shape" ([ASCII](https://gitlab.com/bztsrc/model3d/blob/master/docs/a3d_format.md)) chunks. The binary format uses the Id,
-and encodes the arguments according to the specified format. The ASCII variant uses the Keyword column, and encodes
+"Shape" ([ASCII](https://gitlab.com/bztsrc/model3d/blob/master/docs/a3d_format.md)) chunks. The binary format uses the `Id`,
+and encodes the arguments according to the specified format. The ASCII variant uses the `Keyword` column, and encodes
 material as string, vc_t as a floating point number, and everything else as an integer.
 
 Command Arguments
@@ -46,7 +46,9 @@ Technical Commands
 |   1 | "inc"      | hi_t vi_t vi_t      | include a shape at position with rotation and scaling |
 |   2 | "bone"     | bi_t vi_t vi_t      | include part of the polygon mesh                      |
 
-The second vi_t parameter must point to a quaternion. These do not define a shape per se, rather references other chunks.
+The second vi_t parameter must point to a quaternion. These do not define a shape per se, rather references to other chunks.
+If bi_t in `bone` is -1, then the entire polygon mesh is included, otherwise only the vertices selected by the skin groups of the
+selected bone hierarchy (the M3D SDK creates a list of vertices per bone to make this simple).
 
 Approximation Parameters
 ------------------------
@@ -73,10 +75,10 @@ Modifier Parameters
 
 | Id  | Keyword    | Arguments           | Description                                           |
 |----:|------------|---------------------|-------------------------------------------------------|
-|   7 | "degu"     | i1_t                | degree for u                                          |
-|   8 | "deg"      | i1_t i1_t           | degree for both u, v                                  |
-|   9 | "rangeu"   | ti_t                | range for u                                           |
-|  10 | "range"    | ti_t ti_t           | range for both u, v                                   |
+|   7 | "degu"     | i1_t                | degree for u (default to 1)                           |
+|   8 | "deg"      | i1_t i1_t           | degree for both u, v (defaults to 1, 1)               |
+|   9 | "rangeu"   | ti_t                | range for u (defaults to 0.0..1.0)                    |
+|  10 | "range"    | ti_t ti_t           | range for both u, v (defaults to 0.0..1.0, 0.0..1.0)  |
 |  11 | "paru"     | va_t vc_t           | specify knot vectors for u                            |
 |  12 | "parv"     | va_t vc_t           | specify knot vectors for v                            |
 |  13 | "trim"     | va_t ti_t i1_t      | specify outer trimming curve                          |
@@ -93,7 +95,7 @@ Curve Commands
 --------------
 
 Curve commands do not define any shape, they are only helpers to define trimming in surfaces. Only surfaces have visual
-representation.
+representation. Curve / Surface commands are locally numbered within a shape, and referenced by modifier parameters.
 
 | Id  | Keyword    | Arguments           | Description                          |
 |----:|------------|---------------------|--------------------------------------|
@@ -140,6 +142,122 @@ with the same w component. NURBS is a non-uniform rational B-spline surface (bsp
 Wavefront OBJ equivalents are similar to curves, but uses `surf u0, u1, v0, v1, [control points]` in `cstype ... end` blocks.
 The command that connects surfaces is called `con` in OBJ, otherwise identical.
 
+### Examples
+
+For simplicity, examples are given in [A3D](https://gitlab.com/bztsrc/model3d/blob/master/docs/a3d_format.md), which is an
+identical representation of the in-memory format. For clearity, these are the same examples as in the
+[OBJ specification](http://www.cs.utah.edu/~boulos/cs3505/obj_spec.pdf). Variodic arguments in A3D may be confusing at first,
+you have to explicitly tell the number of arguments, that's because of the identical mapping with in-memory and binary formats.
+
+#### Bezier Curve Example
+
+Same as OBJ Spec B1 - 28. Note that in M3D those vertex coordinates MUST be normalized, they are not in this example to make it
+easier to match with the OBJ version. M3D also does not store non-rational curves, use the same w component to achieve that effect.
+```
+Vertex
+-2.3 1.95 0.0 1.0
+-2.2 0.79 0.0 1.0
+-2.34 -1.51 0.0 1.0
+-1.53 -1.49 0.0 1.0
+-0.72 -1.47 0.0 1.0
+-0.78 0.23 0.0 1.0
+0.07 0.25 0.0 1.0
+0.92 0.27 0.0 1.0
+0.80 -1.61 0.0 1.0
+1.62 -1.59 0.0 1.0
+2.44 -1.57 0.0 1.0
+2.69 0.67 0.0 1.0
+2.9 1.98 0.0 1.0
+
+Textmap
+0.0 4.0
+
+Shape myCurve1
+div 1.000
+degu 3
+paru 5[ 0.0 1.0 2.0 3.0 4.0 ]
+range 0 0
+bez1 13[ 0 1 2 3 4 5 6 7 8 9 10 11 12 ]
+```
+Using `[` and `]` is just a syntactic sugar to separate variodic arguments. The number of arguments is not necessarily the number
+of elements in the line. Here they are the same only because one element is defined in the variodic argument item for `bez1`.
+
+#### Texture Mapped Rational B-spline Surface (NURBS) Example
+
+Same as OBJ Spec B1 - 31, also coordinates are not normalized to simplify the example, but they should be.
+```
+Vertex
+-1.3 -1.0 0.0 1.0
+0.1 -1.0 0.4 7.6
+1.4 -1.0 0.0 2.3
+-1.4 0.0 0.2 1.0
+0.1 0.0 0.9 0.5
+1.3 0.0 0.4 1.5
+-1.4 1.0 0.0 2.3
+0.1 1.0 0.3 6.1
+1.1 1.0 0.0 3.3
+
+Textmap
+0.0 0.0
+0.5 0.0
+1.0 0.0
+0.0 0.5
+0.5 0.5
+1.0 0.5
+0.0 1.0
+0.5 1.0
+1.0 1.0
+
+Shape myNurbs
+use SkinMaterial
+deg 2 2
+paru 6[ 0.0 0.0 0.0 1.0 1.0 1.0 ]
+parv 6[ 0.0 0.0 0.0 1.0 1.0 1.0 ]
+range 6 6
+nurbsu 9[ 0 0 1 1 2 2 3 3 4 4 5 5 6 6 7 7 8 8 9 9 ]
+```
+Here we have two elements per variodic item in `nurbsu`, so variodic argument encodes half the number of elements in the line.
+
+#### Trimmed NURBS Example
+
+Same as OBJ Spec B1 - 32, coordinates should be normalized but they are not as with the other examples.
+```
+Vertex
+-0.625 1.850 3.0 1.0
+0.915 1.193 0.0 1.0
+2.485 0.470 2.0 1.0
+2.485 -1.03 0.0 1.0
+1.605 -1.89 10.7 1.0
+-0.745 -0.645 0.5 1.0
+-1.35 -1.03 0.0 1.0
+0.13 -1.03 0.432 7.6
+1.48 -1.03 0 2.3 1.0
+-1.46 0.06 0.201 1.0
+0.120 0.06 0.915 0.5
+1.38 0.06 0.454 1.5
+-1.48 1.03 0.0 2.3
+0.12 1.03 0.394 6.1
+1.17 1.03 0.0 3.3
+
+Textmap
+-1.0 2.5
+-2.0 2.0
+0.0 2.0
+
+Shape myTrimmedNurbs
+degu 3
+paru 3[ 0.0 1.0 2.0 ]
+bez2 7[ 0 1 2 3 4 5 0 ]
+deg 2 2
+paru 6[ -1.0 -1.0 -1.0 2.5 2.5 2.5 ]
+parv 6[ -2.0 -2.0 -2.0 -2.0 -2.0 -2.0 ]
+range 0 1
+trim 1[ 2 0 ]
+nurbs 9[ 6 7 8 9 10 11 12 13 14 ]
+```
+Here trim has one pair, selects the range 0.0..2.0 (from tmap idx 2) and the first curve from the shape (i1 0). The shape defines
+two curve / surface commands, therefore local index goes 0 (bez2) to 1 (nurbs).
+
 Geometrical Shapes
 ------------------
 
@@ -152,5 +270,6 @@ Geometrical Shapes
 |  34 | "cube"     | vi_t vi_t vi_t      | cube(pos1, pos2, pos3) (the bottom 3 points in CCW)   |
 | ... | ...        | ...                 | TODO: define more shapes                              |
 
-These define basic, but complex geometric shapes. There are no equivalents in OBJ, except for line, `l`.
+These define basic, but complex geometric shapes. There are no equivalents in OBJ, except for polyline, `l`. Polylines also
+define a local curve / shape index, the others do not.
 

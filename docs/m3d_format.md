@@ -406,7 +406,8 @@ in the model (see Inlined Assets below). For more details, see [procedural model
 
 This chunk describes the face by connecting the vertices with polygons. Those are always defined in counter-clockwise
 direction, specifing the normal vector according to the right-hand rule. This can be overriden by records containing
-normal vector information, but it is strongly recommended to keep CCW even with normals.
+normal vector information, but it is strongly recommended to keep CCW even with normals. Polygon mesh is the default
+visualization source, unless shapes are also defined (see below).
 
 | Type     | Description                                     |
 |----------|-------------------------------------------------|
@@ -495,7 +496,8 @@ For convenience, here are the record formats written out for triangle meshes:
 
 ### Mathematical Shapes
 
-This chunk describes the face by parameterized mathematical formulas of shapes.
+This chunk describes the face by parameterized mathematical formulas of shapes. If it exists, then shapes are the primary
+visualization source, and not the polygon mesh.
 
 | Type     | Description                                     |
 |----------|-------------------------------------------------|
@@ -521,7 +523,7 @@ Magic value 1 encodes parameterized back-reference:
 | vi_t    | new shape position                               |
 | vi_t    | new shape orientation and scaling                |
 
-With record magic 2, a part of the polygon mesh can be included:
+With record magic 2, a part of the polygon mesh can be included (bone id -1 includes the entire mesh):
 
 | Type    | Description                                      |
 |---------|--------------------------------------------------|

@@ -377,8 +377,8 @@ Regardless if mesh is stored by data or was [generated](https://gitlab.com/bztsr
 you can get the triangles in an uniform way. Note that the file format can handle different polygons, the SDK only supports
 triangles for now. In general, the index -1 (or 0xFFFFFFF) means not defined. For example if the material id is -1, then you
 should use the color in the vertex list. If texcoord\[0] is -1, then the triangle has no texture UV coordinate associated with it.
-In the table I've noted the arrays for which the specific indices are. Notes: for normals, you just simply discard the `color` and
-`w` fields of the vertex.
+In the table I've noted the arrays for which the specific indices are. Notes: for normals, you just simply discard the `w`, `color`
+and `skinid` fields of the vertex. By default the face is the polygon mesh (if `myModel->numshape` is zero, see below).
 
 `m3df_t` / `m3d_face_t`:
 
@@ -417,7 +417,8 @@ The M3D file format can store other than triangle meshes. First, it is capable o
 the M3D SDK only handles triangles for now.
 
 Second, there's a completely different way to describe the model than a list of polygons. This mode uses parameterized
-mathematical formulas, called shapes. These are very similar in structure to materials:
+mathematical formulas, called shapes. If they are given (number `myModel->numshape` greater than zero), then the primary
+face visualization source is the shape list, and not the polygon mesh. These are very similar in structure to materials:
 
 `m3dh_t` / `m3d_shape_t`:
 
@@ -452,7 +453,7 @@ Similarly to other structs, the C++ wrapper provides two more getters, one for t
 | uint32_t* | arg     | arguments               |
 
 Here the arguments are determined by the type, similarly to the material properties. The difference is, each command allowed
-to have an arbitrary number of arguments.
+to have an arbitrary number of arguments, while material properties have only one argument.
 
 Type 0 (use material) has one argument, which is an index to a material.
 
@@ -460,8 +461,9 @@ Type 1 (include shape) has three arguments, shape index, position vertex index, 
 
 Type 2 (include mesh) has three arguments, bone index (which selects part of the polygon mesh), position and rotation index.
 
-For other types, see the [shape documentation](https://gitlab.com/bztsrc/model3d/blob/master/docs/shape.md). They describe
-Bezier surfaces, NURBS and geometrical shapes like spheres.
+To use mesh face with shapes, you'll have to include the mesh into shape-space. Use Type 2 with bone index -1 to include
+the entire mesh. For other types, see the [shape documentation](https://gitlab.com/bztsrc/model3d/blob/master/docs/shape.md). They
+describe Bezier surfaces, NURBS and geometrical shapes like spheres and cylinders etc.
 
 ### Getting the Skeleton
 
