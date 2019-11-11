@@ -24,7 +24,7 @@
 # DEALINGS IN THE SOFTWARE.
 #
 
-CFLAGS = -I ../ -ansi -pedantic -Wall -Wextra -g
+CFLAGS = -I ../ -ansi -pedantic -Wall -Wextra
 LIBS = -lassimp
 
 SRCS = $(wildcard *.c)
@@ -32,8 +32,8 @@ BINS = $(SRCS:.c=)
 
 all: $(BINS)
 
-%: %.c dump.h ../m3d.h
+%: %.c dump.h assimp.h step.h objnurbs.h ../m3d.h
 	$(CC) $(CFLAGS) $< -o $@ $(LIBS)
 
 clean:
-	rm $(BINS) || true
+	rm $(BINS) 2>/dev/null || true

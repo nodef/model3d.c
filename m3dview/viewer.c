@@ -43,7 +43,7 @@ char *wintitle = NULL, infostr[64];
 m3d_t *model = NULL;
 int screenw = 640, screenh = 480, doframe = 0;
 int mousebtn = 0, mousemove = 0, mousex = 0, mousey = 0;
-float mindist = 1, maxdist = 25, distance = 5, pitch = 0/*-35.264*/, yaw = 0/*45*/;
+float mindist = 1, maxdist = 25, distance = 5.5, pitch = 0/*-35.264*/, yaw = 0/*45*/;
 float light_position[4] = { -1, 2, 2, 0 }, light_color[4] = { 1, 1, 0.5, 1 }, shadow_color[4] = { 0, 0, 0, 0 };
 unsigned int numvbo = 0, numtexture, texture[32];
 m3dv_t *vbo = NULL;
@@ -436,6 +436,8 @@ void display(unsigned int msec)
     else if((unsigned int)actionid > model->numaction) actionid = 0;
 
     /* display model */
+    if(!msec)
+        glClearColor(0.5, 0.0, 0.5, 1.0);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     glMatrixMode(GL_PROJECTION);
     glLoadIdentity();
@@ -455,17 +457,17 @@ void display(unsigned int msec)
         glDisable(GL_LIGHTING);
         glBegin(GL_LINES);
         glColor4f(1, 0, 0, 1);
-        glVertex3f(0, 0, 0); glVertex3f(1, 0, 0);
+        glVertex3f(0, 0, 0); glVertex3f(1.001, 0, 0);
         glColor4f(0.5, 0.4, 0.4, 1);
-        glVertex3f(0, 0, 0); glVertex3f(-1, 0, 0);
+        glVertex3f(0, 0, 0); glVertex3f(-1.001, 0, 0);
         glColor4f(0, 1, 0, 1);
-        glVertex3f(0, 0, 0); glVertex3f(0, 1, 0);
+        glVertex3f(0, 0, 0); glVertex3f(0, 1.001, 0);
         glColor4f(0.4, 0.5, 0.4, 1);
-        glVertex3f(0, 0, 0); glVertex3f(0, -1, 0);
+        glVertex3f(0, 0, 0); glVertex3f(0, -1.001, 0);
         glColor4f(0, 0, 1, 1);
-        glVertex3f(0, 0, 0); glVertex3f(0, 0, 1);
+        glVertex3f(0, 0, 0); glVertex3f(0, 0, 1.001);
         glColor4f(0.4, 0.4, 0.5, 1);
-        glVertex3f(0, 0, 0); glVertex3f(0, 0, -1);
+        glVertex3f(0, 0, 0); glVertex3f(0, 0, -1.001);
         glEnd();
     }
     glColor4f(0.5, 0.3, 0.1, 1);

@@ -78,7 +78,7 @@ Animated Models
 
 Most formats store the entire skeleton for each frame, therefore Assimp aiAnimation tend to have all bones. M3D only stores
 changed bones per frame. However you won't notice this, because each Assimp frame will contain the entire bone hierarchy's
-aiVectorKeys, aiRotationKeys and aiScalingKeys.
+aiVectorKeys and aiRotationKeys (aiScalingKeys is always empty as M3D encodes scaling in rotation qutarnions).
 ```
 aiScene->mRootNode
  |          \->children
@@ -94,8 +94,13 @@ aiScene->mRootNode
                         |->mNumPositionKeys = mNumRotationKeys = m3d number of frames
                         |->mPositionKeys = m3d tranform position
                         |->mRotationKeys = m3d tranform rotation
-                        \->mScalingKeys = always empty
+                        \->mScalingKeys = always empty (scaling is encoded in the rotation quaternions)
 ```
+
+CAD Models (with NURBS)
+-----------------------
+
+Unfortunately not loaded, only with the native M3D SDK, as Assimp does not support parameterized surfaces, just meshes.
 
 Differences in Assimp's and M3D's Philosophy
 --------------------------------------------
@@ -122,8 +127,8 @@ Not a full list, just a few examples to represent the complexity involved:
 - Assimp needs mesh local vertex and normal lists, referenced by mesh local faces simultaneously
 - M3D stores bone id/weight pairs referenced from the global vertex list
 - Assimp needs mesh local vertex index/weight pairs per bone lists per mesh
-- M3D stores animations with a timestamp and list of bone id/position/orientation triplets per frame
-- Assimp needs lists of position and orientation each with its own timestamp per bone
+- M3D stores animations with a timestamp and list of changed bone id/position/orientation triplets per frame
+- Assimp needs lists of position and orientation each with its own timestamp per bone per frame
 
 Moreover, while in M3D you can access all data by simple indexing, Assimp only provides this for materials and meshes. For
 the rest, the bones and animation channels, you'll have to recursively walk through a node tree, matching strings to find

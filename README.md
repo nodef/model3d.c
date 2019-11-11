@@ -1,6 +1,9 @@
 Model 3D File Format
 ====================
 
+Check out the [Model 3D homepage](https://bztsrc.gitlab.io/model3d/) for .m3d file samples. If you find any problem with the
+M3D SDK, please use the [issue tracker](https://gitlab.com/bztsrc/model3d/issues) and let me know.
+
 ## Rationale
 
 In the last 30 years or so many file formats were invented to store 3D models. As a result, nowdays many formats are in use, but
@@ -8,16 +11,17 @@ unfortunatelly all of them lack one or more key features, and neither of them ca
 Either they are too simple (only capable of storing static models, like .OBJ, .PLY, .STL etc.) or highly overcomplicated to store
 entire scenes with multiple models and huge pile of unnecessary info (like .BLEND, .DAE, .X3D, .glTF, .FBX etc. Of course those
 additional lightning, camera, physics etc. info are only unnecessary if you're just interested in loading a model, like in a game
-engine for example). Also existing scene formats are often utilize a highly uneffective storage representation which makes them
-inefficient for model distribution (yes, that clearly stands for .glTF too, despite the fact they claim otherwise). Also the most
-useful formats are poorly documented or proprietary (like .BLEND, .B3D, .PBX, .MAX, etc.), so it is questionable if one can use
-those in their projects at all and if so, how. Yes there are libraries to come around some of these obsticles, but most importantly
-they do not solve the issue of missing capabilities nor distribution compactness in file formats, and they often introduce
-unnecessarity complexities to the build-environment (like the .FBX SDK for example).
+engine for example). That complexity often leads to problem when interchaning models between software. Also existing scene formats
+are often utilize a highly uneffective storage representation which makes them inefficient for model distribution (yes, that
+clearly stands for .glTF too, despite the fact they claim otherwise). Also the most useful formats are poorly documented (.STEP,
+.B3D, .BLEND etc.) or proprietary (like .FBX, .PBX, .MAX, etc.), so it is questionable if one can use those in their projects at
+all and if so, how. Yes there are libraries to come around some of these obsticles, but most importantly they do not solve the
+issue of missing capabilities nor distribution compactness in file formats, and they often introduce unnecessarity additional
+complexity to the build-environment (like the .FBX SDK for example).
 
 [This Model 3D format](https://gitlab.com/bztsrc/model3d/blob/master/docs/m3d_format.md) was designed to address all of the
 shortcomings of the existing current formats, so that it can became a truely universal 3D model container and ease all developer's
-and model designer's minds, while being easy on network traffic at the same time:
+and model designer's minds, consistently parsed by all software while being easy on network traffic at the same time:
 
 ### Features
 
@@ -29,27 +33,28 @@ and model designer's minds, while being easy on network traffic at the same time
  - can store inlined textures (ideal for model distribution)
  - can store precise normal vectors, not just smoothing groups (unlike .3DS)
  - can store polygon mesh, procedural surfaces and procedural textures*
+ - can store parameterized mathematical surfaces, like [NURBS](https://gitlab.com/bztsrc/model3d/blob/master/docs/shape.md) (and other [CAD](https://gitlab.com/bztsrc/model3d/blob/master/docs/CAD.md) information)
  - can store skeleton based animations (unlike .MD3, which uses vertex morph only, or .MD5 which has separate files for anims)
  - can store actions, several named animation frames within the same file
- - can store model with absolute scaling factor (is there any format that can do that?)
- - utilizes engine agnostic data structure, focuses on storing what's relevant for the model representation, not for any engine
+ - can store model with absolute scaling factor and face thickness for 3D printing (is there any format that can do these?)
+ - utilizes engine agnostic data structure, focuses on storing what's relevant for the model representation, not for the engines
  - supports material libraries in separate files if needed (using the same format)
  - expandable in nature, additional information can be easily added if needed without breaking compatibility with other applications
- - flexible data types (similar to .PLY, but much simpler, coordinates precision in *int8_t* to *double*)
+ - flexible data types (similar to .PLY, but much simpler, coordinate precision from 8 bits to 64 bits (*int8_t* to *double*))
  - compact file size, damn easy to interpret without third-party libraries** (~80 SLoC see below, unlike .FBX, .X3D, .glTF or .X)
- - also has an ASCII representation for easy debugging (unlike .BLEND or .B3D, similar to .OBJ)
+ - also has an [ASCII](https://gitlab.com/bztsrc/model3d/blob/master/docs/a3d_format.md) representation for easy debugging (unlike .BLEND or .B3D, similar to .OBJ)
  - the SDK follows the K.I.S.S. principle, MIT licensed, easy to integrate into any project
 
 (* - you provide a script interpreter callback for the SDK, so you can [use any scripting language](https://gitlab.com/bztsrc/model3d/blob/master/docs/procedural.md) you like, eg. Lua, Python, whatever)
 
 (** - the model's data may be stream compressed, however a) this is optional, and b) the SDK has a built-in decompressor. You won't
-need any third-party libraries to use the SDK, like JSON or XML libraries, libpng, zlib etc.)
+need any third-party libraries to use the SDK, like JSON or XML libraries, libpng, zlib etc. it is dependency-free.)
 
 ## Implementations
 
  - [assimp](https://gitlab.com/bztsrc/model3d/tree/master/assimp) - extension for Open Asset Import Library (used by Godot, Unity, Urho3D and many others, even Unreal can use it)
  - [blender](https://gitlab.com/bztsrc/model3d/tree/master/blender) - an .M3D import / export plugin for Blender written in Python
- - [m3d.h](https://gitlab.com/bztsrc/model3d/blob/master/m3d.h) - a standalone, MIT licensed, single header ANSI C/C++ SDK for the .M3D format (see the [API](https://gitlab.com/bztsrc/model3d/blob/master/docs/API.md) reference and the [manual](https://gitlab.com/bztsrc/model3d/blob/master/docs/usage.md))
+ - [m3d.h](https://gitlab.com/bztsrc/model3d/blob/master/m3d.h) - a standalone, MIT licensed, single header ANSI C/C++ M3D SDK for the format (see the [API](https://gitlab.com/bztsrc/model3d/blob/master/docs/API.md) reference and the [manual](https://gitlab.com/bztsrc/model3d/blob/master/docs/usage.md))
 
 ### Utilities
 
@@ -76,9 +81,9 @@ specific information of the model without corrupting the file or breaking compat
 | 6. Animated Colored Mesh  | vertex, bones, face, color map, action frames                                               |
 | 7. Animated Textured Mesh | vertex, bones, face, texture map, materials, action frames, inlined textures                |
 
-There's no reason really not to use the official [m3d.h SDK](https://gitlab.com/bztsrc/model3d/blob/master/docs/usage.md) (which can
+There's no reason really not to use the official [M3D SDK](https://gitlab.com/bztsrc/model3d/blob/master/docs/usage.md) (which can
 parse all chunks, decodes PNGs, dependency-free and provided as a single header file), but if you insist, then reading a static
-colored mesh on your own is still pretty easy, __less than 80 SloC__ in C/C++:
+colored mesh on your own is allowed by the license, and still pretty easy, __less than 80 SloC__ in C/C++:
 ```c
 #include <stdint.h>             /* int8_t, int16_t, int32_t, uint16_t, uint32_t */
 #include <stdlib.h>             /* realloc */
@@ -107,7 +112,7 @@ int *triangle = NULL;           /* output buffer for model's face, to be used as
 The global variables in this simple example, input and output buffers. Triangles will be stored in an int array, where each
 element is indexing a vertex, and 3 subsequent elements give a triangle. The length of the triangle array is 3 times numtriangle.
 
-After this little preface, here comes the loader:
+After this little preface, without any further ado, here comes the loader:
 ```c
 if(ISMAG(data, '3','D','M','O')) {                                      /* check file magic */
     uint32_t len = *((uint32_t*)(data + 4)) - 8;                        /* helper variable for buffer and chunk length */
@@ -132,9 +137,9 @@ if(ISMAG(data, '3','D','M','O')) {                                      /* check
         ptr = data + 8;                                                 /* pointer to chunk data */
         len = *((uint32_t*)(data + 4));                                 /* get chunk length */
 
-        if(ISMAG(data, 'C','M','A','P')) { cmap=(uint32_t*)ptr; } else  /* found color map chunk */
+        if(ISMAG(data, 'C','M','A','P')) { cmap=(uint32_t*)ptr; } else  /* found color map chunk (unique chunk) */
 
-        if(ISMAG(data, 'V','R','T','S')) {                              /* found vertex chunk */
+        if(ISMAG(data, 'V','R','T','S')) {                              /* found vertex chunk (unique chunk) */
             numvertex = (len - 8) / ((ci_s != 8 ? ci_s : 0) + (sk_s != 8 ? sk_s : 0) + 4 * vc_s);
             vertex = (vertex_t*)realloc(vertex, numvertex * sizeof(vertex_t));
             for(int i = 0; i < numvertex; i++) {                        /* read in data for each vertex */
@@ -158,7 +163,7 @@ if(ISMAG(data, '3','D','M','O')) {                                      /* check
                         ptr += 16;
                     break;
                 }
-                switch(ci_s) {                                          /* get color if exists */
+                switch(ci_s) {                                          /* get RGBA color if exists */
                     case 1:  vertex[i].rgba = cmap[ptr[0]]; ptr++; break;
                     case 2:  vertex[i].rgba = cmap[*((uint16_t*)ptr)]; ptr += 2; break;
                     case 4:  vertex[i].rgba = *((uint32_t*)ptr); ptr += 4; break;
@@ -231,8 +236,8 @@ why unlike movie formats or animated GIFs, Model 3D frames does have an FPS valu
 animation. Thus Model 3D animations are flexible, only the overall duration of an animation stored as guidance, but actually can
 last as long as the engine wishes.
 
-See the [SDK manual](https://gitlab.com/bztsrc/model3d/blob/master/docs/usage.md) to learn how the single header SDK makes all of
-this, but specially the skeletal animation easy for you.
+See the [SDK manual](https://gitlab.com/bztsrc/model3d/blob/master/docs/usage.md) to learn how the single header M3D SDK makes
+all of this, but specially the skeletal animation easy for you.
 
 See the [M3D file format specification](https://gitlab.com/bztsrc/model3d/blob/master/docs/m3d_format.md) for all the details.
 
@@ -243,10 +248,10 @@ assimp's structures, specially animations. Therefore it cannot convert all model
 animation that also had a mesh transform (that obviosly cannot be described as a bone transform). Static meshes work for all
 formats, and formats that only create bone references in aiNodeAnim records work perfectly.
 
-The [assimp](https://gitlab.com/bztsrc/model3d/tree/master/assimp) plugin can import all chunks in M3D files, however the export
-is having the same animation issues and is limited to static meshes only. That's because it is a very complex task to convert
-aiBones into M3D skin groups, and without a skin or with mesh transforms, you can't create a skeletal animation. It is recommended
-to use m3dconv instead (which is also incomplete, but at least tries to do its best).
+The [assimp](https://gitlab.com/bztsrc/model3d/tree/master/assimp) plugin can import all mesh related chunks in M3D files, but not
+shapes, like NURBS (that's an assimp limitation). The export is having the same animation issues as the converter and is limited
+to static meshes only. It is recommended to use m3dconv instead (also incomplete, but at least tries to do its best and has some
+heuristics on assimp's data, which provides fair results).
 
 The [blender](https://gitlab.com/bztsrc/model3d/tree/master/blender) plugin needs more through testing.
 

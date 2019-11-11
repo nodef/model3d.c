@@ -45,4 +45,4 @@ testC++: test02.c
 	$(CC) $(CFLAGS) $< -o $@ $(LIBS)
 
 clean:
-	rm $(BINS) testC++ || true
+	rm $(BINS) testC++ 2>/dev/null || true

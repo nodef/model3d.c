@@ -133,6 +133,12 @@ int dump_file(unsigned char *data, unsigned int size, int dump)
                 printf("\n");
             } else
 
+            if(M3D_CHUNKMAGIC(data, 'P','R','V','W')) {
+                printf("Preview Chunk\n  Magic:  PRVW\n"
+                    "  Length: %d\n\n",
+                    ((m3dhdr_t*)data)->length);
+            } else
+
             if(M3D_CHUNKMAGIC(data, 'C','M','A','P')) {
                 cmap = (uint32_t*)out;
                 printf("Color Map Chunk\n  Magic:  CMAP\n"
@@ -243,7 +249,7 @@ int dump_file(unsigned char *data, unsigned int size, int dump)
                             case 2: printf("%04x (#%08x) ", *((uint16_t*)out), cmap ? cmap[*((uint16_t*)out)] : 0); m = *((uint16_t*)out); out += 2; break;
                             case 4: printf("%08x (#%08x) ", *((uint32_t*)out), *((uint32_t*)out)); out += 4; break;
                         }
-                        if(m >= nc) { printf("\n"); fprintf(stderr, "ERROR: cmap index out of bound\n"); return 1; }
+                        if(m && m >= nc) { printf("\n"); fprintf(stderr, "ERROR: cmap index out of bound\n"); return 1; }
                         switch(sk_s) {
                             case 1: printf("%02x (skin=%d) ", out[0], (int8_t)out[0]); out++; break;
                             case 2: printf("%04x (skin=%d) ", *((uint16_t*)out), *((int16_t*)out)); out += 2; break;
@@ -374,7 +380,7 @@ int dump_file(unsigned char *data, unsigned int size, int dump)
                                     case 2: printf("%04x (#%08x)", *((uint16_t*)out), cmap[*((uint16_t*)out)]); m = *((uint16_t*)out); out += 2; break;
                                     case 4: printf("%08x (#%08x)", *((uint32_t*)out), *((uint32_t*)out)); out += 4; break;
                                 }
-                                if(m >= nc) { printf("\n"); fprintf(stderr, "ERROR: cmap index out of bound\n"); return 1; }
+                                if(m && m >= nc) { printf("\n"); fprintf(stderr, "ERROR: cmap index out of bound\n"); return 1; }
                             break;
                             case m3dpf_uint8: printf("%02x (%d)", out[0], out[0]); out++; break;
                             case m3dpf_uint16: printf("%04x (%d)", *((uint16_t*)out), *((uint16_t*)out)); out += 2; break;
@@ -426,8 +432,8 @@ int dump_file(unsigned char *data, unsigned int size, int dump)
                 if(dump > 1) {
                     d = 0;
                     for(i = 0; out < chend; i++) {
-                        if(dump>2)printf("  %5d. %02x", i, out[0]);
                         if(!out[0]) {
+                            if(dump>2)printf("         %02x", out[0]);
                             out++;
                             l = 0;
                             switch(si_s) {
@@ -439,6 +445,7 @@ int dump_file(unsigned char *data, unsigned int size, int dump)
                             printf(si_s == 1 ? "%02x " : (si_s == 2 ? "%04x " : "%08x "), l);
                             printf("'%s'\n", l ? str + l : "");
                         } else {
+                            if(dump>2)printf("  %5d. %02x", d, out[0]);
                             d++;
                             k = *out++;
                             l = k >> 4;
@@ -456,6 +463,7 @@ int dump_file(unsigned char *data, unsigned int size, int dump)
                                 } else out += vi_s;
                                 if(k & 1) {
                                     if(dump > 2) {
+                                        m = nt;
                                         switch(ti_s) {
                                             case 1: printf("%02x (uv=%d)", out[0], (int8_t)out[0]); m = out[0]; out++; break;
                                             case 2: printf("%04x (uv=%d)", *((uint16_t*)out), *((int16_t*)out)); m = *((uint16_t*)out); out += 2; break;
@@ -570,6 +578,67 @@ int dump_file(unsigned char *data, unsigned int size, int dump)
                                 default: printf("\n"); fprintf(stderr, "ERROR: unknown command argument type\n"); return 1;
                             }
                         printf("\n");
+                    }
+                }
+                printf("\n");
+            } else
+
+            if(M3D_CHUNKMAGIC(data, 'L','B','L','S')) {
+                chend = data + ((m3dhdr_t*)data)->length;
+                i = 0;
+                switch(si_s) {
+                    case 1: i = out[0]; out++; break;
+                    case 2: i = *((uint16_t*)out); out += 2; break;
+                    case 4: i = *((uint32_t*)out); out += 4; break;
+                }
+                printf("Labels Chunk\n  Magic:  LBLS\n"
+                    "  Length: %d\n"
+                    "  Group:  ",
+                    ((m3dhdr_t*)data)->length);
+                if(dump > 1)
+                    printf(si_s == 1 ? "%02x " : (si_s == 2 ? "%04x " : "%08x "), i);
+                printf("'%s'\n", i ? str + i : "");
+                i = 0;
+                switch(si_s) {
+                    case 1: i = out[0]; out++; break;
+                    case 2: i = *((uint16_t*)out); out += 2; break;
+                    case 4: i = *((uint32_t*)out); out += 4; break;
+                }
+                printf("  Lang:   ");
+                if(dump > 1)
+                    printf(si_s == 1 ? "%02x " : (si_s == 2 ? "%04x " : "%08x "), i);
+                printf("'%s'\n", i ? str + i : "");
+                if(!cmap && (ci_s==1 || ci_s==2)) { printf("\n"); fprintf(stderr, "ERROR: missing color map\n"); return 1; }
+                m = 0;
+                switch(ci_s) {
+                    case 1: printf("  Color:  %02x (#%08x)\n", out[0], cmap[out[0]]); m = out[0]; out++; break;
+                    case 2: printf("  Color:  %04x (#%08x)\n", *((uint16_t*)out), cmap[*((uint16_t*)out)]); m = *((uint16_t*)out); out += 2; break;
+                    case 4: printf("  Color:  %08x (#%08x)\n", *((uint32_t*)out), *((uint32_t*)out)); out += 4; break;
+                }
+                if(m && m >= nc) { printf("\n"); fprintf(stderr, "ERROR: cmap index out of bound\n"); return 1; }
+                i = vi_s + si_s;
+                j = (((m3dhdr_t*)data)->length-8)/i;
+                if(dump == 2) printf("  Numlabel: %d, reclen %d (use -ddd to dump all)\n", j, i);
+                if(((m3dhdr_t*)data)->length != 8 + 2 * si_s + (ci_s!=8 ? ci_s : 0) + j * i)
+                    { fprintf(stderr, "ERROR: Bad chunk size\n"); return 1; }
+                if(dump > 2) {
+                    while(out < chend) {
+                        printf("    ");
+                        m = nv;
+                        switch(vi_s) {
+                            case 1: printf("%02x (vertex=%d) ", out[0], out[0]); m = out[0]; out++; break;
+                            case 2: printf("%04x (vertex=%d) ", *((uint16_t*)out), *((uint16_t*)out)); m = *((uint16_t*)out); out += 2; break;
+                            case 4: printf("%08x (vertex=%d) ", *((uint32_t*)out), *((uint32_t*)out)); m = *((uint32_t*)out); out += 4; break;
+                        }
+                        if(m >= nv) { printf("\n"); fprintf(stderr, "ERROR: vertex index out of bound\n"); return 1; }
+                        i = 0;
+                        switch(si_s) {
+                            case 1: i = out[0]; out++; break;
+                            case 2: i = *((uint16_t*)out); out += 2; break;
+                            case 4: i = *((uint32_t*)out); out += 4; break;
+                        }
+                        printf(si_s == 1 ? "%02x " : (si_s == 2 ? "%04x " : "%08x "), i);
+                        printf("'%s'\n", i ? str + i : "");
                     }
                 }
                 printf("\n");
@@ -694,8 +763,8 @@ void dump_cstruct(m3d_t *model)
         return;
     }
     printf("m3d_t = {\n"
-        "  raw:0x%lx, flags:0x%x, errcode:%d,\n"
-        , (uint64_t)model->raw, model->flags, model->errcode);
+        "  raw:0x%lx, flags:0x%x, errcode:%d (fatal:%s),\n"
+        , (uint64_t)model->raw, model->flags, model->errcode, M3D_ERR_ISFATAL(model->errcode) ? "true" : "false");
     printf("  vc_s:%d, vi_s:%d, si_s:%d, ci_s:%d, ti_s:%d, bi_s:%d, nb_s:%d, sk_s:%d, fi_s:%d, hi_s:%d\n",
         model->vc_s, model->vi_s, model->si_s, model->ci_s, model->ti_s,
         model->bi_s, model->nb_s, model->sk_s, model->fi_s, model->hi_s);
@@ -707,11 +776,19 @@ void dump_cstruct(m3d_t *model)
     printf("  numvertex:%d, vertex:0x%lx,\n  numskin:%d, skin:0x%lx,\n  nummaterial:%d, material:0x%lx,\n"
         "  numface:%d, face:0x%lx,\n", model->numvertex, (uint64_t)model->vertex, model->numskin, (uint64_t)model->skin,
         model->nummaterial, (uint64_t)model->material, model->numface, (uint64_t)model->face);
-    printf("  numshape:%d, shape:0x%lx,\n  numaction:%d, action:0x%lx,\n  numinlined:%d, inlined:0x%lx,\n"
-        "  numextra:%d, extra:0x%lx\n", model->numshape, (uint64_t)model->shape,
-        model->numaction, (uint64_t)model->action, model->numinlined, (uint64_t)model->inlined,
-        model->numextra, (uint64_t)model->extra);
+    printf("  numshape:%d, shape:0x%lx,\n  numlabel:%d, label:0x%lx,\n  numaction:%d, action:0x%lx,"
+        "\n  numinlined:%d, inlined:0x%lx,\n  numextra:%d, extra:0x%lx,\n  preview.length:%d, preview.data:0x%lx\n",
+        model->numshape, (uint64_t)model->shape, model->numlabel, (uint64_t)model->label, model->numaction,
+        (uint64_t)model->action, model->numinlined, (uint64_t)model->inlined, model->numextra, (uint64_t)model->extra,
+        model->preview.length, (uint64_t)model->preview.data);
     printf("}\n\n");
+
+    if(model->preview.length && model->preview.data) {
+        printf("m3d_t.preview.data[%d] = {", model->preview.length);
+        for(i = 0; i < 8; i++) printf("%s0x%02x(%c)", i ? ", ":" ", model->preview.data[i], model->preview.data[i] < 32 ||
+            model->preview.data[i] > 127 ? '.' : model->preview.data[i]);
+        printf("... }\n\n");
+    }
 
     if(model->numcmap && model->cmap && model->ci_s != 8) {
         printf("m3d_t.cmap[%d] = {", model->numcmap);
@@ -766,6 +843,14 @@ void dump_cstruct(m3d_t *model)
             }
             printf("\n    }\n  }");
         }
+        printf("\n}\n\n");
+    }
+
+    if(model->numlabel && model->label) {
+        printf("m3d_t.label[%d] = {", model->numlabel);
+        for(i = 0; i < model->numlabel; i++)
+            printf("%s\n  { name:\"%s\", lang:\"%s\", color:0x%08x, vertexid:%d, text:\"%s\" }", i ? ", ":" ",
+              model->label[i].name, model->label[i].lang, model->label[i].color, model->label[i].vertexid, model->label[i].text);
         printf("\n}\n\n");
     }
 
@@ -831,7 +916,8 @@ void dump_cstruct(m3d_t *model)
                 printf("%s\n      { msec:%d, numtransform:%d, transform[%d] = {", j ? ", ":" ", model->action[i].frame[j].msec,
                     model->action[i].frame[j].numtransform, model->action[i].frame[j].numtransform);
                 for(k = 0; k < model->action[i].frame[j].numtransform; k++)
-                    printf("%s\n          { boneid:%d, pos:%d, ori:%d }", k ? ", ":" ", model->action[i].frame[j].transform[k].boneid,
+                    printf("%s\n          { boneid:%d, pos:%d, ori:%d }", k ? ", ":" ",
+                        model->action[i].frame[j].transform[k].boneid,
                         model->action[i].frame[j].transform[k].pos, model->action[i].frame[j].transform[k].ori);
                 printf("\n        }\n      }");
             }

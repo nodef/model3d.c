@@ -54,8 +54,9 @@ function convertmodel($line, $in, $dir) {
     for($i=0;$i<count($t);$i++) $t[$i] = trim(mb_strtolower($t[$i]));
     if($d[0] < 1024 && !in_array("lowpoly", $t)) $t[] = "lowpoly";
     if($d[0] > 65535 && !in_array("highres", $t)) $t[] = "highres";
-    return ["n"=>$n,"p"=>$path['filename'],"s"=>filesize($dir."/models/".$path['filename'].".m3d"),"l"=>$l==","?"Public Domain":$l,
-        "f"=>$d[0],"u"=>$d[1],"o"=>$d[2],"v"=>$d[3],"m"=>$d[4],"t"=>$d[5], "b"=>$d[6],"a"=>$d[7],"c"=>$t];
+    return ["n"=>$n,"p"=>$path['filename'],"s"=>filesize($dir."/models/".$path['filename'].".m3d"),
+        "l"=>$l==","?"Public Domain":$l,"f"=>$d[0],"u"=>$d[1],"o"=>$d[2],"h"=>$d[3],"U"=>$d[4],"O"=>$d[5],"v"=>$d[6],
+        "m"=>$d[7],"t"=>$d[8],"b"=>$d[9],"a"=>$d[10],"L"=>$d[11],"c"=>$t];
 }
 function safename($n)
 {
@@ -177,7 +178,7 @@ input[name="tab"], div[rel^="tab"] { display: none; }
     <div class="container" id="content" style="display:block;">
       <header class="jumbotron my-4 headerbg" id="home">
         <h1 class="display-3 text-white">Welcome to Model 3D!</h1>
-        <p class="lead text-white">Model 3D is an application and engine neutral 3D model format to store meshes and skeletal animations and comes with a dependency-free, single header ANSI C/C++ SDK.</p>
+        <p class="lead text-white">Model 3D is an application and engine neutral 3D model format to store CAD models, meshes and skeletal animations. It comes with a dependency-free, single header ANSI C/C++ SDK.</p>
         <div class="row text-center">
         <div class="col-lg-6"><a href="https://gitlab.com/bztsrc/model3d/blob/master/docs/m3d_format.md" class="btn btn-primary btn-lg btn-block" target="_new"><img src="images/download.png" alt="Specification">Specification</a></div>
         <div class="col-lg-6"><a href="https://gitlab.com/bztsrc/model3d/" class="btn btn-primary btn-lg btn-block" target="_new"><img src="images/gitlab.png" alt="GitLab">Browse the Source</a></div>
@@ -194,7 +195,7 @@ input[name="tab"], div[rel^="tab"] { display: none; }
           <div class="card">
             <h4 class="card-header">Compact</h4>
             <div class="card-body">
-              <small class="card-text">The format has the best data density of all the available 3D model formats, easy on network traffic. Parsing is simple, painless and lightning fast.</small>
+              <small class="card-text">The format has the best data density of all the available 3D model formats (including <a href="https://gitlab.com/bztsrc/model3d/blob/master/docs/CAD.md" target="_new">CAD</a>), easy on network traffic. Parsing is painless and lightning fast.</small>
             </div>
             <div class="card-footer">
               <a href="https://gitlab.com/bztsrc/model3d/blob/master/docs/performance.md" class="btn btn-primary" target="_new">Find Out More!</a>
@@ -243,14 +244,14 @@ input[name="tab"], div[rel^="tab"] { display: none; }
         <div class="col-lg-12">
           <h2>Easy to use Software Development Kit</h2>
           <ul>
-            <li>The SDK is an stb-style, dependency-free <a href="https://gitlab.com/bztsrc/model3d/blob/master/m3d.h" target="_new">single header</a> file written in ANSI C89.</li>
+            <li>The M3D SDK is an stb-style, dependency-free <a href="https://gitlab.com/bztsrc/model3d/blob/master/m3d.h" target="_new">single header</a> file written in ANSI C89, licensed under MIT.</li>
             <li>If you prefer, the SDK can provide a C++11 wrapper class around the C API, or you can write your own.</li>
             <li>You can configure the SDK using defines to add <a href="https://gitlab.com/bztsrc/model3d/blob/master/docs/a3d_format.md" target="_new">ASCII format</a> support or model exporting functionality.</li>
             <li>You don\'t have to worry about the textures, the SDK will decompress PNG textures for you on its own (no library needed).</li>
             <li>Unlike other 3D model SDKs, the in-memory format is simple, your code that interfaces with it can be extremely simple.</li>
             <li>Follows the K.I.S.S. principle, there\'re only <a href="https://gitlab.com/bztsrc/model3d/blob/master/docs/API.md" target="_new">5 functions in the API</a>.</li>
             <li>The <a href="https://gitlab.com/bztsrc/model3d/blob/master/docs/usage.md" target="_new">API manual</a> provides you with detailed description and SDK usage examples.</li>
-            <li>You can integrate the <a href="https://gitlab.com/bztsrc/model3d/tree/master/m3dconv" target="_new">m3dconv</a> utility into your build environment to convert models in compilation time.</li>
+            <li>You can integrate the <a href="https://gitlab.com/bztsrc/model3d/tree/master/m3dconv" target="_new">m3dconv</a> utility into your build environment to convert foreign models in compilation time.</li>
             <li>There\'s a <a href="https://gitlab.com/bztsrc/model3d/tree/master/m3dview" target="_new">simple model viewer</a>, which demonstrates how to display animated models using the M3D SDK.</li>
           </ul>
         </div>
@@ -262,13 +263,14 @@ input[name="tab"], div[rel^="tab"] { display: none; }
           <ul>
             <li>The <a href="https://gitlab.com/bztsrc/model3d/tree/master/blender/" target="_new">Blender Import/Export</a> plugin makes it possible to directly save models into Model 3D format.</li>
             <li>With the <a href="https://gitlab.com/bztsrc/model3d/tree/master/m3dconv" target="_new">m3dconv</a> command line tool you can convert almost any existing model into Model 3D easily:</li>
-            <li>Supported formats: 3DS, 3DS MAX, X, ASE, BLEND, COLLADA (DAE), FBX, B3D, MS3D, MD5, MESH, OBJ, STL, PLY and many more...</li>
+            <li>Fully supports Wavefront OBJ (including negative indices, Bezier curves / surfaces, B-spline and NURBS), and a STEP (ISO-10303-21-4) importer is on the way.</li>
+            <li>Other supported formats via <a href="https://assimp.org" target="_new">Assimp</a>: 3DS, 3DS MAX, X, ASE, BLEND, COLLADA (DAE), FBX, B3D, MS3D, MD5, MESH, STL, PLY and many many more...</li>
           </ul>
         </div>
       </div>
     </div>
     <div class="container" id="models" style="display:block;">
-      <div id="modelsearch" style="display:none;">
+      <div id="modelsearch" style="display:none;margin-bottom:10px;">
         <div class="row">
           <div class="col-lg-12">
             <h2>Search Model 3D Samples</h2>
@@ -280,7 +282,7 @@ input[name="tab"], div[rel^="tab"] { display: none; }
             <input type="hidden" id="last" value="">
             <input type="hidden" id="tag" value="">
           </div>
-          <div class="col-lg-10" style=" padding-left:0px;">
+          <div class="col-lg-10" style="padding-left:0px;">
 ');
 for($i = 0; $i < count($cat); $i++)
     fwrite($f, '<input type="radio" name="tab" id="tab'.$i.'" onchange="dosearch(this.value);" value="'.safename($cat[$i]).'"'.(!$i?" checked":"").'>'."\n");
@@ -312,6 +314,7 @@ for($i = 0; $i < count($models); $i++) {
           <table class="table table-sm table-striped">
             <tr><th>File</th><td class="filename">'.htmlspecialchars($models[$i]["p"]).'.m3d ('.$s.$u.')</td></tr>
             <tr><th>Polygons'.($models[$i]["u"]?' <span class="badge badge-dark">UV</span>':'').($models[$i]["o"]?' <span class="badge badge-dark">Normals</span>':'').'</th><td>'.$models[$i]["f"].'</td></tr>
+            <tr><th>Shapes'.($models[$i]["U"]?' <span class="badge badge-dark">UV</span>':'').($models[$i]["O"]?' <span class="badge badge-dark">Normals</span>':'').'</th><td>'.$models[$i]["h"].'</td></tr>
             <tr><th>Vertices</th><td>'.$models[$i]["v"].'</td></tr>
             <tr><th>Materials</th><td><span class="badge badge-'.($models[$i]["m"]>0?'success">Yes':'danger">No').'</span></td></tr>
             <tr><th>Textures inlined</th><td><span class="badge badge-'.($models[$i]["t"]>0?'success">Yes':'danger">No').'</span></td></tr>

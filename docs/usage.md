@@ -453,7 +453,7 @@ Similarly to other structs, the C++ wrapper provides two more getters, one for t
 | uint32_t* | arg     | arguments               |
 
 Here the arguments are determined by the type, similarly to the material properties. The difference is, each command allowed
-to have an arbitrary number of arguments, while material properties have only one argument.
+to have an arbitrary number of arguments, while material properties have only one argument. For example:
 
 Type 0 (use material) has one argument, which is an index to a material.
 
@@ -461,9 +461,12 @@ Type 1 (include shape) has three arguments, shape index, position vertex index, 
 
 Type 2 (include mesh) has three arguments, bone index (which selects part of the polygon mesh), position and rotation index.
 
+Type 17 (1D Bezier curve control points) has variodic arguments, their number changes for every command.
+
 To use mesh face with shapes, you'll have to include the mesh into shape-space. Use Type 2 with bone index -1 to include
 the entire mesh. For other types, see the [shape documentation](https://gitlab.com/bztsrc/model3d/blob/master/docs/shape.md). They
-describe Bezier surfaces, NURBS and geometrical shapes like spheres and cylinders etc.
+describe Bezier surfaces, NURBS and geometrical shapes like spheres and cylinders etc. typically used with
+[CAD models](https://gitlab.com/bztsrc/model3d/blob/master/docs/CAD.md).
 
 ### Getting the Skeleton
 

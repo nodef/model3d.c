@@ -24,7 +24,7 @@
 # DEALINGS IN THE SOFTWARE.
 #
 
-CFLAGS = -I ../ -ansi -pedantic -Wall -Wextra -g
+CFLAGS = -I ../ -ansi -pedantic -Wall -Wextra
 LIBS =
 SRCS = viewer.c
 TARGET = m3dview
@@ -57,17 +57,17 @@ endif
 
 ifeq ($(DRIVER),APPLE_GLFW)
 SRCS += glfw.c
-CFLAGS += -I/usr/include/GL -I/usr/include/GLFW
+CFLAGS += -I/usr/include/OpenGL -I/usr/include/GLFW
 LIBS = -framework OpenGL -framework GLFW
 endif
 ifeq ($(DRIVER), APPLE_GLUT)
 SRCS += glut.c
-CFLAGS += -I/usr/include/GL -I/usr/include/GLUT
+CFLAGS += -I/usr/include/OpenGL -I/usr/include/GLUT
 LIBS = -framework OpenGL -framework GLUT
 endif
 ifeq ($(DRIVER), APPLE_SDL)
 SRCS += sdl.c
-CFLAGS += -I/usr/include/GL -I/usr/include/SDL2
+CFLAGS += -I/usr/include/OpenGL -I/usr/include/SDL2
 LIBS = -framework OpenGL -framework SDL
 endif
 ifeq ($(DRIVER), MINGW_GLFW)
@@ -101,4 +101,4 @@ else
 endif
 
 clean:
-	rm *.o $(TARGET) || true
+	rm *.o $(TARGET) 2>/dev/null || true

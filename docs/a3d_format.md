@@ -40,6 +40,15 @@ Note that there's an empty line terminating the header. Typical '#' comments are
 contains a comment block which may be used for that purpose (the reason for this is that the binary format supposed to contain
 the comments on the model).
 
+## Preview Image
+
+```
+Preview
+(preview image).png
+
+```
+Optional. If exists, then the given PNG file will be included as a preview chunk. On output, it's just the model's name dot png.
+
 ## Texture Map
 
 ```
@@ -76,10 +85,10 @@ Bones
 [parent level/](v) (o) (bone name)
 ```
 
-The (v) is an index to a vertex, and selects the zerus point for the bone, and (o) selects another vertex, but it is interpreted as
-an orientation quaternion. Children bones are prefixed by '/' to the required level (unfortunately tab or space can't be used as
-text editors, most notably IDEs tend to threat those freely in plain text files). Parent bone definiton must preceed the childrens.
-Example:
+The (v) is an index to a vertex, and selects the zerus point for the bone, and (o) selects another vertex, but it is interpreted
+as an orientation quaternion. Children bones are prefixed by '/' to the required level (unfortunately tab or space can't be used
+as text editors, most notably IDEs tend to threat those freely in plain text files). Parent bone definiton must preceed the
+childrens. Example:
 ```
 0 1 body
 /2 3 head
@@ -142,6 +151,19 @@ bone (bone id) (position vertexid) (orientation and scaling quaternion vertexid)
 Names for shapes are mandatory. Describes the model by a list of parameterized mathematical shape commands. Uses shperes,
 cylinders, Bezier curves, B-Splines, NURBS, etc. For more details, see [shape documentation](https://gitlab.com/bztsrc/model3d/blob/master/docs/shape.md).
 
+## Annotation Labels
+
+```
+Labels[ (name)]
+[color (color)]
+[lang (language code)]
+(vertex id) (label text)
+(vertex id) (label text)
+
+```
+Both `color` and `lang` are optional. Language code is in the form "xx_XX". Annotations are mostly used with complex shapes
+and [CAD models](https://gitlab.com/bztsrc/model3d/blob/master/docs/CAD.md) and not with animated polygon models.
+
 ## Actions
 
 ```
@@ -157,6 +179,16 @@ frame (msec)
 Bone id is an index to the "Bones" chunk. Values override the bone's position or orientation for that specific frame.
 Note that animations can be stored separately to models. That way the same animation can be applied to more bone structures,
 as long as the number of bones and the bone hierarchy are identical.
+
+## Inlined Assets
+
+```
+Assets
+(filename1).png
+(filename2).png
+
+```
+Optional. If given and the files found, then the textures will be embeded into the model.
 
 ## Engine Specific Extra Chunks
 

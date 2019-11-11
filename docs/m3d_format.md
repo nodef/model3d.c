@@ -62,7 +62,7 @@ to orientation, that cannot be detected).
 
 The file always starts with a pair of file header and model header chunks. Other chunks are optional, but in a specific order: if
 a chunk defines something that another chunk references, then the definition chunk should came first. The usual ordering is as
-follows: 3DMO, HEAD, CMAP, TMAP, VRTS, BONE, MTRL*, PROC*/MESH*/SHPE*, ACTN*, ASET*, OMD3.
+follows: 3DMO, HEAD, CMAP, TMAP, VRTS, BONE, MTRL*, PROC*/MESH*/SHPE*, LBLS*, ACTN*, ASET*, OMD3.
 
 All chunks with invalid magic (that is, starts with a non-uppercase Latin letter) are reserved for application-specific purposes.
 For example one could store Blender specific data in 'blnd' chunk. Full uppecase magics mean standardized chunks.
@@ -165,15 +165,39 @@ minus 16. The first 4 strings have special meaning.
 | 3rd  | Author: nickname, email, homepage or github URL etc.            |
 | 4th  | Comments, descriptions. May contain '\n' newline character      |
 
+The first three strings may contain ' ' space, but not control characters (ASCII < 32, line '\\n' newline or '\\r' carrige-return
+or '\\t' tab for example).
+
+The authors field should be encoded as a "To" field in SMTP protocol, that is, "name \<contact\>", however using "\<\>" is
+optional. When there are more authors, their names must be separated by a ", " comma and space, like
+"Me Name \<me@github\>, John Doe \<johndee@gitlab\>".
+
+Lines in description are ended in a single '\\n' newline character; it is free-form, but empty lines are not allowed. If the first
+line is a special scheme magic, then other lines are structured in "(keyword)=(value)" pairs. See
+[CAD models](https://gitlab.com/bztsrc/model3d/blob/master/docs/CAD.md).
+
 The other strings are identifiers, should not contain ' ' space nor ':' drive separator neither '/' and '\\' directory separators
 (those must be replaced by an '\_' underscore), and for compatibility should only use latin letters and numbers (a-zA-Z0-9\_),
-although UTF-8 is allowed (as other symbols and multibytes does not interfere with file specification for sure). Those are the
-names of the bones, materials, actions etc. Generated names should begin with an identifier type byte, and followed by 3-7 hex
-numbers, like "b001" (bone #1), "m0FF" (material #255), "a003" (action #3) or "t080" (texture #128). There's no limit to the
-strings' length, but some engines may have problems with longer than 255 strings.
+although symbols and UTF-8 are allowed (as other symbols and multibytes do not interfere with file specification for sure). Those
+are the names of the bones, materials, actions etc. Generated names should begin with an identifier type byte, and followed by 3-7
+hex numbers, like "b001" (bone #1), "m0FF" (material #255), "a003" (action #3), "t080" (texture #128) or "s0005" (shape #5).
+There's no practical limit to the strings' length (4G), but some engines may have problems with longer than 255 bytes identifiers.
 
 Because the first string is not a valid identifier (but the name of the model), therefore string offset 0 encodes no string
 identifier assigned.
+
+## Preview
+
+This is an optional chunk. If exists, it must be the first chunk, so that thumbnailers can quickly load it.
+
+| Type     | Description               |
+|----------|---------------------------|
+| uint32_t | magic 'PRVW'              |
+| uint32_t | length                    |
+| x        | PNG preview image         |
+
+The preview should be a 256 x 256 wide tops, paletted PNG image. It's size should not exceed 64k. It can be used in
+thumbnailers and in file browser windows of CAD software.
 
 ## Color Map
 
@@ -262,13 +286,13 @@ Each record in the bone hierarchy looks like:
 
 The name for the bone is optional, can be zero. If the bone is at the top level, then its parent is -1 (0xFF, 0xFFFF, 0xFFFFFFFF
 depending on bi_t's type). The order is specified in that parent definitons must come first. The bone position designates the
-zerus point in the bone's space, and orientation selects a vertex which actually represents an orientation quaternion in this case.
-Bone positions without parent are in object space, while children bone positions are relative to their parents. They describe a
-so called "bind-pose" skeleton.
+zerus point in the bone's space, and orientation selects a vertex which actually represents an orientation quaternion in this
+case. Bone positions without parent are in object space, while children bone positions are relative to their parents. They
+describe a so called "bind-pose" skeleton.
 
 After that comes the skin definition, which connects vertices to specific bones. The weight is a normalized float (meaning
-255 = 1.0, 127 = 0.5 etc.), and all weights for a point must sum up to 255. Bone indexes for 0 weights are not stored. Depending on
-the number of bones per vertex (nb_t) flag in the header, bone weight type is as follows:
+255 = 1.0, 127 = 0.5 etc.), and all weights for a point must sum up to 255. Bone indexes for 0 weights are not stored. Depending
+on the number of bones per vertex (nb_t) flag in the header, bone weight type is as follows:
 
 | nb_t   | bone weight type (bw_t)                                           |
 |--------|-------------------------------------------------------------------|
@@ -361,6 +385,7 @@ I strongly discourage to change the default property identifiers defined here, h
 | 65       | float     | "Pm"    | metallic                                                           |
 | 66       | float     | "Ps"    | sheen                                                              |
 | 67       | float     | "Ni"    | index of refraction (optical density)                              |
+| 68       | float     | "Nt"    | thickness of face (in millimeter, for printing)                    |
 
 ### Display Property Texture Maps
 
@@ -383,13 +408,14 @@ I strongly discourage to change the default property identifiers defined here, h
 | 193      | si_t      | "map_Pm" | "map_refl", metallic map name or identifier                       |
 | 194      | si_t      | "map_Ps" | sheen map name or identifier                                      |
 | 195      | si_t      | "map_Ni" | refraction map name or identifier                                 |
+| 196      | si_t      | "map_Nt" | thickness map name or identifier                                  |
 
 ## Face
 
 The face can be described in several ways. There are three kinds of chunks to do so, and a Model 3D file must have at least one
-of those chunks to describe geometry. For all chunks the purpose is to connect the vertexes to create a surface for the model. Usually
-there's only one face chunk, but if the model consist of more separated parts, could be more (however model importers should
-handle those as if there were one big concatenated chunk).
+of those chunks to describe geometry. For all chunks the purpose is to connect the vertexes to create a surface for the model.
+Usually there's only one face chunk, but if the model consist of more separated parts, could be more (however model importers
+should handle those as if there were one big concatenated chunk).
 
 ### Procedural Surface
 
@@ -548,6 +574,36 @@ Other magic encode shapes with arguments:
 With two bytes magics, you have to skip the most significant bit of the first byte: type = (magic\[1] << 7) | (magic\[0] & 0x7F).
 These records describe shapes like spheres, cylinders, Bezier curves, B-Splines, NURBS etc. For a full list, consult the
 [shapes documentation](https://gitlab.com/bztsrc/model3d/blob/master/docs/shape.md).
+
+## Annotation Labels
+
+Labels are optional chunks, and there can be more if there are more annotation groups or translations.
+
+| Type     | Description                                                     |
+|----------|-----------------------------------------------------------------|
+| uint32_t | magic 'LBLS'                                                    |
+| uint32_t | length                                                          |
+| si_t     | offset to the string table, name of the annotation group        |
+| si_t     | offset to the string table, optional language code              |
+| ci_t     | ** color index (only if ci_t valid) **                          |
+| x        | several fixed length records                                    |
+
+Both annotation group name and language code are optional. If not specified, encoded as zero offset. If language code given, it
+must be 5 characters long, 2 lowercase main language, and '\_' underscore and 2 uppercase region code, like 'en_US' or 'en_GB'.
+
+Records are fixed length, and if there are more translations, then all must have an annotation chunk with the same records,
+except for the name offset.
+
+| Type    | Description                            |
+|---------|----------------------------------------|
+| vi_t    | vertex index                           |
+| si_t    | offset to the string table, label      |
+
+These should be visualized as label texts listed on the left and on the right of the model, underlined in the given color and
+with the underline's ending connected to the vertex. Those connections must not cross each other.
+
+Annotations are mostly used with complex shapes and [CAD models](https://gitlab.com/bztsrc/model3d/blob/master/docs/CAD.md) and
+not with animated polygon models.
 
 ## Actions and Animations
 

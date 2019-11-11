@@ -1,15 +1,18 @@
 Mathematical Shapes in Model 3D Files
 =====================================
 
-These are stored in "SHPE" ([binary](https://gitlab.com/bztsrc/model3d/blob/master/docs/m3d_format.md)) and
-"Shape" ([ASCII](https://gitlab.com/bztsrc/model3d/blob/master/docs/a3d_format.md)) chunks. The binary format uses the `Id`,
+These are stored in "SHPE" ([M3D binary](https://gitlab.com/bztsrc/model3d/blob/master/docs/m3d_format.md)) and "Shape"
+([A3D ASCII](https://gitlab.com/bztsrc/model3d/blob/master/docs/a3d_format.md)) chunks. The binary format uses the `Id`,
 and encodes the arguments according to the specified format. The ASCII variant uses the `Keyword` column, and encodes
 material as string, vc_t as a floating point number, and everything else as an integer.
+
+Shapes are mainly used with [CAD models](https://gitlab.com/bztsrc/model3d/blob/master/docs/CAD.md).
 
 Command Arguments
 -----------------
 
-The commands can have any combinations of the following arguments (with one exception, `m3dcp_mi_t` must be alone):
+The commands can have any combinations of the following arguments (with one exception, `m3dcp_mi_t` not allowed in variodic
+argument lists):
 
 | Argument   | Description           |
 |------------|-----------------------|
@@ -25,8 +28,8 @@ The commands can have any combinations of the following arguments (with one exce
 | m3dcp_va_t | variable argument     |
 
 The available commands are defined in a single static array in [m3d.h](https://gitlab.com/bztsrc/model3d/blob/master/m3d.h),
-called `m3d_commandtypes[]`. If you add to this array, no need to change the code, the importer and exporter will support the
-new command instantly.
+called `m3d_commandtypes[]`. If you add to this array, no need to change the M3D SDK, the importer and exporter will support
+the new command instantly.
 
 Variodic argument `m3dcp_va_t` is special, it can occour only once in an argument list, and it can't be the last. It encodes
 an integer number, the number of how many times the remaining arguments are repeated. For example
@@ -43,15 +46,15 @@ Technical Commands
 | Id  | Keyword    | Arguments           | Description                                           |
 |----:|------------|---------------------|-------------------------------------------------------|
 |   0 | "use"      | mi_t                | use material                                          |
-|   1 | "inc"      | hi_t vi_t vi_t      | include a shape at position with rotation and scaling |
-|   2 | "bone"     | bi_t vi_t vi_t      | include part of the polygon mesh                      |
+|   1 | "inc"      | hi_t vi_t qi_t      | include a shape at position with rotation and scaling |
+|   2 | "bone"     | bi_t vi_t qi_t      | include part of the polygon mesh                      |
 
-The second vi_t parameter must point to a quaternion. These do not define a shape per se, rather references to other chunks.
-If bi_t in `bone` is -1, then the entire polygon mesh is included, otherwise only the vertices selected by the skin groups of the
-selected bone hierarchy (the M3D SDK creates a list of vertices per bone to make this simple).
+These do not define a shape per se, they are rather references to other chunks. If bi_t in `bone` is -1, then the entire polygon
+mesh is included, otherwise only the vertices selected by the skin groups of the selected bone hierarchy-tree (the M3D SDK creates
+a list of vertices per bone for you to make this simple).
 
-Approximation Parameters
-------------------------
+Approximation and Modifier Parameters
+-------------------------------------
 
 Curve and Surface commands (see below) may have parameter commands. Those are either approximation parameters (one can be used per
 curve / surface), or modifier parameters (more allowed per curve / surface). These parameter commands must preceed the curve /
@@ -59,7 +62,7 @@ surface command, and they only apply to the first curve / surface command that f
 
 | Id  | Keyword    | Arguments           | Description                                           |
 |----:|------------|---------------------|-------------------------------------------------------|
-|   3 | "div"      | vc_t                | specifies a constant parametric subdivision for u, v  |
+|   3 | "div"      | vc_t                | specifies a constant subdivision for both u and v     |
 |   4 | "sub"      | vc_t vc_t           | specifies constant parametric subdivision for u, v    |
 |   5 | "len"      | vc_t                | specifies a constant spatial subdivision              |
 |   6 | "dist"     | vc_t vc_t           | specifies a maximum distance and maximum angle        |
@@ -70,9 +73,6 @@ With Wavefront OBJ equivalents, "div (res)" is the same as `ctech cparm (res)` a
 curv (maxdist) (maxangle)`. M3D does not use different commands for "ctech" and "stech", it is simply a matter of
 which command's subcommands they are.
 
-Modifier Parameters
--------------------
-
 | Id  | Keyword    | Arguments           | Description                                           |
 |----:|------------|---------------------|-------------------------------------------------------|
 |   7 | "degu"     | i1_t                | degree for u (default to 1)                           |
@@ -81,12 +81,12 @@ Modifier Parameters
 |  10 | "range"    | ti_t ti_t           | range for both u, v (defaults to 0.0..1.0, 0.0..1.0)  |
 |  11 | "paru"     | va_t vc_t           | specify knot vectors for u                            |
 |  12 | "parv"     | va_t vc_t           | specify knot vectors for v                            |
-|  13 | "trim"     | va_t ti_t i1_t      | specify outer trimming curve                          |
-|  14 | "hole"     | va_t ti_t i1_t      | specify inner trimming curve                          |
-|  15 | "scrv"     | va_t ti_t i1_t      | specify a single spacial curve                        |
+|  13 | "trim"     | va_t ti_t i2_t      | specify outer trimming curve                          |
+|  14 | "hole"     | va_t ti_t i2_t      | specify inner trimming curve                          |
+|  15 | "scrv"     | va_t ti_t i2_t      | specify a single spacial curve                        |
 |  16 | "sp"       | va_t vi_t           | specify special points which must be on the surface   |
 
-For the last three, i1_t indexes a previous curve command in this shape, and ti_t selects two coordinates from tmap
+For the last three, i2_t indexes a previous curve command in this shape, and ti_t selects two coordinates from tmap
 which must be interpreted as u = u0, v = u1. Wavefront OBJ equivalents are pretty much the same, but there `deg` is
 allowed to have one parameter only, and "range" is included in `curv` and `surf` commands as first arguments. The "paru"
 is called `parm u`, and "parv" is `parm v` in OBJ.
@@ -124,8 +124,8 @@ end
 Surface Commands
 ----------------
 
-Rational Bezier surface (bezier3d). M3D does not store non-rational shapes, if you need one, use vertices
-with the same w component. NURBS is a non-uniform rational B-spline surface (bspline3d).
+There are two kinds of surfaces in M3D: rational Bezier surface (bezier3d) and NURBS is a non-uniform rational B-spline surface
+(bspline3d). M3D does not store non-rational shapes, if you need one, use vertices with the same w component.
 
 | Id  | Keyword    | Arguments             | Description                             |
 |----:|------------|-----------------------|-----------------------------------------|
@@ -137,10 +137,10 @@ with the same w component. NURBS is a non-uniform rational B-spline surface (bsp
 |  26 | "nurbsu"   | va_t vi_t ti_t        | nurbs_uv(\[control, UV])                |
 |  27 | "nurbsn"   | va_t vi_t vi_t        | nurbs_normal(\[control, normal])        |
 |  28 | "nurbsun"  | va_t vi_t ti_t vi_t   | nurbs_uv_normal(\[control, UV, normal]) |
-|  29 | "conn"     | i1_t ti_t i1_t i1_t ti_t i1_t | connect(surf1, range1, curve1, surf2, range2, curve2) |
+|  29 | "conn"     | i2_t ti_t i2_t i2_t ti_t i2_t | connect(surf1, range1, curve1, surf2, range2, curve2) |
 
 Wavefront OBJ equivalents are similar to curves, but uses `surf u0, u1, v0, v1, [control points]` in `cstype ... end` blocks.
-The command that connects surfaces is called `con` in OBJ, otherwise identical.
+The command that connects surfaces is called `con` in OBJ, otherwise identical to M3D's.
 
 ### Examples
 
@@ -152,7 +152,8 @@ you have to explicitly tell the number of arguments, that's because of the ident
 #### Bezier Curve Example
 
 Same as OBJ Spec B1 - 28. Note that in M3D those vertex coordinates MUST be normalized, they are not in this example to make it
-easier to match with the OBJ version. M3D also does not store non-rational curves, use the same w component to achieve that effect.
+easier to match with the OBJ version. M3D also does not store non-rational curves, use the same w component to achieve that
+effect.
 ```
 Vertex
 -2.3 1.95 0.0 1.0
@@ -178,6 +179,7 @@ degu 3
 paru 5[ 0.0 1.0 2.0 3.0 4.0 ]
 range 0 0
 bez1 13[ 0 1 2 3 4 5 6 7 8 9 10 11 12 ]
+
 ```
 Using `[` and `]` is just a syntactic sugar to separate variodic arguments. The number of arguments is not necessarily the number
 of elements in the line. Here they are the same only because one element is defined in the variodic argument item for `bez1`.
@@ -215,6 +217,7 @@ paru 6[ 0.0 0.0 0.0 1.0 1.0 1.0 ]
 parv 6[ 0.0 0.0 0.0 1.0 1.0 1.0 ]
 range 6 6
 nurbsu 9[ 0 0 1 1 2 2 3 3 4 4 5 5 6 6 7 7 8 8 9 9 ]
+
 ```
 Here we have two elements per variodic item in `nurbsu`, so variodic argument encodes half the number of elements in the line.
 
@@ -254,9 +257,11 @@ parv 6[ -2.0 -2.0 -2.0 -2.0 -2.0 -2.0 ]
 range 0 1
 trim 1[ 2 0 ]
 nurbs 9[ 6 7 8 9 10 11 12 13 14 ]
+
 ```
-Here trim has one pair, selects the range 0.0..2.0 (from tmap idx 2) and the first curve from the shape (i1 0). The shape defines
-two curve / surface commands, therefore local index goes 0 (bez2) to 1 (nurbs).
+Here trim has one pair, selects the range 0.0..2.0 (from tmap idx 2) and the first curve from the shape (i2 0). The shape defines
+two curve / surface commands, therefore local index goes 0 (bez2) to 1 (nurbs), and there's no separate numbering for curves and
+surfaces like with OBJ.
 
 Geometrical Shapes
 ------------------

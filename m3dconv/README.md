@@ -8,16 +8,21 @@ pretty quickly if you need skeletal information too. It requires lots of memory,
 comparing strings). With this tool you can incorporate all of that complexity and overhead into your build environment, and in
 your application you deal with a simple, truly uniform 3D model structure that has a more effective index only representation.
 
+It also uses it's own importers where assimp is not enough. For example it has it's own Wavefront OBJ loader, which supports
+negative indices and imports polylines, Bezier and B-spline curves, Bezier surfaces and NURBS from OBJ files.
+
 ```
 Model 3D Converter by bzt Copyright (C) 2019 MIT license
 
-./m3dconv [-0|-1|-2|-3] [-u|-A] [-i|-e] [-x|-X] [-y|-Y] [-z|-Y] [-r] [-g|-G] [-w] [-C] [-N] [-U] [-M] [-f <delay>] [-s <size>] [-n <name>] [-l <license>] [-a <author>] [-c <comment>] [-v|-vv] <in> <out.m3d>
-./m3dconv -m [-u|-A] [-i] [-n <name>] [-l <license>] [-a <author>] [-c <comment>] <in1.m3d> [<in2.m3d> ...] <out.m3d>
+./m3dconv [-0|-1|-2|-3] [-u|-A] [-i|-e] [-x|-X] [-y|-Y] [-z|-Y] [-r] [-g|-G] [-w] [-C] [-N] [-U] [-M]
+    [-f <delay>] [-s <size>] [-n <name>] [-l <license>] [-a <author>] [-c <comment>] [-v|-vv] <in> <out.m3d>
+./m3dconv -m [-u|-A] [-i] [-n <name>] [-l <license>] [-a <author>] [-c <comment>] <in1.m3d> [<in2.m3d> ...]
+    <out.m3d>
 ./m3dconv [-d|-dd|-ddd|-D] <in.m3d>
 
  -0:    use  8 bit coordinate precision (int8_t 1/256, default)
  -1:    use 16 bit coordinate precision (int16_t 1/65536)
- -2:    use 32 bit coordinate precision (float)
+ -2:    use 32 bit coordinate precision (float, default for NURBS)
  -3:    use 64 bit coordinate precision (double)
  -u:    save uncompressed binary model
  -A:    save in ASCII format

@@ -46,7 +46,7 @@ extern m3d_t *model;
  */
 void save_window(char *fn)
 {
-    unsigned int i, *pix = (unsigned int*)malloc(screenw * 4);
+    unsigned int i, j, k = 0, *pix = (unsigned int*)malloc(screenw * 4);
     SDL_Surface *image = SDL_CreateRGBSurface(SDL_SWSURFACE, screenw, screenh, 32, 0xFF, 0xFF00, 0xFF0000, 0xFF000000);
     SDL_Surface *scaled;
     if(!image) return;
@@ -55,13 +55,14 @@ void save_window(char *fn)
     if(pix) {
         for(i = 0; i < (unsigned int)screenh / 2; i++) {
             memcpy(pix, (unsigned char*)(image->pixels) + i * image->pitch, screenw * 4);
-            memcpy((unsigned char*)(image->pixels) + i * image->pitch, (unsigned char*)(image->pixels) + (screenh - i - 1) * image->pitch, screenw * 4);
+            memcpy((unsigned char*)(image->pixels) + i * image->pitch, (unsigned char*)(image->pixels) +
+                (screenh - i - 1) * image->pitch, screenw * 4);
             memcpy((unsigned char*)(image->pixels) + (screenh - i - 1) * image->pitch, pix, screenw * 4);
         }
         free(pix);
     }
     for(i = 0; i < (unsigned int)screenh * image->pitch/4; i++)
-        if(((unsigned int*)(image->pixels))[i] == 0xFF666666) ((unsigned int*)(image->pixels))[i] = 0;
+        if(((unsigned int*)(image->pixels))[i] == 0xFF800080) ((unsigned int*)(image->pixels))[i] = 0;
 /*
     scaled = SDL_CreateRGBSurface(SDL_SWSURFACE, 320, 240, 32, 0xFF, 0xFF00, 0xFF0000, 0xFF000000);
     SDL_SetSurfaceBlendMode(scaled, SDL_BLENDMODE_BLEND);
@@ -73,9 +74,18 @@ void save_window(char *fn)
     IMG_Quit();
     SDL_FreeSurface(image);
     SDL_FreeSurface(scaled);
-    printf("%s\n%s, %s\n%d,%d,%d,%d,%d,%d,%d,%d\n", model->name, model->license, model->author, model->numface, model->numtmap,
-        model->numface ? (model->face[0].normal[0] != -1U && !(model->flags & M3D_FLG_GENNORM) ? 1 : 0): 0, model->numvertex,
-        model->nummaterial, model->numtexture, model->numbone, model->numaction);
+    for(i = 0; i < model->numshape && k != 3; i++)
+        for(j = 0; j < model->shape[i].numcmd && k != 3; j++)
+            switch(model->shape[i].cmd[j].type) {
+                 case m3dc_bezu: case m3dc_nurbsu: k |= 1; break;
+                 case m3dc_bezn: case m3dc_nurbsn: k |= 2; break;
+                 case m3dc_bezun: case m3dc_nurbsun: k = 3; break;
+            }
+    printf("%s\n%s, %s\n%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d\n", model->name, model->license, model->author, model->numface,
+        model->numface && model->face[0].texcoord[0] != -1U ? 1 : 0,
+        model->numface && model->face[0].normal[0] != -1U && !(model->flags & M3D_FLG_GENNORM) ? 1 : 0,
+        model->numshape, k & 1 ? 1 : 0, k & 2 ? 1 : 0, model->numvertex, model->nummaterial, model->numtexture,
+        model->numbone, model->numaction,model->numlabel);
 }
 #endif
 

@@ -103,23 +103,29 @@ typedef uint16_t M3D_INDEX;
  *  3DMO m3dchunk_t file header chunk, may followed by compressed data
  *  HEAD m3dhdr_t model header chunk
  *  n x m3dchunk_t more chunks follow
+ *      PRVW preview chunk (optional)
  *      CMAP color map chunk (optional)
  *      TMAP texture map chunk (optional)
  *      VRTS vertex data chunk (optional if it's a material library)
  *      BONE bind-pose skeleton, bone hierarchy chunk (optional)
  *          n x m3db_t contains propably more, but at least one bone
+ *          n x m3ds_t skin group records
  *      MTRL* material chunk(s), can be more (optional)
  *          n x m3dp_t each material contains propapbly more, but at least one property
  *                     the properties are configurable with a static array, see m3d_propertytypes
  *      n x m3dchunk_t at least one, but maybe more face chunks
  *          PROC* procedural face, or
  *          MESH* triangle mesh (vertex index list) or
- *          SHPE* mathematical shapes
+ *          SHPE* mathematical shapes like parameterized surfaces
+ *      LBLS* annotation label chunks, can be more (optional)
  *      ACTN* action chunk(s), animation-pose skeletons, can be more (optional)
  *          n x m3dfr_t each action contains probably more, but at least one frame
  *              n x m3dtr_t each frame contains probably more, but at least one transformation
  *      ASET* inlined asset chunk(s), can be more (optional)
  *  OMD3 end chunk
+ *
+ * Typical chunks for a game engine: 3DMO, HEAD, CMAP, TMAP, VRTS, BONE, MTRL, MESH, ACTN, OMD3
+ * Typical chunks for CAD software:  3DMO, HEAD, PRVW, CMAP, TMAP, VRTS, MTRL, SHPE, LBLS, OMD3
  */
 #ifdef _MSC_VER
 #pragma pack(push)
@@ -236,6 +242,7 @@ enum {
     m3dp_Pm,
     m3dp_Ps,
     m3dp_Ni,
+    m3dp_Nt,
 
     m3dp_map_Kd = 128,          /* textured display map properties */
     m3dp_map_Ka,
@@ -250,7 +257,8 @@ enum {
     m3dp_map_Pr = 192,          /* textured physical map properties */
     m3dp_map_Pm,
     m3dp_map_Ps,
-    m3dp_map_Ni
+    m3dp_map_Ni,
+    m3dp_map_Nt
 };
 enum {                          /* aliases */
     m3dp_bump = m3dp_map_Km,
@@ -338,6 +346,7 @@ enum {
     m3dcp_bi_t,                 /* bone index */
     m3dcp_ti_t,                 /* texture map index */
     m3dcp_vi_t,                 /* vertex index */
+    m3dcp_qi_t,                 /* vertex index for quaternions */
     m3dcp_vc_t,                 /* coordinate or radius, float scalar */
     m3dcp_i1_t,                 /* int8 scalar */
     m3dcp_i2_t,                 /* int16 scalar */
@@ -371,6 +380,16 @@ typedef struct {
     m3dc_t *cmd;                /* commands array */
 } m3dh_t;
 #define m3d_shape_t m3dh_t
+
+/* label entry */
+typedef struct {
+    char *name;                 /* name of the annotation group or NULL */
+    char *lang;                 /* language code or NULL */
+    char *text;                 /* the label text */
+    uint32_t color;             /* color */
+    M3D_INDEX vertexid;         /* the vertex the label refers to */
+} m3dl_t;
+#define m3d_label_t m3dl_t
 
 /* frame transformations / working copy skeleton entry */
 typedef struct {
@@ -439,12 +458,15 @@ typedef struct {
     m3df_t *face;               /* model face, polygon (triangle) mesh */
     M3D_INDEX numshape;
     m3dh_t *shape;              /* model face, shape commands */
+    M3D_INDEX numlabel;
+    m3dl_t *label;              /* annotation labels */
     M3D_INDEX numaction;
     m3da_t *action;             /* action animations */
     M3D_INDEX numinlined;
     m3di_t *inlined;            /* inlined assets */
     M3D_INDEX numextra;
     m3dchunk_t **extra;         /* unknown chunks, application / engine specific data probably */
+    m3di_t preview;             /* preview chunk */
 } m3d_t;
 
 /*** export parameters ***/
@@ -526,6 +548,7 @@ static m3dpd_t m3d_propertytypes[] = {
     M3D_PROPERTYDEF(m3dpf_float, m3dp_Pm, "Pm"),    /* metallic, also reflection */
     M3D_PROPERTYDEF(m3dpf_float, m3dp_Ps, "Ps"),    /* sheen */
     M3D_PROPERTYDEF(m3dpf_float, m3dp_Ni, "Ni"),    /* index of refraction (optical density) */
+    M3D_PROPERTYDEF(m3dpf_float, m3dp_Nt, "Nt"),    /* thickness of face in millimeter, for printing */
 
     /* aliases, note that "map_*" aliases are handled automatically */
     M3D_PROPERTYDEF(m3dpf_map, m3dp_map_Km, "bump"),
@@ -535,8 +558,8 @@ static m3dpd_t m3d_propertytypes[] = {
 static m3dcd_t m3d_commandtypes[] = {
     /* technical */
     M3D_CMDDEF(m3dc_use,     "use",     1, m3dcp_mi_t, 0, 0, 0, 0, 0, 0, 0),
-    M3D_CMDDEF(m3dc_inc,     "inc",     3, m3dcp_hi_t, m3dcp_vi_t, m3dcp_vi_t, 0, 0, 0, 0, 0),
-    M3D_CMDDEF(m3dc_bone,    "bone",    1, m3dcp_bi_t, m3dcp_vi_t, m3dcp_vi_t, 0, 0, 0, 0, 0),
+    M3D_CMDDEF(m3dc_inc,     "inc",     3, m3dcp_hi_t, m3dcp_vi_t, m3dcp_qi_t, 0, 0, 0, 0, 0),
+    M3D_CMDDEF(m3dc_bone,    "bone",    1, m3dcp_bi_t, m3dcp_vi_t, m3dcp_qi_t, 0, 0, 0, 0, 0),
     /* approximations */
     M3D_CMDDEF(m3dc_div,     "div",     1, m3dcp_vc_t, 0, 0, 0, 0, 0, 0, 0),
     M3D_CMDDEF(m3dc_sub,     "sub",     2, m3dcp_vc_t, m3dcp_vc_t, 0, 0, 0, 0, 0, 0),
@@ -549,9 +572,9 @@ static m3dcd_t m3d_commandtypes[] = {
     M3D_CMDDEF(m3dc_range,   "range",   2, m3dcp_ti_t, m3dcp_ti_t, 0, 0, 0, 0, 0, 0),
     M3D_CMDDEF(m3dc_paru,    "paru",    2, m3dcp_va_t, m3dcp_vc_t, 0, 0, 0, 0, 0, 0),
     M3D_CMDDEF(m3dc_parv,    "parv",    2, m3dcp_va_t, m3dcp_vc_t, 0, 0, 0, 0, 0, 0),
-    M3D_CMDDEF(m3dc_trim,    "trim",    3, m3dcp_va_t, m3dcp_ti_t, m3dcp_i1_t, 0, 0, 0, 0, 0),
-    M3D_CMDDEF(m3dc_hole,    "hole",    3, m3dcp_va_t, m3dcp_ti_t, m3dcp_i1_t, 0, 0, 0, 0, 0),
-    M3D_CMDDEF(m3dc_scrv,    "scrv",    3, m3dcp_va_t, m3dcp_ti_t, m3dcp_i1_t, 0, 0, 0, 0, 0),
+    M3D_CMDDEF(m3dc_trim,    "trim",    3, m3dcp_va_t, m3dcp_ti_t, m3dcp_i2_t, 0, 0, 0, 0, 0),
+    M3D_CMDDEF(m3dc_hole,    "hole",    3, m3dcp_va_t, m3dcp_ti_t, m3dcp_i2_t, 0, 0, 0, 0, 0),
+    M3D_CMDDEF(m3dc_scrv,    "scrv",    3, m3dcp_va_t, m3dcp_ti_t, m3dcp_i2_t, 0, 0, 0, 0, 0),
     M3D_CMDDEF(m3dc_sp,      "sp",      2, m3dcp_va_t, m3dcp_vi_t, 0, 0, 0, 0, 0, 0),
     /* helper curves */
     M3D_CMDDEF(m3dc_bez1,    "bez1",    2, m3dcp_va_t, m3dcp_vi_t, 0, 0, 0, 0, 0, 0),
@@ -567,12 +590,12 @@ static m3dcd_t m3d_commandtypes[] = {
     M3D_CMDDEF(m3dc_nurbsu,  "nurbsu",  3, m3dcp_va_t, m3dcp_vi_t, m3dcp_ti_t, 0, 0, 0, 0, 0),
     M3D_CMDDEF(m3dc_nurbsn,  "nurbsn",  3, m3dcp_va_t, m3dcp_vi_t, m3dcp_vi_t, 0, 0, 0, 0, 0),
     M3D_CMDDEF(m3dc_nurbsun, "nurbsun", 4, m3dcp_va_t, m3dcp_vi_t, m3dcp_ti_t, m3dcp_vi_t, 0, 0, 0, 0),
-    M3D_CMDDEF(m3dc_conn,    "conn",    6, m3dcp_i1_t, m3dcp_ti_t, m3dcp_i1_t, m3dcp_i1_t, m3dcp_ti_t, m3dcp_i1_t, 0, 0),
+    M3D_CMDDEF(m3dc_conn,    "conn",    6, m3dcp_i2_t, m3dcp_ti_t, m3dcp_i2_t, m3dcp_i2_t, m3dcp_ti_t, m3dcp_i2_t, 0, 0),
     /* geometrical */
     M3D_CMDDEF(m3dc_line,    "line",    2, m3dcp_va_t, m3dcp_vi_t, 0, 0, 0, 0, 0, 0),
     M3D_CMDDEF(m3dc_shpere,  "shpere",  2, m3dcp_vi_t, m3dcp_vc_t, 0, 0, 0, 0, 0, 0),
     M3D_CMDDEF(m3dc_cylinder,"cylinder",4, m3dcp_vi_t, m3dcp_vc_t, m3dcp_vi_t, m3dcp_vc_t, 0, 0, 0, 0),
-    M3D_CMDDEF(m3dc_torus,   "torus",   4, m3dcp_vi_t, m3dcp_vi_t, m3dcp_vc_t, m3dcp_vc_t, 0, 0, 0, 0),
+    M3D_CMDDEF(m3dc_torus,   "torus",   4, m3dcp_vi_t, m3dcp_qi_t, m3dcp_vc_t, m3dcp_vc_t, 0, 0, 0, 0),
     M3D_CMDDEF(m3dc_cube,    "cube",    3, m3dcp_vi_t, m3dcp_vi_t, m3dcp_vi_t, 0, 0, 0, 0, 0)
 };
 #endif
@@ -2051,7 +2074,7 @@ static char *_m3d_gethex(char *s, uint32_t *ret)
 static char *_m3d_getint(char *s, uint32_t *ret)
 {
     char *e = s;
-    if(!s || !*s) return s;
+    if(!s || !*s || *s == '\r' || *s == '\n') return s;
     for(; *e >= '0' && *e <= '9'; e++);
     *ret = atoi(s);
     return e;
@@ -2059,7 +2082,7 @@ static char *_m3d_getint(char *s, uint32_t *ret)
 static char *_m3d_getfloat(char *s, M3D_FLOAT *ret)
 {
     char *e = s;
-    if(!s || !*s) return s;
+    if(!s || !*s || *s == '\r' || *s == '\n') return s;
     for(; *e == '-' || *e == '+' || *e == '.' || (*e >= '0' && *e <= '9') || *e == 'e' || *e == 'E'; e++);
     *ret = (M3D_FLOAT)strtod(s, NULL);
     return _m3d_findarg(e);
@@ -2317,7 +2340,7 @@ m3d_t *m3d_load(unsigned char *data, m3dread_t readfilecb, m3dfree_t freecb, m3d
 {
     unsigned char *end, *chunk, *buff, weights[8];
     unsigned int i, j, k, l, n, am, len = 0, reclen, offs;
-    char *material;
+    char *name, *lang;
     float f;
 #ifndef M3D_NONORMALS
     m3dv_t *norm = NULL, *v0, *v1, *v2, va, vb;
@@ -2340,7 +2363,7 @@ m3d_t *m3d_load(unsigned char *data, m3dread_t readfilecb, m3dfree_t freecb, m3d
     m3ds_t s;
     M3D_INDEX bi[M3D_BONEMAXLEVEL+1], level;
     const char *ol;
-    char *ptr, *pe;
+    char *ptr, *pe, *fn;
 #endif
 
     if(!data || (!M3D_CHUNKMAGIC(data, '3','D','M','O')
@@ -2397,6 +2420,17 @@ m3d_t *m3d_load(unsigned char *data, m3dread_t readfilecb, m3dfree_t freecb, m3d
             /* make sure there's at least one data row */
             pe = ptr; ptr = _m3d_findnl(ptr);
             if(!*ptr || *ptr == '\r' || *ptr == '\n') goto asciiend;
+            /* Preview chunk */
+            if(!memcmp(pe, "Preview", 7)) {
+                if(readfilecb) {
+                    pe = _m3d_safestr(ptr, 0);
+                    if(!pe || !*pe) goto asciiend;
+                    model->preview.data = (*readfilecb)(pe, &model->preview.length);
+                    M3D_FREE(pe);
+                }
+                while(*ptr && *ptr != '\r' && *ptr != '\n')
+                    ptr = _m3d_findnl(ptr);
+            } else
             /* texture map chunk */
             if(!memcmp(pe, "Textmap", 7)) {
                 if(model->tmap) { M3D_LOG("More texture map chunks, should be unique"); goto asciiend; }
@@ -2427,7 +2461,6 @@ m3d_t *m3d_load(unsigned char *data, m3dread_t readfilecb, m3dfree_t freecb, m3d
                     ptr = _m3d_getfloat(ptr, &model->vertex[i].z);
                     if(!*ptr || *ptr == '\r' || *ptr == '\n') goto asciiend;
                     ptr = _m3d_getfloat(ptr, &model->vertex[i].w);
-                    if(model->vertex[i].w != 1.0) model->vertex[i].skinid = (M3D_INDEX)-2U;
                     if(!*ptr) goto asciiend;
                     if(*ptr == '#') {
                         ptr = _m3d_gethex(ptr, &model->vertex[i].color);
@@ -2489,6 +2522,7 @@ m3d_t *m3d_load(unsigned char *data, m3dread_t readfilecb, m3dfree_t freecb, m3d
                     ptr = _m3d_findarg(ptr);
                     if(!*ptr || *ptr == '\r' || *ptr == '\n') goto asciiend;
                     model->bone[i].ori = (M3D_INDEX)k;
+                    model->vertex[k].skinid = (M3D_INDEX)-2U;
                     pe = _m3d_safestr(ptr, 0);
                     if(!pe || !*pe) goto asciiend;
                     model->bone[i].name = pe;
@@ -2550,7 +2584,7 @@ m3d_t *m3d_load(unsigned char *data, m3dread_t readfilecb, m3dfree_t freecb, m3d
                         j = m->numprop++;
                         m->prop = (m3dp_t*)M3D_REALLOC(m->prop, m->numprop * sizeof(m3dp_t));
                         if(!m->prop) goto memerr;
-                        m->prop[j].type = n;
+                        m->prop[j].type = n + (k == m3dpf_map && n < 128 ? 128 : 0);
                         switch(k) {
                             case m3dpf_color: ptr = _m3d_gethex(ptr, &m->prop[j].value.color); break;
                             case m3dpf_uint8:
@@ -2579,7 +2613,7 @@ m3d_t *m3d_load(unsigned char *data, m3dread_t readfilecb, m3dfree_t freecb, m3d
                 }
                 if(!m->numprop) model->nummaterial--;
             } else
-            /* procedural, not implemented yet, skip chunk */
+            /* procedural */
             if(!memcmp(pe, "Procedural", 10)) {
                 pe = _m3d_safestr(ptr, 0);
                 _m3d_getpr(model, readfilecb, freecb, pe);
@@ -2706,6 +2740,10 @@ m3d_t *m3d_load(unsigned char *data, m3dread_t readfilecb, m3dfree_t freecb, m3d
                                     if(!h->cmd[j].arg) goto memerr;
                                     memset(&h->cmd[j].arg[k + 1], 0, (l - k - 1) * sizeof(uint32_t));
                                 break;
+                                case m3dcp_qi_t:
+                                    ptr = _m3d_getint(ptr, &h->cmd[j].arg[k]);
+                                    model->vertex[h->cmd[i].arg[k]].skinid = (M3D_INDEX)-2U;
+                                break;
                                 default:
                                     ptr = _m3d_getint(ptr, &h->cmd[j].arg[k]);
                                 break;
@@ -2719,6 +2757,39 @@ m3d_t *m3d_load(unsigned char *data, m3dread_t readfilecb, m3dfree_t freecb, m3d
                     ptr = _m3d_findnl(ptr);
                 }
                 if(!h->numcmd) model->numshape--;
+            } else
+            /* annotation labels */
+            if(!memcmp(pe, "Labels", 6)) {
+                pe = _m3d_findarg(pe);
+                if(!*pe) goto asciiend;
+                if(*pe == '\r' || *pe == '\n') pe = NULL;
+                else pe = _m3d_safestr(pe, 0);
+                k = 0; fn = NULL;
+                while(*ptr && *ptr != '\r' && *ptr != '\n') {
+                    if(*ptr == 'c') {
+                        ptr = _m3d_findarg(ptr);
+                        if(!*pe || *pe == '\r' || *pe == '\n') goto asciiend;
+                        ptr = _m3d_gethex(ptr, &k);
+                    } else
+                    if(*ptr == 'l') {
+                        ptr = _m3d_findarg(ptr);
+                        if(!*pe || *pe == '\r' || *pe == '\n') goto asciiend;
+                        fn = _m3d_safestr(ptr, 2);
+                    } else {
+                        i = model->numlabel++;
+                        model->label = (m3dl_t*)M3D_REALLOC(model->label, model->numlabel * sizeof(m3dl_t));
+                        if(!model->label) goto memerr;
+                        model->label[i].name = pe;
+                        model->label[i].lang = fn;
+                        model->label[i].color = k;
+                        ptr = _m3d_getint(ptr, &j);
+                        model->label[i].vertexid = (M3D_INDEX)j;
+                        ptr = _m3d_findarg(ptr);
+                        if(!*pe || *pe == '\r' || *pe == '\n') goto asciiend;
+                        model->label[i].text = _m3d_safestr(ptr, 2);
+                    }
+                    ptr = _m3d_findnl(ptr);
+                }
             } else
             /* action */
             if(!memcmp(pe, "Action", 6)) {
@@ -2770,6 +2841,32 @@ m3d_t *m3d_load(unsigned char *data, m3dread_t readfilecb, m3dfree_t freecb, m3d
                         ptr = _m3d_getint(ptr, &k);
                         if(!*ptr || *ptr == '\r' || *ptr == '\n') goto asciiend;
                         a->frame[i].transform[j].ori = (M3D_INDEX)k;
+                        model->vertex[k].skinid = (M3D_INDEX)-2U;
+                    }
+                    ptr = _m3d_findnl(ptr);
+                }
+            } else
+            /* inlined assets chunk */
+            if(!memcmp(pe, "Assets", 6)) {
+                while(*ptr && *ptr != '\r' && *ptr != '\n') {
+                    if(readfilecb) {
+                        pe = _m3d_safestr(ptr, 2);
+                        if(!pe || !*pe) goto asciiend;
+                        i = model->numinlined++;
+                        model->inlined = (m3di_t*)M3D_REALLOC(model->inlined, model->numinlined * sizeof(m3di_t));
+                        if(!model->inlined) goto memerr;
+                        t = &model->inlined[i];
+                        model->inlined[i].data = (*readfilecb)(pe, &model->inlined[i].length);
+                        if(model->inlined[i].data) {
+                            fn = strrchr(pe, '.');
+                            if(fn && (!strcmp(fn, ".png") || !strcmp(fn, ".PNG"))) *fn = 0;
+                            fn = strrchr(pe, '/');
+                            if(!fn) fn = strrchr(pe, '\\');
+                            if(!fn) fn = pe; else fn++;
+                            model->inlined[i].name = _m3d_safestr(fn, 0);
+                        } else
+                            model->numinlined--;
+                        M3D_FREE(pe);
                     }
                     ptr = _m3d_findnl(ptr);
                 }
@@ -2916,6 +3013,11 @@ memerr:         M3D_LOG("Out of memory");
         chunk += len;
         len -= sizeof(m3dchunk_t);
 
+        /* preview chunk */
+        if(M3D_CHUNKMAGIC(data, 'P','R','V','W') && len > 0) {
+            model->preview.length = len;
+            model->preview.data = data + sizeof(m3dchunk_t);
+        } else
         /* color map */
         if(M3D_CHUNKMAGIC(data, 'C','M','A','P')) {
             M3D_LOG("Color map");
@@ -3067,19 +3169,19 @@ memerr:         M3D_LOG("Out of memory");
         /* material */
         if(M3D_CHUNKMAGIC(data, 'M','T','R','L')) {
             data += sizeof(m3dchunk_t);
-            M3D_GETSTR(material);
+            M3D_GETSTR(name);
             M3D_LOG("Material");
-            M3D_LOG(material);
+            M3D_LOG(name);
             if(model->ci_s < 4 && !model->numcmap) model->errcode = M3D_ERR_CMAP;
             for(i = 0; i < model->nummaterial; i++)
-                if(!strcmp(material, model->material[i].name)) {
+                if(!strcmp(name, model->material[i].name)) {
                     model->errcode = M3D_ERR_MTRL;
                     M3D_LOG("Multiple definitions for material");
-                    M3D_LOG(material);
-                    material = NULL;
+                    M3D_LOG(name);
+                    name = NULL;
                     break;
                 }
-            if(material) {
+            if(name) {
                 i = model->nummaterial++;
                 if(model->flags & M3D_FLG_MTLLIB) {
                     m = model->material;
@@ -3099,7 +3201,7 @@ memerr:         M3D_LOG("Out of memory");
                 }
                 m = &model->material[i];
                 m->numprop = 0;
-                m->name = material;
+                m->name = name;
                 m->prop = (m3dp_t*)M3D_MALLOC((len / 2) * sizeof(m3dp_t));
                 if(!m->prop) goto memerr;
                 while(data < chunk) {
@@ -3127,12 +3229,12 @@ memerr:         M3D_LOG("Out of memory");
                         case m3dpf_float: m->prop[i].value.fnum = *((float*)data); data += 4; break;
 
                         case m3dpf_map:
-                            M3D_GETSTR(material);
-                            m->prop[i].value.textureid = _m3d_gettx(model, readfilecb, freecb, material);
+                            M3D_GETSTR(name);
+                            m->prop[i].value.textureid = _m3d_gettx(model, readfilecb, freecb, name);
                             if(model->errcode == M3D_ERR_ALLOC) goto memerr;
                             if(m->prop[i].value.textureid == (M3D_INDEX)-1U) {
                                 M3D_LOG("Texture not found");
-                                M3D_LOG(material);
+                                M3D_LOG(m->name);
                                 m->numprop--;
                             }
                         break;
@@ -3152,10 +3254,10 @@ memerr:         M3D_LOG("Out of memory");
         /* face */
         if(M3D_CHUNKMAGIC(data, 'P','R','O','C')) {
             /* procedural surface */
-            M3D_GETSTR(material);
+            M3D_GETSTR(name);
             M3D_LOG("Procedural surface");
-            M3D_LOG(material);
-            _m3d_getpr(model, readfilecb, freecb, material);
+            M3D_LOG(name);
+            _m3d_getpr(model, readfilecb, freecb, name);
         } else
         if(M3D_CHUNKMAGIC(data, 'M','E','S','H')) {
             M3D_LOG("Mesh data");
@@ -3170,10 +3272,10 @@ memerr:         M3D_LOG("Out of memory");
                 if(!n) {
                     /* use material */
                     mi = (M3D_INDEX)-1U;
-                    M3D_GETSTR(material);
-                    if(material) {
+                    M3D_GETSTR(name);
+                    if(name) {
                         for(j = 0; j < model->nummaterial; j++)
-                            if(!strcmp(material, model->material[j].name)) {
+                            if(!strcmp(name, model->material[j].name)) {
                                 mi = (M3D_INDEX)j;
                                 break;
                             }
@@ -3206,25 +3308,25 @@ memerr:         M3D_LOG("Out of memory");
         if(M3D_CHUNKMAGIC(data, 'S','H','P','E')) {
             /* mathematical shape */
             data += sizeof(m3dchunk_t);
-            M3D_GETSTR(material);
+            M3D_GETSTR(name);
             M3D_LOG("Mathematical Shape");
-            M3D_LOG(material);
+            M3D_LOG(name);
             for(i = 0; i < model->numshape; i++)
-                if(!strcmp(material, model->shape[i].name)) {
+                if(!strcmp(name, model->shape[i].name)) {
                     model->errcode = M3D_ERR_SHPE;
                     M3D_LOG("Multiple definitions for shape");
-                    M3D_LOG(material);
-                    material = NULL;
+                    M3D_LOG(name);
+                    name = NULL;
                     break;
                 }
-            if(material) {
+            if(name) {
                 i = model->numshape++;
                 model->shape = (m3dh_t*)M3D_REALLOC(model->shape, model->numshape * sizeof(m3dh_t));
                 if(!model->shape) goto memerr;
                 h = &model->shape[i];
                 h->numcmd = 0;
                 h->cmd = NULL;
-                h->name = material;
+                h->name = name;
                 while(data < chunk) {
                     i = h->numcmd++;
                     h->cmd = (m3dc_t*)M3D_REALLOC(h->cmd, h->numcmd * sizeof(m3dc_t));
@@ -3248,10 +3350,10 @@ memerr:         M3D_LOG("Out of memory");
                         switch(cd->a[k < cd->p ? k : (k % cd->p) + n]) {
                             case m3dcp_mi_t:
                                 h->cmd[i].arg[k] = -1U;
-                                M3D_GETSTR(material);
-                                if(material) {
+                                M3D_GETSTR(name);
+                                if(name) {
                                     for(n = 0; n < model->nummaterial; n++)
-                                        if(!strcmp(material, model->material[n].name)) {
+                                        if(!strcmp(name, model->material[n].name)) {
                                             h->cmd[i].arg[k] = n;
                                             break;
                                         }
@@ -3272,6 +3374,7 @@ memerr:         M3D_LOG("Out of memory");
                             case m3dcp_hi_t: data = _m3d_getidx(data, model->hi_s, &h->cmd[i].arg[k]); break;
                             case m3dcp_bi_t: data = _m3d_getidx(data, model->bi_s, &h->cmd[i].arg[k]); break;
                             case m3dcp_ti_t: data = _m3d_getidx(data, model->ti_s, &h->cmd[i].arg[k]); break;
+                            case m3dcp_qi_t:
                             case m3dcp_vi_t: data = _m3d_getidx(data, model->vi_s, &h->cmd[i].arg[k]); break;
                             case m3dcp_i1_t: data = _m3d_getidx(data, 1, &h->cmd[i].arg[k]); break;
                             case m3dcp_i2_t: data = _m3d_getidx(data, 2, &h->cmd[i].arg[k]); break;
@@ -3284,6 +3387,35 @@ memerr:         M3D_LOG("Out of memory");
                             break;
                         }
                 }
+            }
+        } else
+        /* annotation label list */
+        if(M3D_CHUNKMAGIC(data, 'L','B','L','S')) {
+            data += sizeof(m3dchunk_t);
+            M3D_GETSTR(name);
+            M3D_GETSTR(lang);
+            M3D_LOG("Label list");
+            if(name) { M3D_LOG(name); }
+            if(lang) { M3D_LOG(lang); }
+            if(model->ci_s && model->ci_s < 4 && !model->cmap) model->errcode = M3D_ERR_CMAP;
+            k = 0;
+            switch(model->ci_s) {
+                case 1: k = model->cmap ? model->cmap[data[0]] : 0; data++; break;
+                case 2: k = model->cmap ? model->cmap[*((uint16_t*)data)] : 0; data += 2; break;
+                case 4: k = *((uint32_t*)data); data += 4; break;
+                /* case 8: break; */
+            }
+            reclen = model->vi_s + model->si_s;
+            i = model->numlabel; model->numlabel += len / reclen;
+            model->label = (m3dl_t*)M3D_REALLOC(model->label, model->numlabel * sizeof(m3dl_t));
+            if(!model->label) goto memerr;
+            memset(&model->label[i], 0, (model->numlabel - i) * sizeof(m3dl_t));
+            for(; data < chunk && i < model->numlabel; i++) {
+                model->label[i].name = name;
+                model->label[i].lang = lang;
+                model->label[i].color = k;
+                data = _m3d_getidx(data, model->vi_s, &model->label[i].vertexid);
+                M3D_GETSTR(model->label[i].text);
             }
         } else
         /* action */
@@ -3616,10 +3748,36 @@ void m3d_free(m3d_t *model)
             for(i = 0; i < model->numtexture; i++)
                 if(model->texture[i].name)
                     M3D_FREE(model->texture[i].name);
+        if(model->inlined)
+            for(i = 0; i < model->numinlined; i++) {
+                if(model->inlined[i].name)
+                    M3D_FREE(model->inlined[i].name);
+                if(model->inlined[i].data)
+                    M3D_FREE(model->inlined[i].data);
+            }
         if(model->extra)
             for(i = 0; i < model->numextra; i++)
                 if(model->extra[i])
                     M3D_FREE(model->extra[i]);
+        if(model->label)
+            for(i = 0; i < model->numlabel; i++) {
+                if(model->label[i].name) {
+                    for(j = i + 1; j < model->numlabel; j++)
+                        if(model->label[j].name == model->label[i].name)
+                            model->label[j].name = NULL;
+                    M3D_FREE(model->label[i].name);
+                }
+                if(model->label[i].lang) {
+                    for(j = i + 1; j < model->numlabel; j++)
+                        if(model->label[j].lang == model->label[i].lang)
+                            model->label[j].lang = NULL;
+                    M3D_FREE(model->label[i].lang);
+                }
+                if(model->label[i].text)
+                    M3D_FREE(model->label[i].text);
+            }
+        if(model->preview.data)
+            M3D_FREE(model->preview.data);
     }
 #endif
     if(model->flags & M3D_FLG_FREERAW) M3D_FREE(model->raw);
@@ -3664,6 +3822,7 @@ void m3d_free(m3d_t *model)
         }
         M3D_FREE(model->action);
     }
+    if(model->label) M3D_FREE(model->label);
     if(model->inlined) M3D_FREE(model->inlined);
     if(model->extra) M3D_FREE(model->extra);
     free(model);
@@ -3763,7 +3922,21 @@ static int _m3d_vrtxcmp(const void *a, const void *b) {
     if(c) return c;
     return memcmp(a, b, sizeof(m3dv_t));
 }
-
+/* compare labels */
+_inline int _m3d_strcmp(char *a, char *b)
+{
+    if(a == NULL && b != NULL) return 1;
+    if(a != NULL && b == NULL) return -1;
+    if(a == NULL && b == NULL) return 0;
+    return strcmp(a, b);
+}
+static int _m3d_lblcmp(const void *a, const void *b) {
+    const m3dl_t *A = (const m3dl_t*)a, *B = (const m3dl_t*)b;
+    int c = _m3d_strcmp(A->lang, B->lang);
+    if(!c) c = _m3d_strcmp(A->name, B->name);
+    if(!c) c = _m3d_strcmp(A->text, B->text);
+    return c;
+}
 /* compare two colors by HSV value */
 _inline static int _m3d_cmapcmp(const void *a, const void *b)
 {
@@ -3981,6 +4154,7 @@ unsigned char *m3d_save(m3d_t *model, int quality, int flags, unsigned int *size
                                 if(!(flags & M3D_EXP_NOTXTCRD) && cmd->arg[k] < model->numtmap)
                                     tmapidx[cmd->arg[k]] = 0;
                             break;
+                            case m3dcp_qi_t:
                             case m3dcp_vi_t:
                                 if(cmd->arg[k] < model->numvertex)
                                     vrtxidx[cmd->arg[k]] = 0;
@@ -3991,6 +4165,21 @@ unsigned char *m3d_save(m3d_t *model, int quality, int flags, unsigned int *size
                         }
                 }
             }
+        }
+        if(model->numlabel && model->label) {
+            M3D_LOG("Processing annotation labels");
+            for(i = 0; i < model->numlabel; i++) {
+                str = _m3d_addstr(str, &numstr, model->label[i].name);
+                str = _m3d_addstr(str, &numstr, model->label[i].lang);
+                str = _m3d_addstr(str, &numstr, model->label[i].text);
+                if(!(flags & M3D_EXP_NOCMAP)) {
+                    cmap = _m3d_addcmap(cmap, &numcmap, model->label[i].color);
+                    if(!cmap) goto memerr;
+                }
+                if(model->label[i].vertexid < model->numvertex)
+                    vrtxidx[model->label[i].vertexid] = 0;
+            }
+            qsort(model->label, model->numlabel, sizeof(m3dl_t), _m3d_lblcmp);
         }
     } else if(!(flags & M3D_EXP_NOMATERIAL)) {
         /* without a face, simply add all materials, because it can be an mtllib */
@@ -4152,7 +4341,7 @@ unsigned char *m3d_save(m3d_t *model, int quality, int flags, unsigned int *size
     if(vrtxidx) {
         vrtx = (m3dvsave_t*)M3D_MALLOC(model->numvertex * sizeof(m3dvsave_t));
         if(!vrtx) goto memerr;
-        for(i = 0; i < model->numvertex; i++) {
+        for(i = numvrtx = 0; i < model->numvertex; i++) {
             if(vrtxidx[i] == (M3D_INDEX)-1U) continue;
             _m3d_round(quality, &model->vertex[i], &vertex.data);
             vertex.norm = norm ? norm[i] : 0;
@@ -4175,7 +4364,7 @@ unsigned char *m3d_save(m3d_t *model, int quality, int flags, unsigned int *size
             qsort(vrtx, numvrtx, sizeof(m3dvsave_t), _m3d_vrtxcmp);
             memcpy(&vertex.data, &vrtx[0].data, sizeof(m3dv_t));
             for(i = 0; i < numvrtx; i++) {
-                if(memcmp(&vertex.data, &vrtx[i].data, sizeof(m3dv_t))) {
+                if(memcmp(&vertex.data, &vrtx[i].data, vrtx[i].norm ? 3 * sizeof(M3D_FLOAT) : sizeof(m3dv_t))) {
                     memcpy(&vertex.data, &vrtx[i].data, sizeof(m3dv_t));
                     maxvrtx++;
                 }
@@ -4258,8 +4447,20 @@ memerr: if(vrtxidx) M3D_FREE(vrtxidx);
         ptr = (char*)out;
         ptr += sprintf(ptr, "3dmodel %g\r\n%s\r\n%s\r\n%s\r\n%s\r\n\r\n", scale,
             sn, sl, sa, sd);
-        M3D_FREE(sn); M3D_FREE(sl); M3D_FREE(sa); M3D_FREE(sd);
-        sn = sl = sa = sd = NULL;
+        M3D_FREE(sl); M3D_FREE(sa); M3D_FREE(sd);
+        sl = sa = sd = NULL;
+        /* preview chunk */
+        if(model->preview.data && model->preview.length) {
+            sl = _m3d_safestr(sn, 0);
+            if(sl) {
+                ptr -= (uint64_t)out; len = (uint64_t)ptr + 20;
+                out = (unsigned char*)M3D_REALLOC(out, len); ptr += (uint64_t)out;
+                if(!out) { setlocale(LC_NUMERIC, ol); goto memerr; }
+                ptr += sprintf(ptr, "Preview\r\n%s.png\r\n\r\n", sl);
+                M3D_FREE(sl); sl = NULL;
+            }
+        }
+        M3D_FREE(sn);  sn = NULL;
         /* texture map */
         if(numtmap && tmap && !(flags & M3D_EXP_NOTXTCRD) && !(flags & M3D_EXP_NOFACE)) {
             ptr -= (uint64_t)out; len = (uint64_t)ptr + maxtmap * 32 + 12;
@@ -4488,6 +4689,43 @@ memerr: if(vrtxidx) M3D_FREE(vrtxidx);
                 ptr += sprintf(ptr, "\r\n");
             }
         }
+        /* annotation labels */
+        if(model->numlabel && model->label && !(flags & M3D_EXP_NOFACE)) {
+            for(i = 0, j = 3, length = NULL; i < model->numlabel; i++) {
+                if(model->label[i].name) j += strlen(model->label[i].name);
+                if(model->label[i].lang) j += strlen(model->label[i].lang);
+                if(model->label[i].text) j += strlen(model->label[i].text);
+                j += 40;
+            }
+            ptr -= (uint64_t)out; len = (uint64_t)ptr + j;
+            out = (unsigned char*)M3D_REALLOC(out, len); ptr += (uint64_t)out;
+            if(!out) { setlocale(LC_NUMERIC, ol); goto memerr; }
+            for(i = 0; i < model->numlabel; i++) {
+                if(!i || _m3d_strcmp(sl, model->label[i].lang) || _m3d_strcmp(sn, model->label[i].name)) {
+                    sl = model->label[i].lang;
+                    sn = model->label[i].name;
+                    sd = _m3d_safestr(sn, 0);
+                    if(!sd) { setlocale(LC_NUMERIC, ol); sn = sl = NULL; goto memerr; }
+                    if(i) ptr += sprintf(ptr, "\r\n");
+                    ptr += sprintf(ptr, "Labels %s\r\n", sd);
+                    M3D_FREE(sd); sd = NULL;
+                    if(model->label[i].color)
+                        ptr += sprintf(ptr, "color #0x%08x\r\n", model->label[i].color);
+                    if(sl && *sl) {
+                        sd = _m3d_safestr(sl, 0);
+                        if(!sd) { setlocale(LC_NUMERIC, ol); sn = sl = NULL; goto memerr; }
+                        ptr += sprintf(ptr, "lang %s\r\n", sd);
+                        M3D_FREE(sd); sd = NULL;
+                    }
+                }
+                sd = _m3d_safestr(model->label[i].text, 2);
+                if(!sd) { setlocale(LC_NUMERIC, ol); sn = sl = NULL; goto memerr; }
+                ptr += sprintf(ptr, "%d %s\r\n", model->label[i].vertexid, sd);
+                M3D_FREE(sd); sd = NULL;
+            }
+            ptr += sprintf(ptr, "\r\n");
+            sn = sl = NULL;
+        }
         /* actions */
         if(model->numaction && model->action && !(flags & M3D_EXP_NOACTION)) {
             for(j = 0; j < model->numaction; j++) {
@@ -4508,6 +4746,22 @@ memerr: if(vrtxidx) M3D_FREE(vrtxidx);
                             vrtxidx[a->frame[i].transform[k].pos], vrtxidx[a->frame[i].transform[k].ori]);
                     }
                 }
+                ptr += sprintf(ptr, "\r\n");
+            }
+        }
+        /* inlined assets */
+        if(model->numinlined && model->inlined) {
+            for(i = j = 0; i < model->numinlined; i++)
+                if(model->inlined[i].name)
+                    j += strlen(model->inlined[i].name) + 6;
+            if(j > 0) {
+                ptr -= (uint64_t)out; len = (uint64_t)ptr + j + 16;
+                out = (unsigned char*)M3D_REALLOC(out, len); ptr += (uint64_t)out;
+                if(!out) { setlocale(LC_NUMERIC, ol); goto memerr; }
+                ptr += sprintf(ptr, "Assets\r\n");
+                for(i = 0; i < model->numinlined; i++)
+                    if(model->inlined[i].name)
+                        ptr += sprintf(ptr, "%s%s\r\n", model->inlined[i].name, strrchr(model->inlined[i].name, '.') ? "" : ".png");
                 ptr += sprintf(ptr, "\r\n");
             }
         }
@@ -4586,6 +4840,16 @@ memerr: if(vrtxidx) M3D_FREE(vrtxidx);
                     (fi_s == 2 ? (1<<16): (fi_s == 1 ? (0<<16): (2<<16))) |
                     (hi_s == 2 ? (1<<18): (hi_s == 1 ? (0<<18): (hi_s == 4 ? (2<<18) : (3<<18))));
         len = h->length;
+        /* preview image chunk, must be the first if exists */
+        if(model->preview.data && model->preview.length) {
+            chunklen = 8 + model->preview.length;
+            h = (m3dhdr_t*)M3D_REALLOC(h, len + chunklen);
+            if(!h) goto memerr;
+            memcpy((uint8_t*)h + len, "PRVW", 4);
+            *((uint32_t*)((uint8_t*)h + len + 4)) = chunklen;
+            memcpy((uint8_t*)h + len + 8, model->preview.data, model->preview.length);
+            len += chunklen;
+        }
         /* color map */
         if(numcmap && cmap && ci_s < 4 && !(flags & M3D_EXP_NOCMAP)) {
             chunklen = 8 + numcmap * sizeof(uint32_t);
@@ -4857,6 +5121,7 @@ memerr: if(vrtxidx) M3D_FREE(vrtxidx);
                             case m3dcp_hi_t: out = _m3d_addidx(out, hi_s, cmd->arg[k]); break;
                             case m3dcp_bi_t: out = _m3d_addidx(out, bi_s, cmd->arg[k]); break;
                             case m3dcp_ti_t: out = _m3d_addidx(out, ti_s, cmd->arg[k]); break;
+                            case m3dcp_qi_t:
                             case m3dcp_vi_t: out = _m3d_addidx(out, vi_s, cmd->arg[k]); break;
                             case m3dcp_i1_t: out = _m3d_addidx(out, 1, cmd->arg[k]); break;
                             case m3dcp_i2_t: out = _m3d_addidx(out, 2, cmd->arg[k]); break;
@@ -4871,6 +5136,41 @@ memerr: if(vrtxidx) M3D_FREE(vrtxidx);
                 len += *length;
                 out = NULL;
             }
+        }
+        /* annotation labels */
+        if(model->numlabel && model->label) {
+            for(i = 0, length = NULL; i < model->numlabel; i++) {
+                if(!i || _m3d_strcmp(sl, model->label[i].lang) || _m3d_strcmp(sn, model->label[i].name)) {
+                    sl = model->label[i].lang;
+                    sn = model->label[i].name;
+                    if(length) {
+                        *length = (uint64_t)out - (uint64_t)((uint8_t*)h + len);
+                        len += *length;
+                    }
+                    chunklen = 8 + 2 * si_s + ci_s + model->numlabel * (vi_s + si_s);
+                    h = (m3dhdr_t*)M3D_REALLOC(h, len + chunklen);
+                    if(!h) { sn = NULL; sl = NULL; goto memerr; }
+                    memcpy((uint8_t*)h + len, "LBLS", 4);
+                    length = (uint32_t*)((uint8_t*)h + len + 4);
+                    out = (uint8_t*)h + len + 8;
+                    out = _m3d_addidx(out, si_s, _m3d_stridx(str, numstr, model->label[l].name));
+                    out = _m3d_addidx(out, si_s, _m3d_stridx(str, numstr, model->label[l].lang));
+                    idx = _m3d_cmapidx(cmap, numcmap, model->label[i].color);
+                    switch(ci_s) {
+                        case 1: *out++ = (uint8_t)(idx); break;
+                        case 2: *((uint16_t*)out) = (uint16_t)(idx); out += 2; break;
+                        case 4: *((uint32_t*)out) = model->label[i].color; out += 4; break;
+                    }
+                }
+                out = _m3d_addidx(out, vi_s, vrtxidx[model->label[i].vertexid]);
+                out = _m3d_addidx(out, si_s, _m3d_stridx(str, numstr, model->label[l].text));
+            }
+            if(length) {
+                *length = (uint64_t)out - (uint64_t)((uint8_t*)h + len);
+                len += *length;
+            }
+            out = NULL;
+            sn = sl = NULL;
         }
         /* actions */
         if(model->numaction && model->action && model->numbone && model->bone && !(flags & M3D_EXP_NOACTION)) {
@@ -5009,6 +5309,14 @@ namespace M3D {
                 Model();
 #endif
             }
+            Model(_unused const unsigned char *data, _unused m3dread_t ReadFileCB,
+                _unused m3dfree_t FreeCB, _unused M3D::Model mtllib) {
+#ifndef M3D_NOIMPORTER
+                this->model = m3d_load(data, ReadFileCB, FreeCB, mtllib.model);
+#else
+                Model();
+#endif
+            }
             ~Model() { m3d_free(this->model); }
 
         public:
@@ -5023,6 +5331,9 @@ namespace M3D {
             void setDescription(std::string desc) { this->model->desc = (char*)desc.c_str(); }
             float getScale() { return this->model->scale; }
             void setScale(float scale) { this->model->scale = scale; }
+            std::vector<unsigned char> getPreview() { return this->model->preview && this->model->preview.data ?
+                std::vector<unsigned char>(this->model->preview.data, this->model->preview.data + this.model->preview.length) :
+                std::vector<unsigned char>(); }
             std::vector<uint32_t> getColorMap() { return this->model->cmap ? std::vector<uint32_t>(this->model->cmap,
                 this->model->cmap + this->model->numcmap) : std::vector<uint32_t>(); }
             std::vector<m3dti_t> getTextureMap() { return this->model->tmap ? std::vector<m3dti_t>(this->model->tmap,
@@ -5079,6 +5390,8 @@ namespace M3D {
             std::vector<m3dc_t> getShapeCommands(int idx) { return idx >= 0 && (unsigned int)idx < this->model->numshape &&
                 this->model->shape[idx].cmd ? std::vector<m3dc_t>(this->model->shape[idx].cmd, this->model->shape[idx].cmd +
                 this->model->shape[idx].numcmd) : std::vector<m3dc_t>(); }
+            std::vector<m3dl_t> getAnnotationLabels() { return this->model->label ? std::vector<m3dl_t>(this->model->label,
+                this->model->label + this->model->numlabel) : std::vector<m3dl_t>(); }
             std::vector<m3ds_t> getSkin() { return this->model->skin ? std::vector<m3ds_t>(this->model->skin, this->model->skin +
                 this->model->numskin) : std::vector<m3ds_t>(); }
             std::vector<m3da_t> getActions() { return this->model->action ? std::vector<m3da_t>(this->model->action,
@@ -5130,6 +5443,7 @@ namespace M3D {
         public:
             Model(const std::string &data, m3dread_t ReadFileCB, m3dfree_t FreeCB);
             Model(const std::vector<unsigned char> data, m3dread_t ReadFileCB, m3dfree_t FreeCB);
+            Model(const unsigned char *data, m3dread_t ReadFileCB, m3dfree_t FreeCB);
             Model();
             ~Model();
 
@@ -5145,6 +5459,7 @@ namespace M3D {
             void setDescription(std::string desc);
             float getScale();
             void setScale(float scale);
+            std::vector<unsigned char> getPreview();
             std::vector<uint32_t> getColorMap();
             std::vector<m3dti_t> getTextureMap();
             std::vector<m3dtx_t> getTextures();
@@ -5162,6 +5477,7 @@ namespace M3D {
             std::vector<m3dh_t> getShape();
             std::string getShapeName(int idx);
             std::vector<m3dc_t> getShapeCommands(int idx);
+            std::vector<m3dl_t> getAnnotationLabels();
             std::vector<m3ds_t> getSkin();
             std::vector<m3da_t> getActions();
             std::string getActionName(int aidx);

@@ -73,23 +73,24 @@ exported in no time.
 Configuration
 -------------
 
-| Define               | Description                                                             |
-|----------------------|-------------------------------------------------------------------------|
-| `M3D_IMPLEMENTATION` | controls if the header should include the implementation too            |
-| `M3D_CPPWRAPPER`     | define this to include the C++ wrapper                                  |
-| `M3D_EXPORTER`       | define this to also include the Model 3D exporter's implementation      |
-| `M3D_NOIMPORTER`     | define this to avoid including the Model 3D importer implementation     |
-| `M3D_ASCII`          | define this to support the ASCII Model 3D variant too (import / export) |
-| `M3D_NOANIMATION`    | define this to skip animation API and pre-calculated bone matrices      |
-| `M3D_NONORMALS`      | don't calculate smooth normals if they are not loaded from file         |
-| `M3D_NOWEIGHTS`      | don't calculate weight list per bones                                   |
-| `M3D_LOG(s)`         | specify a call to your logger function. Argument "s" is a C string      |
-| `M3D_DOUBLE`         | define to use double precision coordinates in the in-memory structures  |
-| `M3D_SMALLINDEX`     | cut in half the index size if you're fine with 65534 (see below)        |
-| `M3D_NUMBONE`        | specify maximum number of bones per vertex: 1, 2, 4 or 8; defaults to 4 |
-| `M3D_BONEMAXLEVEL`   | specify the maximum height in bone hierarchy; defaults to 8             |
-| `M3D_TX_INTERP`      | name of a function to interpret texture scripts                         |
-| `M3D_PR_INTERP`      | name of a function to interpret procedural surface scripts              |
+| Define               | Description                                                               |
+|----------------------|---------------------------------------------------------------------------|
+| `M3D_IMPLEMENTATION` | controls if the header should include the implementation too              |
+| `M3D_CPPWRAPPER`     | define this to include the C++ wrapper                                    |
+| `M3D_EXPORTER`       | define this to also include the Model 3D exporter's implementation        |
+| `M3D_NOIMPORTER`     | define this to avoid including the Model 3D importer implementation       |
+| `M3D_ASCII`          | define this to support the ASCII Model 3D variant too (import / export)   |
+| `M3D_NOANIMATION`    | define this to skip animation API and pre-calculated bone matrices        |
+| `M3D_NONORMALS`      | don't calculate smooth normals if they are not loaded from file           |
+| `M3D_NOWEIGHTS`      | don't calculate weight list per bones                                     |
+| `M3D_LOG(s)`         | specify a call to your logger function. Argument "s" is a C string        |
+| `M3D_DOUBLE`         | define to use double precision coordinates in the in-memory structures    |
+| `M3D_SMALLINDEX`     | cut in half the index size if you're fine with 65534 (see below)          |
+| `M3D_NUMBONE`        | specify maximum number of bones per vertex: 1, 2, 4 or 8; defaults to 4   |
+| `M3D_BONEMAXLEVEL`   | specify the maximum height in bone hierarchy; defaults to 8               |
+| `M3D_VERTEXTYPE`     | if defined, then adds a byte to each vertex to be used by the application |
+| `M3D_TX_INTERP`      | name of a function to interpret texture scripts                           |
+| `M3D_PR_INTERP`      | name of a function to interpret procedural surface scripts                |
 
 The precision, index size and maximum number of bones per vertex greatly influences how much memory an in-memory model requires.
 Precision `double` is only needed by a very few special scientific application, and you also have to modify your shader's input
@@ -104,6 +105,9 @@ then you can drastically shrink the in-memory model's memory requirement.
 If `M3D_BONEMAXLEVEL` is 2, then you can have a root bone and one level of sub-bones, but not sub-sub-bones. 8 is a reasonable
 default, allowing the full chain of body - shoulder - upperarm - lowerarm - hand - fingerupper - fingermiddle - fingerlower bones.
 Increasing this does not influence the in-memory size, and it is only important for the ASCII format.
+
+The `M3D_VERTEXTYPE` define adds an unit8_t to each vertex. This type is not stored in the model files, it is in the in-memory
+model only, to be used by the application.
 
 For `M3D_TX_INTERP` and `M3D_PR_INTERP`, see [procedural models](https://gitlab.com/bztsrc/model3d/blob/master/docs/procedural.md)
 documentation.
@@ -120,6 +124,7 @@ In the definitions, the first line contains the C API prototype, the second is t
 m3d_t *m3d_load(unsigned char *data, m3dread_t readfilecb, m3dfree_t freecb, m3d_t *mtllib);
 model = new M3D::Model(std::string &data, m3dread_t *readfilecb, m3dfree_t *freecb, M3D::Model mtllib);
 model = new M3D::Model(std::vector<unsigned char> data, m3dread_t *readfilecb, m3dfree_t *freecb, M3D::Model mtllib);
+model = new M3D::Model(unsigned char *data, m3dread_t *readfilecb, m3dfree_t *freecb, M3D::Model mtllib);
 model = new M3D::Model();
 ```
 Parse a mode into in-memory structure. The input buffer can be either a [binary](https://gitlab.com/bztsrc/model3d/blob/master/docs/m3d_format.md),
@@ -407,6 +412,12 @@ float M3D::Model.getScale()
 Returns the size of half the model's bounding cube in SI meters. In other words, 1.0 in model-space equals to this scale
 in meters in world-space.
 
+```c
+m3di_t *m3d_t.preview
+std::vector<unsigned char> M3D::Model.getPreview()
+```
+Returns the uncomressed PNG preview image of the model if exists, or NULL.
+
 ### Get Vertex Related Data
 
 ```c
@@ -540,6 +551,21 @@ The recognized commands are defined in the `m3d_commandtypes[]` static array. Be
 have to cast its elements according to the command specified by type. These commands describe for example NURBS surfaces.
 If `numshape` is greater than zero, then the primary face of the model is the shape list, and not the mesh (there's a command
 for including the mesh into shape-space).
+
+### Get Annotations
+
+```
+typedef struct {
+    char *name;                 /* name of the annotation group or NULL */
+    char *lang;                 /* language code or NULL */
+    char *text;                 /* the label text */
+    uint32_t color;             /* color */
+    uint32_t vertexid;          /* the vertex the label refers to */
+} m3dl_t;
+uint32_t m3d_t.numlabel / m3dl_t *m3d_t.label
+std::vector<m3dl_t> M3D::Model.getAnnotationLabels()
+```
+Returns the annotation labels list or NULL.
 
 ### Get Action Animations
 
