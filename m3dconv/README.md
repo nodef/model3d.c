@@ -3,13 +3,10 @@ Model 3D Converter
 
 A small command line tool to convert [Model 3D](https://gitlab.com/bztsrc/model3d/blob/master/docs/m3d_format.md) files.
 
-Main purpose: [assimp](https://assimp.org) requires external linkage, and using it is a tricky thing to do, which can get messy
+Main purpose: [assimp](http://assimp.org) requires external linkage, and using it is a tricky thing to do, which can get messy
 pretty quickly if you need skeletal information too. It requires lots of memory, and it is slow (you have to match nodes by
 comparing strings). With this tool you can incorporate all of that complexity and overhead into your build environment, and in
 your application you deal with a simple, truly uniform 3D model structure that has a more effective index only representation.
-
-It also uses it's own importers where assimp is not enough. For example it has it's own Wavefront OBJ loader, which supports
-negative indices and imports polylines, Bezier and B-spline curves, Bezier surfaces and NURBS from OBJ files.
 
 ```
 Model 3D Converter by bzt Copyright (C) 2019 MIT license
@@ -61,15 +58,18 @@ Usage Examples
 
 ### Converting From Other Formats
 
-Any model format that [assimp](https://assimp.org) understands can be used.
+Any model format that [assimp](http://assimp.org) understands can be used.
 ```
 ./m3dconv example.3ds example.m3d
 ```
 Supported features: vertices (with colors), indices, materials, textures, UV coordinates and normals, bones, skin, animations,
 inlined assets.
 
+Furthermore, Wavefront OBJ is supported via a native importer, which can interpret negative indices and imports polylines,
+Bezier and B-spline curves, Bezier surfaces and NURBS too from OBJ files.
+
 By default, the .m3d file will store coordinates with the smallest 8 bit precision. If that is not enough for you (model loses
-details), then
+details, or becames "squarey"), then
 ```
 ./m3dconv -1 example.obj example.m3d
 ```
@@ -83,7 +83,8 @@ Regardless which quality level you choose, you'll always get floating point coor
 ### Model Orientation, Position and Normalization
 
 Model's orientation in M3D format is important. You must save the model so that it would face towards you, when +Y is up, +X is
-on the right and +Z is front. If the original model has different orientation, then you can use `X`, `Y`, `Z` flags to rotate the
+on the right and +Z is front. If the original model has different orientation (some CAD software developers were missing from
+school when they learned about Cartesian / Descartes coordinate system), then you can use `X`, `Y`, `Z` flags to rotate the
 model around the given axis by +90 degrees clock-wise. You can also repeat those flags, for example to rotate around the Y axis
 by +180 degrees and +90 degrees around the X:
 ```
@@ -92,6 +93,10 @@ by +180 degrees and +90 degrees around the X:
 Note that you can rotate the model around its own axii as well. For example, if a model has only positive Y coordinates, then
 rotating around the Z axis 180 degree would change those coordinates into negative ones (obviously). But if you use lowercase
 letters, like `-z`, then the model will be rotated in place, meaning all of the Y coordinates would remain positive.
+
+Another often issue is that the original model was saved for D3D with -Z towards the viewer, but the other two axii is correct.
+You can mirror such models on the Z axis with `-R`. This is implemented as a rotation flag, so its place in the command arguments
+matters, and it does not influence the ordering of polygon edges (for that, see `-r` below).
 
 If you want to move the model to the ground (X, Z plane), use
 ```
@@ -105,12 +110,13 @@ that, they must save models in a right-handed system. However if you run into a 
 ```
 ./m3dconv -r lefthanded.blend righthanded.m3d
 ```
-This will change the order of triangle points from CW to CCW.
+This will change the order of triangle points from CW to CCW. (But does not touch the coordinates like `-R`.)
 
 Models saved in M3D files must have coordinates normalized in -1.0 .. 1.0, meaning they must fit in a unit cube, and they must
 fill up the unit cube. This is calculated automatically by the converter. If you want to avoid this coordinate normalization, use
 the `-C` command line flag, but this is for debugging only. Never use unnormalized models. If you are not satisfied how the
-converter scales the model, scale it yourself manually before you convert it.
+converter scales the model, scale it yourself manually before you convert it. This option also influences the quality setting,
+as only normalized coordinates can be saved storage efficiently.
 
 ### Converting Animations
 
@@ -130,7 +136,9 @@ For that, you should specify the model's name, license, name the author, and you
 ```
 ./m3dconv -n "A cube" -l "GPL" -a "AtomAnt aacoolmodels@github" -i example.blend distributed.m3d
 ```
-Double check if the model's orientation is correct.
+Double check if the model's orientation is correct. If you have compiled m3dconv with EXPINLINE, then all Assimp textures (the
+ones that were inlined in the original model too) will be automatically exported and converted into PNGs for embedding in the
+output. Without you have to provide PNG textures only.
 
 ### Extracting Textures from Distributed Model
 
@@ -147,8 +155,9 @@ This also works on material libraries with inlined textures:
 
 ### Creating ASCII output
 
-A3D is a human readable format, similar to Wavefront OBJ, but it does not use separate mtl files, instead stores materials
-inlined, and it's a bit more compact than OBJ.
+A3D is a human readable format, similar to Wavefront OBJ, but it does not use separate mtl files, instead includes material
+definitons, and it's a bit more compact than OBJ. Just as OBJ, it can store meshes, curves, Bezier surfaces and NURBS, but
+unlike OBJ A3D also supports skeletons and animations.
 ```
 ./m3dconv -A example.pbx example.a3d
 ```
@@ -177,4 +186,19 @@ also tell you how would a certain model be represented in-memory if it were load
 ./m3dconv -D example.blend
 ```
 Note the difference between `-d` and `-D`: the former dumps the raw M3D file before it is parsed, while the latter dumps the
-in-memory format after parsing.
+in-memory format after it has been parsed.
+
+### Compilation
+
+If you want to compile `m3dconv` from source, that's easy, you have three options:
+```
+make
+PROFILING=1 make
+EXPINLINE=1 make
+```
+The first is the simplest, and it only depends on `libassimp`. The second requires gettimeofday() system call, and adds
+microsecond precise time measurements for importing / exporting models. The third one is very useful, it exports all textures
+(inlined too) in any image format that Assimp understands (BMP, TGA, JPEG etc.), into inlined PNGs on-the-fly. This makes the
+distribution format creation simple, as you don't have to manually create PNG textures for inlining, however it depends on
+two additional libraries, `libpng` and `libimagequant`.
+

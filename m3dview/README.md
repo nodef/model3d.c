@@ -4,7 +4,7 @@ Model 3D Viewer
 A very very simple viewer for [Model 3D](https://gitlab.com/bztsrc/model3d/blob/master/docs/m3d_format.md) files.
 
 Main purpose: quickly check a model. It does not support all features and material properties of a M3D file, only vertex colors
-and in materials diffuse color and diffuse textures. But it can load complex models, uses lights (so you can check normals), and
+and basic properties and textures in materials. But it can load complex models, uses lights (so you can check normals), and
 shows action animations frame timestamp correctly.
 
 ```

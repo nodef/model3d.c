@@ -135,6 +135,7 @@ body { padding-top: 64px; }
 #results .row th, .filename { font-size:80% }
 #results .row td { text-align: right; }
 #results .row .card-text { display: none; }
+#results .row .col-lg-5 { background:url(images/bg.png) 32px 0px no-repeat; }
 #results .card { width: 170px; padding:5px; margin:5px; display:inline-block; text-align:center; }
 #results .card img { width:160px; height:120px; cursor:pointer; }
 #results .card .col-lg-5 { max-width:100%!important;padding:0px!important; }
@@ -264,7 +265,7 @@ input[name="tab"], div[rel^="tab"] { display: none; }
             <li>The <a href="https://gitlab.com/bztsrc/model3d/tree/master/blender/" target="_new">Blender Import/Export</a> plugin makes it possible to directly save models into Model 3D format.</li>
             <li>With the <a href="https://gitlab.com/bztsrc/model3d/tree/master/m3dconv" target="_new">m3dconv</a> command line tool you can convert almost any existing model into Model 3D easily:</li>
             <li>Fully supports Wavefront OBJ (including negative indices, Bezier curves / surfaces, B-spline and NURBS), and a STEP (ISO-10303-21-4) importer is on the way.</li>
-            <li>Other supported formats via <a href="https://assimp.org" target="_new">Assimp</a>: 3DS, 3DS MAX, X, ASE, BLEND, COLLADA (DAE), FBX, B3D, MS3D, MD5, MESH, STL, PLY and many many more...</li>
+            <li>Other supported formats via <a href="http://assimp.org" target="_new">Assimp</a>: 3DS, 3DS MAX, X, ASE, BLEND, COLLADA (DAE), FBX, B3D, MS3D, MD5, MESH, STL, PLY and many many more...</li>
           </ul>
         </div>
       </div>
@@ -312,10 +313,10 @@ for($i = 0; $i < count($models); $i++) {
           <h5>'.htmlspecialchars($models[$i]["n"]).'</h5>
           <p>'.htmlspecialchars($models[$i]["l"]).'</p>
           <table class="table table-sm table-striped">
-            <tr><th>File</th><td class="filename">'.htmlspecialchars($models[$i]["p"]).'.m3d ('.$s.$u.')</td></tr>
-            <tr><th>Polygons'.($models[$i]["u"]?' <span class="badge badge-dark">UV</span>':'').($models[$i]["o"]?' <span class="badge badge-dark">Normals</span>':'').'</th><td>'.$models[$i]["f"].'</td></tr>
-            <tr><th>Shapes'.($models[$i]["U"]?' <span class="badge badge-dark">UV</span>':'').($models[$i]["O"]?' <span class="badge badge-dark">Normals</span>':'').'</th><td>'.$models[$i]["h"].'</td></tr>
-            <tr><th>Vertices</th><td>'.$models[$i]["v"].'</td></tr>
+            <tr><th>File</th><td class="filename">'.htmlspecialchars($models[$i]["p"]).'.m3d ('.number_format($s,0,""," ").$u.')</td></tr>
+            <tr><th>Polygons'.($models[$i]["u"]?' <span class="badge badge-dark">UV</span>':'').($models[$i]["o"]?' <span class="badge badge-dark">Normals</span>':'').'</th><td>'.number_format($models[$i]["f"],0,""," ").'</td></tr>
+            <tr><th>Shapes'.($models[$i]["U"]?' <span class="badge badge-dark">UV</span>':'').($models[$i]["O"]?' <span class="badge badge-dark">Normals</span>':'').'</th><td>'.number_format($models[$i]["h"],0,""," ").'</td></tr>
+            <tr><th>Vertices</th><td>'.number_format($models[$i]["v"],0,""," ").'</td></tr>
             <tr><th>Materials</th><td><span class="badge badge-'.($models[$i]["m"]>0?'success">Yes':'danger">No').'</span></td></tr>
             <tr><th>Textures inlined</th><td><span class="badge badge-'.($models[$i]["t"]>0?'success">Yes':'danger">No').'</span></td></tr>
             <tr><th>Rigged (bones + skin)</th><td><span class="badge badge-'.($models[$i]["b"]>0?'success">Yes':'danger">No').'</span></td></tr>

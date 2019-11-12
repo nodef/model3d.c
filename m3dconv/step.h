@@ -262,7 +262,7 @@ m3d_t *step_load(char *data)
                 if(data[0] == '\n') line++;
             }
             /* first, read the lines into a clean tokenized form. We must read *EVERYTHING* in advance, because identifier
-             * references can be backward and forward as well... Even worse, they can be in *ANY* order... What kind of fool
+             * references can be backward and forward as well... Even worse, lines can be in *ANY* order... What kind of fool
              * designed this file format??? This supposed to be a declerative language only, not a fully blown, insane
              * programming language structure! */
             if(*data == '#') {

@@ -62,7 +62,7 @@ void save_window(char *fn)
         free(pix);
     }
     for(i = 0; i < (unsigned int)screenh * image->pitch/4; i++)
-        if(((unsigned int*)(image->pixels))[i] == 0xFF800080) ((unsigned int*)(image->pixels))[i] = 0;
+        if(((unsigned int*)(image->pixels))[i] == 0xFFFFFFFF) ((unsigned int*)(image->pixels))[i] = 0;
 /*
     scaled = SDL_CreateRGBSurface(SDL_SWSURFACE, 320, 240, 32, 0xFF, 0xFF00, 0xFF0000, 0xFF000000);
     SDL_SetSurfaceBlendMode(scaled, SDL_BLENDMODE_BLEND);

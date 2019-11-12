@@ -478,6 +478,11 @@ library from another Model 3D file which only contains material definitions.
 
 #### Polygon Data Records
 
+Records must be sorted by material, minimalizing material context switches. Moreover, they must be ordered by descending opacity,
+so polygons that belong to no material comes first, then the polygons for the most opaque material, finally the polygons with the
+most transparent material. This ordering is important so that the engines can use alpha blending, knowing that a simple Z-depth
+check would suffice when drawing the mesh.
+
 For convenience, here are the record formats written out for triangle meshes:
 
 | Type    | Description                            |

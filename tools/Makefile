@@ -27,7 +27,7 @@
 all: m3dconv m3dview catalog
 
 m3dconv:
-	make -C ../m3dconv clean all
+	EXPINLINE=1 make -C ../m3dconv clean all
 
 m3dview:
 	DRIVER=MINGW_SDL PREVIEW=1 make -C ../m3dview clean all

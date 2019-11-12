@@ -55,8 +55,8 @@ dynamically link with the lua library though.
 ### Texture Generator Lua Scripts
 
 These are pretty simple, can be referenced from materials in "map_" properties. They should return a table with integer
-values. The first item in the table is the texture's width, the second is the height, and the rest is the pixel data, width
-times height items.
+values. The first item in the table is the texture's width, the second is the height, the third is the number of components
+(1 = grayscale, 2 = grayscale with alpha, 3 = rgb, 4 = rgba) and the rest is the pixel data, width times height items.
 
 ### Surface Generator Lua Scripts
 

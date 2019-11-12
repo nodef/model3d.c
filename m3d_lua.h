@@ -63,13 +63,13 @@ extern "C" {
  */
 int m3d_tx_lua(const char *name, const void *script, uint32_t len, m3dtx_t *output)
 {
-    uint32_t i, n;
+    uint32_t i, n, p;
     lua_State *L = luaL_newstate();
     luaL_openlibs(L);
     if(luaL_loadbuffer(L, script, len, name)) return M3D_ERR_UNKIMG;
     lua_call(L, 0, 1);
     if(lua_istable(L, -1)) {
-        /* returns an int array table, ret[0] = width, ret[1] = height, ret[2...] = pixels */
+        /* returns an int array table, ret[0] = width, ret[1] = height, ret[2] = numcomponent, ret[3...] = pixels */
         lua_pushnil(L);
         lua_next(L, -2);
         output->w = (uint16_t)lua_tointeger(L, -1);
@@ -77,16 +77,25 @@ int m3d_tx_lua(const char *name, const void *script, uint32_t len, m3dtx_t *outp
         lua_next(L, -2);
         output->h = (uint16_t)lua_tointeger(L, -1);
         lua_pop(L, 1);
-        if(output->w && output->h)
-            output->d = M3D_MALLOC(output->w * output->h * sizeof(uint32_t));
+        lua_next(L, -2);
+        output->f = (uint8_t)lua_tointeger(L, -1);
+        lua_pop(L, 1);
+        if(output->w && output->h && output->f >= 1 && output->f <= 4)
+            output->d = M3D_MALLOC(output->w * output->h * output->f);
         if(!output->d) {
             lua_close(L);
             return M3D_ERR_ALLOC;
         }
         /* fill up pixel data */
         n = output->w * output->h;
-        for(i = 0; i < n && lua_next(L, -2); i++) {
-            output->d[i] = (uint32_t)lua_tointeger(L, -1);
+        for(i = 0; i < n && lua_next(L, -2);) {
+            p = (uint32_t)lua_tointeger(L, -1);
+            switch(output->f) {
+                case 1: output->d[i] = p; i++; break;
+                case 2: *((uint16_t*)&output->d[i]) = (uint16_t)p; i += 2; break;
+                case 3: *((uint32_t*)&output->d[i]) = (uint32_t)p; i += 3; break;
+                case 4: *((uint32_t*)&output->d[i]) = (uint32_t)p; i += 4; break;
+            }
             lua_pop(L, 1);
         }
     }

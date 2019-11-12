@@ -28,6 +28,8 @@
  *
  */
 
+#include <string.h>
+
 /**
  * Dump and validate binary model file byte-by-byte
  */
@@ -368,8 +370,11 @@ int dump_file(unsigned char *data, unsigned int size, int dump)
                                 m3d_propertytypes[i].id + 128 == out[0]) { j = i; break; }
                         if(j == 256) { printf("    %02x unknown property?\n", out[0]); break; }
                         k = out[0] >= 128 ? m3dpf_map : m3d_propertytypes[j].format;
-                        printf("    %02x m3dpf_%s m3dp_%s%-4s%s ", out[0], pf[k], out[0] >= 128 ? "map_" : "",
-                            m3d_propertytypes[j].key, out[0] >= 128 ? "" : "    ");
+                        printf("    %02x m3dpf_%s ", out[0], pf[k]);
+#ifdef M3D_ASCII
+                        printf("m3dp_%s%-4s%s ", out[0] >= 128 ? "map_" : "", m3d_propertytypes[j].key,
+                            out[0] >= 128 ? "" : "    ");
+#endif
                         out++;
                         switch(k) {
                             case m3dpf_color:
@@ -519,9 +524,11 @@ int dump_file(unsigned char *data, unsigned int size, int dump)
                         if(k >= (int)(sizeof(m3d_commandtypes)/sizeof(m3d_commandtypes[0])))
                             { printf("    %04x unknown command?\n", k); break; }
                         cd = &m3d_commandtypes[k];
-                        if(k < 128) printf("    %02x", out[-1]);
-                        else printf("    %02x%02x", out[-2], out[-1]);
-                        printf(" m3dc_%s ", cd->key);
+                        if(k < 128) printf("    %02x ", out[-1]);
+                        else printf("    %02x%02x ", out[-2], out[-1]);
+#ifdef M3D_ASCII
+                        printf("m3dc_%s ", cd->key);
+#endif
                         for(k = n = 0, l = cd->p; k < l; k++)
                             switch(cd->a[k < cd->p ? k : (k % cd->p) + n]) {
                                 case m3dcp_mi_t:
@@ -828,12 +835,15 @@ void dump_cstruct(m3d_t *model)
             printf("%s\n  /* %d. */ { name:\"%s\", numcmd:%d, cmd[%d] = {", i ? ", ":" ", i,
                 model->shape[i].name, model->shape[i].numcmd, model->shape[i].numcmd);
             for(j = 0; j < model->shape[i].numcmd; j++) {
-                printf("%s\n      { type:%d, ", j ? ", ":" ", model->shape[i].cmd[j].type);
+                printf("%s\n      { type:%d", j ? ", ":" ", model->shape[i].cmd[j].type);
                 if(model->shape[i].cmd[j].type >= (unsigned int)(sizeof(m3d_commandtypes)/sizeof(m3d_commandtypes[0])))
-                    { printf("unknown command type? }"); continue; }
+                    { printf(", unknown command type? }"); continue; }
                 if(!model->shape[i].cmd[j].arg) { printf("arg = NULL? }"); continue; }
                 cd = &m3d_commandtypes[model->shape[i].cmd[j].type];
-                printf("arg[%d] = { ", cd->p);
+#ifdef M3D_ASCII
+                printf(" m3dc_%s", cd->key);
+#endif
+                printf(", arg[%d] = { ", cd->p);
                 for(k = 0; k < cd->p; k++) {
                     if(j) printf(", ");
                     if(cd->a[k] == m3dcp_vc_t) printf("%g", *((float*)&model->shape[i].cmd[j].arg[k]));
@@ -894,7 +904,11 @@ void dump_cstruct(m3d_t *model)
                         m3d_propertytypes[k].id + 128 == model->material[i].prop[j].type) { l = k; break; }
                 if(l == 256) { printf("unknown property? value.num:0x%x }", model->material[i].prop[j].value.num); break; }
                 k = model->material[i].prop[j].type >= 128 ? m3dpf_map : m3d_propertytypes[l].format;
+#ifdef M3D_ASCII
                 printf("m3dp_%s%s, value.", model->material[i].prop[j].type >= 128 ? "map_" : "", m3d_propertytypes[l].key);
+#else
+                printf(", value.");
+#endif
                 switch(k) {
                     case m3dpf_color: printf("color:0x%08x }", model->material[i].prop[j].value.color); break;
                     case m3dpf_float: printf("fnum:%g }", model->material[i].prop[j].value.fnum); break;

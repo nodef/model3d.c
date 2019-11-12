@@ -1,7 +1,7 @@
 Model 3D Integration with Assimp
 ================================
 
-The [M3D format](https://gitlab.com/bztsrc/model3d/blob/master/docs/m3d_format.md) is implemented in [Assimp](https://assimp.org).
+The [M3D format](https://gitlab.com/bztsrc/model3d/blob/master/docs/m3d_format.md) is implemented in [Assimp](http://assimp.org).
 This documentation details the specifics how an [in-memory model](https://gitlab.com/bztsrc/model3d/blob/master/docs/usage.md) is
 mapped into Assimp structures. The [SDK](https://gitlab.com/bztsrc/model3d/blob/master/m3d.h)'s read file callback is implemented
 using Assimp's IOSystem.
@@ -20,7 +20,7 @@ aiScene->mRootNode
  |              |->mName = material names are the same
  |              \->mProperties = converted using a static table in assimp/code/M3D/M3DMaterials.h
  |->aiTexture mTextures[] = m3d textures mapped one-to-one
- |              |->achFormatHint = always "rgba8888"
+ |              |->achFormatHint = either "rgba0800" (grayscale), "rgba0808" (ga), "rgba8880" (rgb) or "rgba8888" (rgba)
  |              \->mFilename = converted as m3d texture identifier + ".png"
  \->aiMesh mMeshes[] = all coordinates in model space
             |->mPrimitiveType = always aiPrimitiveType_TRIANGLE

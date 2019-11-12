@@ -160,9 +160,10 @@ typedef struct {
 /* texture */
 typedef struct {
     char *name;                 /* texture name */
-    uint32_t *d;                /* pixels data */
+    uint8_t *d;                 /* pixels data */
     uint16_t w;                 /* width */
     uint16_t h;                 /* height */
+    uint8_t f;                  /* format, 1 = grayscale, 2 = grayscale+alpha, 3 = rgb, 4 = rgba */
 } m3dtx_t;
 #define m3d_texturedata_t m3dtx_t
 
@@ -2182,10 +2183,12 @@ M3D_INDEX _m3d_gettx(m3d_t *model, m3dread_t readfilecb, m3dfree_t freecb, char 
         s.img_buffer = s.img_buffer_original = (stbi_uc *) buff;
         s.img_buffer_end = s.img_buffer_original_end = (stbi_uc *) buff+len;
         /* don't use model->texture[i].w directly, it's a uint16_t */
-        w = h = 0;
-        model->texture[i].d = (uint32_t*)stbi__png_load(&s, (int*)&w, (int*)&h, (int*)&len, STBI_rgb_alpha, &ri);
+        w = h = len = 0;
+        ri.bits_per_channel = 8;
+        model->texture[i].d = (uint8_t*)stbi__png_load(&s, (int*)&w, (int*)&h, (int*)&len, 0, &ri);
         model->texture[i].w = w;
         model->texture[i].h = h;
+        model->texture[i].f = (uint8_t)len;
 #endif
     } else {
 #ifdef M3D_TX_INTERP
@@ -2342,23 +2345,27 @@ m3d_t *m3d_load(unsigned char *data, m3dread_t readfilecb, m3dfree_t freecb, m3d
     unsigned int i, j, k, l, n, am, len = 0, reclen, offs;
     char *name, *lang;
     float f;
-#ifndef M3D_NONORMALS
-    m3dv_t *norm = NULL, *v0, *v1, *v2, va, vb;
-#endif
     m3d_t *model;
     M3D_INDEX mi;
     M3D_FLOAT w;
-#ifndef M3D_NOANIMATION
-    M3D_FLOAT r[16];
-#endif
     m3dcd_t *cd;
     m3dtx_t *tx;
     m3dh_t *h;
     m3dm_t *m;
     m3da_t *a;
-    m3db_t *b;
     m3di_t *t;
+#ifndef M3D_NONORMALS
+    m3dv_t *norm = NULL, *v0, *v1, *v2, va, vb;
+#endif
+#ifndef M3D_NOANIMATION
+    M3D_FLOAT r[16];
+#endif
+#if !defined(M3D_NOWEIGHTS) || !defined(M3D_NOANIMATION)
+    m3db_t *b;
+#endif
+#ifndef M3D_NOWEIGHTS
     m3ds_t *sk;
+#endif
 #ifdef M3D_ASCII
     m3ds_t s;
     M3D_INDEX bi[M3D_BONEMAXLEVEL+1], level;
@@ -2859,7 +2866,8 @@ m3d_t *m3d_load(unsigned char *data, m3dread_t readfilecb, m3dfree_t freecb, m3d
                         model->inlined[i].data = (*readfilecb)(pe, &model->inlined[i].length);
                         if(model->inlined[i].data) {
                             fn = strrchr(pe, '.');
-                            if(fn && (!strcmp(fn, ".png") || !strcmp(fn, ".PNG"))) *fn = 0;
+                            if(fn && (fn[1] == 'p' || fn[1] == 'P') && (fn[2] == 'n' || fn[2] == 'N') &&
+                                (fn[3] == 'g' || fn[3] == 'G')) *fn = 0;
                             fn = strrchr(pe, '/');
                             if(!fn) fn = strrchr(pe, '\\');
                             if(!fn) fn = pe; else fn++;
@@ -3854,6 +3862,11 @@ typedef struct {
     M3D_INDEX newidx;
 } m3dssave_t;
 
+typedef struct {
+    m3df_t data;
+    uint8_t opacity;
+} m3dfsave_t;
+
 /* create unique list of strings */
 static m3dstr_t *_m3d_addstr(m3dstr_t *str, uint32_t *numstr, char *s)
 {
@@ -3909,7 +3922,10 @@ static uint32_t _m3d_stridx(m3dstr_t *str, uint32_t numstr, char *s)
 }
 
 /* compare to faces by their material */
-static int _m3d_facecmp(const void *a, const void *b) { return (int)(((m3df_t*)a)->materialid) - (int)(((m3df_t*)b)->materialid); }
+static int _m3d_facecmp(const void *a, const void *b) {
+    const m3dfsave_t *A = (const m3dfsave_t*)a, *B = (const m3dfsave_t*)b;
+    return A->opacity != B->opacity ? (int)B->opacity - (int)A->opacity : (int)A->data.materialid - (int)B->data.materialid;
+}
 /* compare UVs */
 static int _m3d_ticmp(const void *a, const void *b) { return memcmp(a, b, sizeof(m3dti_t)); }
 /* compare skin groups */
@@ -3925,8 +3941,8 @@ static int _m3d_vrtxcmp(const void *a, const void *b) {
 /* compare labels */
 _inline int _m3d_strcmp(char *a, char *b)
 {
-    if(a == NULL && b != NULL) return 1;
-    if(a != NULL && b == NULL) return -1;
+    if(a == NULL && b != NULL) return -1;
+    if(a != NULL && b == NULL) return 1;
     if(a == NULL && b == NULL) return 0;
     return strcmp(a, b);
 }
@@ -4054,13 +4070,14 @@ unsigned char *m3d_save(m3d_t *model, int quality, int flags, unsigned int *size
     M3D_INDEX last, *vrtxidx = NULL, *mtrlidx = NULL, *tmapidx = NULL, *skinidx = NULL;
     uint32_t idx, numcmap = 0, *cmap = NULL, numvrtx = 0, maxvrtx = 0, numtmap = 0, maxtmap = 0, numproc = 0;
     uint32_t numskin = 0, maxskin = 0, numstr = 0, maxt = 0, maxbone = 0;
+    uint8_t *opa;
     m3dcd_t *cd;
     m3dc_t *cmd;
     m3dstr_t *str = NULL;
     m3dvsave_t *vrtx = NULL, vertex;
     m3dtisave_t *tmap = NULL, tcoord;
     m3dssave_t *skin = NULL, sk;
-    m3df_t *face = NULL;
+    m3dfsave_t *face = NULL;
     m3dhdr_t *h = NULL;
     m3dm_t *m;
     m3da_t *a;
@@ -4085,6 +4102,9 @@ unsigned char *m3d_save(m3d_t *model, int quality, int flags, unsigned int *size
         mtrlidx = (M3D_INDEX*)M3D_MALLOC(model->nummaterial * sizeof(M3D_INDEX));
         if(!mtrlidx) goto memerr;
         memset(mtrlidx, 255, model->nummaterial * sizeof(M3D_INDEX));
+        opa = (uint8_t*)M3D_MALLOC(model->nummaterial * 2 * sizeof(M3D_INDEX));
+        if(!opa) goto memerr;
+        memset(opa, 255, model->nummaterial * 2 * sizeof(M3D_INDEX));
     }
     if(model->numtmap && !(flags & M3D_EXP_NOTXTCRD)) {
         tmapidx = (M3D_INDEX*)M3D_MALLOC(model->numtmap * sizeof(M3D_INDEX));
@@ -4096,12 +4116,32 @@ unsigned char *m3d_save(m3d_t *model, int quality, int flags, unsigned int *size
         /* face */
         if(model->numface && model->face) {
             M3D_LOG("Processing mesh face");
-            face = (m3df_t*)M3D_MALLOC(model->numface * sizeof(m3df_t));
+            face = (m3dfsave_t*)M3D_MALLOC(model->numface * sizeof(m3dfsave_t));
             if(!face) goto memerr;
-            memcpy(face, model->face, model->numface * sizeof(m3df_t));
             for(i = 0; i < model->numface; i++) {
-                if(!(flags & M3D_EXP_NOMATERIAL) && model->face[i].materialid < model->nummaterial)
-                    mtrlidx[model->face[i].materialid] = 0;
+                memcpy(&face[i].data, &model->face[i], sizeof(m3df_t));
+                face[i].opacity = 255;
+                if(!(flags & M3D_EXP_NOMATERIAL) && model->face[i].materialid < model->nummaterial) {
+                    if(model->material[model->face[i].materialid].numprop) {
+                        mtrlidx[model->face[i].materialid] = 0;
+                        if(opa[model->face[i].materialid * 2]) {
+                            m = &model->material[model->face[i].materialid];
+                            for(j = 0; j < m->numprop; j++)
+                                if(m->prop[j].type == m3dp_Kd) {
+                                    opa[model->face[i].materialid * 2 + 1] = ((uint8_t*)&m->prop[j].value.color)[3];
+                                    break;
+                                }
+                            for(j = 0; j < m->numprop; j++)
+                                if(m->prop[j].type == m3dp_d) {
+                                    opa[model->face[i].materialid * 2 + 1] = (uint8_t)(m->prop[j].value.fnum * 255);
+                                    break;
+                                }
+                            opa[model->face[i].materialid * 2] = 0;
+                        }
+                        face[i].opacity = opa[model->face[i].materialid * 2 + 1];
+                    } else
+                        face[i].data.materialid = (M3D_INDEX)-1U;
+                }
                 for(j = 0; j < 3; j++) {
                     k = model->face[i].vertex[j];
                     if(k < model->numvertex)
@@ -4121,22 +4161,23 @@ unsigned char *m3d_save(m3d_t *model, int quality, int flags, unsigned int *size
                 }
                 /* convert from CW to CCW */
                 if(flags & M3D_EXP_IDOSUCK) {
-                    j = face[i].vertex[1];
-                    face[i].vertex[1] = face[i].vertex[2];
-                    face[i].vertex[2] = face[i].vertex[1];
-                    j = face[i].normal[1];
-                    face[i].normal[1] = face[i].normal[2];
-                    face[i].normal[2] = face[i].normal[1];
-                    j = face[i].texcoord[1];
-                    face[i].texcoord[1] = face[i].texcoord[2];
-                    face[i].texcoord[2] = face[i].texcoord[1];
+                    j = face[i].data.vertex[1];
+                    face[i].data.vertex[1] = face[i].data.vertex[2];
+                    face[i].data.vertex[2] = face[i].data.vertex[1];
+                    j = face[i].data.normal[1];
+                    face[i].data.normal[1] = face[i].data.normal[2];
+                    face[i].data.normal[2] = face[i].data.normal[1];
+                    j = face[i].data.texcoord[1];
+                    face[i].data.texcoord[1] = face[i].data.texcoord[2];
+                    face[i].data.texcoord[2] = face[i].data.texcoord[1];
                 }
             }
-            qsort(face, model->numface, sizeof(m3df_t), _m3d_facecmp);
+            qsort(face, model->numface, sizeof(m3dfsave_t), _m3d_facecmp);
         }
         if(model->numshape && model->shape) {
             M3D_LOG("Processing shape face");
             for(i = 0; i < model->numshape; i++) {
+                if(!model->shape[i].numcmd) continue;
                 str = _m3d_addstr(str, &numstr, model->shape[i].name);
                 if(!str) goto memerr;
                 for(j = 0; j < model->shape[i].numcmd; j++) {
@@ -4225,7 +4266,7 @@ unsigned char *m3d_save(m3d_t *model, int quality, int flags, unsigned int *size
     if(!(flags & M3D_EXP_NOMATERIAL)) {
         M3D_LOG("Processing materials");
         for(i = k = 0; i < model->nummaterial; i++) {
-            if(mtrlidx[i] == (M3D_INDEX)-1U) continue;
+            if(mtrlidx[i] == (M3D_INDEX)-1U || !model->material[i].numprop) continue;
             mtrlidx[i] = k++;
             m = &model->material[i];
             str = _m3d_addstr(str, &numstr, m->name);
@@ -4234,6 +4275,7 @@ unsigned char *m3d_save(m3d_t *model, int quality, int flags, unsigned int *size
                 if(!(flags & M3D_EXP_NOCMAP) && m->prop[j].type < 128) {
                     for(l = 0; l < sizeof(m3d_propertytypes)/sizeof(m3d_propertytypes[0]); l++) {
                         if(m->prop[j].type == m3d_propertytypes[l].id && m3d_propertytypes[l].format == m3dpf_color) {
+                            ((uint8_t*)&m->prop[j].value.color)[3] = opa[i * 2 + 1];
                             cmap = _m3d_addcmap(cmap, &numcmap, m->prop[j].value.color);
                             if(!cmap) goto memerr;
                             break;
@@ -4602,7 +4644,7 @@ memerr: if(vrtxidx) M3D_FREE(vrtxidx);
             last = (M3D_INDEX)-1U;
             if(!(flags & M3D_EXP_NOMATERIAL))
                 for(i = 0; i < model->numface; i++) {
-                    j = face[i].materialid < model->nummaterial ? face[i].materialid : (M3D_INDEX)-1U;
+                    j = face[i].data.materialid < model->nummaterial ? face[i].data.materialid : (M3D_INDEX)-1U;
                     if(j != last) {
                         last = j;
                         if(last < model->nummaterial)
@@ -4615,7 +4657,7 @@ memerr: if(vrtxidx) M3D_FREE(vrtxidx);
             ptr += sprintf(ptr, "Mesh\r\n");
             last = (M3D_INDEX)-1U;
             for(i = 0; i < model->numface; i++) {
-                j = face[i].materialid < model->nummaterial ? face[i].materialid : (M3D_INDEX)-1U;
+                j = face[i].data.materialid < model->nummaterial ? face[i].data.materialid : (M3D_INDEX)-1U;
                 if(!(flags & M3D_EXP_NOMATERIAL) && j != last) {
                     last = j;
                     if(last < model->nummaterial) {
@@ -4628,15 +4670,15 @@ memerr: if(vrtxidx) M3D_FREE(vrtxidx);
                 }
                 /* hardcoded triangles. Should be repeated as many times as the number of edges in polygon */
                 for(j = 0; j < 3; j++) {
-                    ptr += sprintf(ptr, "%s%d", j?" ":"", vrtxidx[face[i].vertex[j]]);
+                    ptr += sprintf(ptr, "%s%d", j?" ":"", vrtxidx[face[i].data.vertex[j]]);
                     k = -1U;
-                    if(!(flags & M3D_EXP_NOTXTCRD) && (face[i].texcoord[j] != (M3D_INDEX)-1U) &&
-                        (tmapidx[face[i].texcoord[j]] != (M3D_INDEX)-1U)) {
-                            k = tmapidx[face[i].texcoord[j]];
+                    if(!(flags & M3D_EXP_NOTXTCRD) && (face[i].data.texcoord[j] != (M3D_INDEX)-1U) &&
+                        (tmapidx[face[i].data.texcoord[j]] != (M3D_INDEX)-1U)) {
+                            k = tmapidx[face[i].data.texcoord[j]];
                             ptr += sprintf(ptr, "/%d", k);
                     }
-                    if(!(flags & M3D_EXP_NONORMAL) && (face[i].normal[j] != (M3D_INDEX)-1U))
-                        ptr += sprintf(ptr, "%s/%d", k == -1U? "/" : "", vrtxidx[face[i].normal[j]]);
+                    if(!(flags & M3D_EXP_NONORMAL) && (face[i].data.normal[j] != (M3D_INDEX)-1U))
+                        ptr += sprintf(ptr, "%s/%d", k == -1U? "/" : "", vrtxidx[face[i].data.normal[j]]);
                 }
                 ptr += sprintf(ptr, "\r\n");
             }
@@ -5032,8 +5074,9 @@ memerr: if(vrtxidx) M3D_FREE(vrtxidx);
         if(model->numinlined && model->inlined && !(flags & M3D_EXP_NOFACE)) {
             /* all inlined assets which are not textures should be procedural surfaces */
             for(j = 0; j < model->numinlined; j++) {
-                if(!model->inlined[j].name || !*model->inlined[j].name || !model->inlined[j].length || !model->inlined[j].data ||
-                 (model->inlined[j].data[1] == 'P' && model->inlined[j].data[2] == 'N' && model->inlined[j].data[3] == 'G'))
+                if(!model->inlined[j].name || !model->inlined[j].name[0] || model->inlined[j].length < 4 ||
+                    !model->inlined[j].data || (model->inlined[j].data[1] == 'P' && model->inlined[j].data[2] == 'N' &&
+                    model->inlined[j].data[3] == 'G'))
                     continue;
                 for(i = k = 0; i < model->numtexture; i++) {
                     if(!strcmp(model->inlined[j].name, model->texture[i].name)) { k = 1; break; }
@@ -5061,25 +5104,25 @@ memerr: if(vrtxidx) M3D_FREE(vrtxidx);
             out = (uint8_t*)h + len + 8;
             last = (M3D_INDEX)-1U;
             for(i = 0; i < model->numface; i++) {
-                if(!(flags & M3D_EXP_NOMATERIAL) && face[i].materialid != last) {
-                    last = face[i].materialid;
+                if(!(flags & M3D_EXP_NOMATERIAL) && face[i].data.materialid != last) {
+                    last = face[i].data.materialid;
                     idx = last < model->nummaterial ? _m3d_stridx(str, numstr, model->material[last].name) : 0;
                     *out++ = 0;
                     out = _m3d_addidx(out, si_s, idx);
                 }
                 /* hardcoded triangles. */
                 k = (3 << 4) |
-                    (((flags & M3D_EXP_NOTXTCRD) || !ti_s || face[i].texcoord[0] == (M3D_INDEX)-1U ||
-                    face[i].texcoord[1] == (M3D_INDEX)-1U || face[i].texcoord[2] == (M3D_INDEX)-1U) ? 0 : 1) |
-                    (((flags & M3D_EXP_NONORMAL) || face[i].normal[0] == (M3D_INDEX)-1U ||
-                    face[i].normal[1] == (M3D_INDEX)-1U || face[i].normal[2] == (M3D_INDEX)-1U) ? 0 : 2);
+                    (((flags & M3D_EXP_NOTXTCRD) || !ti_s || face[i].data.texcoord[0] == (M3D_INDEX)-1U ||
+                    face[i].data.texcoord[1] == (M3D_INDEX)-1U || face[i].data.texcoord[2] == (M3D_INDEX)-1U) ? 0 : 1) |
+                    (((flags & M3D_EXP_NONORMAL) || face[i].data.normal[0] == (M3D_INDEX)-1U ||
+                    face[i].data.normal[1] == (M3D_INDEX)-1U || face[i].data.normal[2] == (M3D_INDEX)-1U) ? 0 : 2);
                 *out++ = k;
                 for(j = 0; j < 3; j++) {
-                    out = _m3d_addidx(out, vi_s, vrtxidx[face[i].vertex[j]]);
+                    out = _m3d_addidx(out, vi_s, vrtxidx[face[i].data.vertex[j]]);
                     if(k & 1)
-                        out = _m3d_addidx(out, ti_s, tmapidx[face[i].texcoord[j]]);
+                        out = _m3d_addidx(out, ti_s, tmapidx[face[i].data.texcoord[j]]);
                     if(k & 2)
-                        out = _m3d_addidx(out, vi_s, vrtxidx[face[i].normal[j]]);
+                        out = _m3d_addidx(out, vi_s, vrtxidx[face[i].data.normal[j]]);
                 }
             }
             *length = (uint64_t)out - (uint64_t)((uint8_t*)h + len);
@@ -5202,7 +5245,7 @@ memerr: if(vrtxidx) M3D_FREE(vrtxidx);
         /* inlined assets */
         if(model->numinlined && model->inlined && (numproc || (flags & M3D_EXP_INLINE))) {
             for(j = 0; j < model->numinlined; j++) {
-                if(!model->inlined[j].name || !*model->inlined[j].name || !model->inlined[j].length || !model->inlined[j].data)
+                if(!model->inlined[j].name || !model->inlined[j].name[0] || model->inlined[j].length<4 || !model->inlined[j].data)
                     continue;
                 if(!(flags & M3D_EXP_INLINE)) {
                     if(model->inlined[j].data[1] == 'P' && model->inlined[j].data[2] == 'N' && model->inlined[j].data[3] == 'G')
@@ -5312,7 +5355,7 @@ namespace M3D {
             Model(_unused const unsigned char *data, _unused m3dread_t ReadFileCB,
                 _unused m3dfree_t FreeCB, _unused M3D::Model mtllib) {
 #ifndef M3D_NOIMPORTER
-                this->model = m3d_load(data, ReadFileCB, FreeCB, mtllib.model);
+                this->model = m3d_load((unsigned char*)data, ReadFileCB, FreeCB, mtllib.model);
 #else
                 Model();
 #endif
@@ -5331,8 +5374,8 @@ namespace M3D {
             void setDescription(std::string desc) { this->model->desc = (char*)desc.c_str(); }
             float getScale() { return this->model->scale; }
             void setScale(float scale) { this->model->scale = scale; }
-            std::vector<unsigned char> getPreview() { return this->model->preview && this->model->preview.data ?
-                std::vector<unsigned char>(this->model->preview.data, this->model->preview.data + this.model->preview.length) :
+            std::vector<unsigned char> getPreview() { return this->model->preview.data ?
+                std::vector<unsigned char>(this->model->preview.data, this->model->preview.data + this->model->preview.length) :
                 std::vector<unsigned char>(); }
             std::vector<uint32_t> getColorMap() { return this->model->cmap ? std::vector<uint32_t>(this->model->cmap,
                 this->model->cmap + this->model->numcmap) : std::vector<uint32_t>(); }

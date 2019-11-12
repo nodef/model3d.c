@@ -90,6 +90,9 @@ CFLAGS += -I/usr/include/GL -I/usr/include/SDL2
 LIBS = -lGL -lSDL2
 endif
 endif
+ifneq ($(PROFILING),)
+CFLAGS += -g -DPROFILING
+endif
 
 all: $(TARGET)
 

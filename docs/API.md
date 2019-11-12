@@ -440,9 +440,10 @@ Returns the texture map UV coordinates map or NULL.
 ```c
 typedef struct {
     char *name;                 /* texture name */
+    uint8_t *d;                 /* pixels data */
     uint16_t w;                 /* width */
     uint16_t h;                 /* height */
-    uint32_t *d;                /* pixels data */
+    uint8_t f;                  /* format, 1 = grayscale, 2 = grayscale+alpha, 3 = rgb, 4 = rgba */
 } m3dtx_t;
 uint32_t m3d_t.numtexture / m3dtx_t *m3d_t.texture
 std::vector<m3dtx_t> M3D::Model.getTextures()

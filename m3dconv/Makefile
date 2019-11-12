@@ -27,6 +27,14 @@
 CFLAGS = -I ../ -ansi -pedantic -Wall -Wextra
 LIBS = -lassimp
 
+ifneq ($(PROFILING),)
+CFLAGS += -g -DPROFILING
+endif
+ifneq ($(EXPINLINE),)
+CFLAGS += -DEXPINLINE
+LIBS += -lpng -limagequant
+endif
+
 SRCS = $(wildcard *.c)
 BINS = $(SRCS:.c=)
 
@@ -37,3 +45,4 @@ all: $(BINS)
 
 clean:
 	rm $(BINS) 2>/dev/null || true
+

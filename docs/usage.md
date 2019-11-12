@@ -217,18 +217,20 @@ as std::string.
 | Type      | Name | Desciprition        |
 |-----------|------|---------------------|
 | char*     | name | name of the texture |
+| uint8_t*  | d    | pixel data array    |
 | uint16_t  | w    | width               |
 | uint16_t  | h    | height              |
-| uint32_t* | d    | pixel data array    |
+| uint8_t   | f    | format              |
 
 ```c
 /* C */
 for(i = 0; i < myModel->numtexture; i++) {
-    printf("textureid %d. name %s, dimensions %d x %d, pixelbuf %p\n",
+    printf("textureid %d. name %s, dimensions %d x %d, numcomponent %d, pixelbuf %p\n",
         i,
         myModel->texture[i].name,
         myModel->texture[i].w,
         myModel->texture[i].h,
+        myModel->texture[i].f,
         myModel->texture[i].d);
 }
 
@@ -236,6 +238,9 @@ for(i = 0; i < myModel->numtexture; i++) {
 std::vector<m3dtx_t> textures = myModel->getTextures();
 std::string first_textures_name = myModel->getTextureName(0);
 ```
+Pixel data is typically RGBA (where the least significant byte is the red component), when `f` is 4. With 2, each pixel will
+be a grayscale plus alpha channel. Finally, with `f` being 1, each pixel is a grayscale pixel. The size of `d` array is always
+`w` * `h` * `f`.
 
 Now parts of the textures are mapped by coordinates. Model faces are referencing those by indices, called texture map index. To
 query those mappings, use:
@@ -974,7 +979,9 @@ myModel->inlined[1].name = "coat";
 myModel->inlined[1].length = coat_png_filesize;
 myModel->inlined[1].data = &coat_png_filecontent;
 ```
-Only PNG textures are allowed, they should use palettes, and should be minimized (for example with the tinypng.com service).
+Only PNG textures are allowed, they should use palettes, and should be minimized (for example with
+[pngquant2](https://github.com/kornelski/pngquant) or the online tinypng.com service). If the m3dconv utility was compiled
+with EXPINLINE option, then it will take care of the texture conversion for you.
 
 ### Adding Scripts
 

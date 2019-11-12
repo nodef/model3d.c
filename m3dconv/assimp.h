@@ -31,6 +31,10 @@
 #include <assimp/cimport.h>
 #include <assimp/scene.h>
 #include <assimp/postprocess.h>
+#ifdef EXPINLINE
+#include <png.h>
+#include <libimagequant.h>
+#endif
 
 unsigned char *readfile(char *fn, unsigned int *size);
 
@@ -101,6 +105,11 @@ typedef struct {
 node_t *nodes = NULL;
 unsigned int numnodes = 0;
 unsigned int numskeleton = 0;
+
+typedef struct {
+    unsigned int length;
+    unsigned char *data;
+} pngbuf_t;
 
 /* helpers for debugging */
 void _assimp_prt(struct aiMatrix4x4 *m)
@@ -217,6 +226,13 @@ void _assimp_decomposematrix(struct aiMatrix4x4 *m, struct aiVector3D *p, struct
         rot.c1 = m->c1; rot.c2 = m->c2; rot.c3 = m->c3;
         aiCreateQuaternionFromMatrix(q, &rot);
     }
+}
+/* get rotation matrix */
+void _assimp_extract3x3(struct aiMatrix3x3 *m3, struct aiMatrix4x4 *m4)
+{
+    m3->a1 = m4->a1; m3->a2 = m4->a2; m3->a3 = m4->a3;
+    m3->b1 = m4->b1; m3->b2 = m4->b2; m3->b3 = m4->b3;
+    m3->c1 = m4->c1; m3->c2 = m4->c2; m3->c3 = m4->c3;
 }
 
 /**
@@ -396,12 +412,167 @@ void _assimp_fixnodes()
 */
 }
 
+#ifdef EXPINLINE
+/* png helpers */
+static void _assimp_pngerr(png_structp png_ptr, png_const_charp str)
+{
+    pngbuf_t *pngbuf = (pngbuf_t*)png_get_io_ptr(png_ptr);
+    fprintf(stderr, "m3dconv: png compression failed: %s\n", str);
+    if(pngbuf && pngbuf->data) { free(pngbuf->data); pngbuf->data = NULL; }
+    pngbuf->length = 0;
+}
+static void _assimp_pngwr(png_structp png_ptr, png_bytep data, png_size_t length)
+{
+    unsigned int i;
+    pngbuf_t *pngbuf = (pngbuf_t*)png_get_io_ptr(png_ptr);
+    i = pngbuf->length; pngbuf->length += length;
+    pngbuf->data = (unsigned char*)realloc(pngbuf->data, pngbuf->length);
+    if(!pngbuf->data) { fprintf(stderr, "m3dconv: unable to allocate memory\n"); exit(1); }
+    memcpy(pngbuf->data + i, data, length);
+}
+
+/**
+ * Get inlined textures
+ */
+void _assimp_textures(m3d_t *m3d)
+{
+    unsigned int i, j, k, l, o, ct;
+    uint8_t *buff;
+    char *bn;
+    struct aiTexture *tx;
+    png_structp png_ptr;
+    png_infop info_ptr;
+    png_color pal[256];
+    png_byte trns[256];
+    pngbuf_t pngbuf;
+    liq_attr *handle;
+    liq_image *input_image;
+    liq_result *quantization_result;
+    const liq_palette *liqpalette;
+
+    for(i = 0; i < scene->mNumTextures; i++) {
+        tx = scene->mTextures[i];
+        if(!tx->mWidth || !tx->mHeight || !tx->pcData) continue;
+        bn = strrchr((const char*)&tx->mFilename.data, '.');
+        if(bn) *bn = 0;
+        bn = strrchr((const char*)&tx->mFilename.data, '/');
+        if(!bn) bn = strrchr((const char*)&tx->mFilename.data, '\\');
+        if(!bn) bn = tx->mFilename.data; else bn++;
+        bn = _m3d_safestr(bn, 0);
+        for(l = 0, o = -1U; l < m3d->numtexture; l++)
+            if(!strcmp(bn, m3d->texture[l].name)) { o = l; free(bn); break; }
+        if(o != -1U) continue;
+        o = m3d->numtexture++;
+        m3d->texture = (m3dtx_t*)realloc(m3d->texture, m3d->numtexture * sizeof(m3dtx_t));
+        if(!m3d->texture) { fprintf(stderr, "m3dconv: unable to allocate memory\n"); exit(1); }
+        m3d->texture[o].name = bn;
+        m3d->texture[o].w = 0;
+        m3d->texture[o].h = 0;
+        m3d->texture[o].d = NULL;
+        if(storeinline) {
+            l = 1; ct = PNG_COLOR_TYPE_GRAY;
+            if(!strcmp(tx->achFormatHint, "rgba8008")) { l = 2; ct = PNG_COLOR_TYPE_GRAY_ALPHA; } else
+            if(!strcmp(tx->achFormatHint, "rgba0808")) { l = 2; ct = PNG_COLOR_TYPE_GRAY_ALPHA; } else
+            if(!strcmp(tx->achFormatHint, "rgba0088")) { l = 2; ct = PNG_COLOR_TYPE_GRAY_ALPHA; } else
+            if(!strcmp(tx->achFormatHint, "rgba8880")) { l = 3; ct = PNG_COLOR_TYPE_RGB_ALPHA; } else
+            if(!strcmp(tx->achFormatHint, "rgba8888")) { l = 4; ct = PNG_COLOR_TYPE_RGB_ALPHA; }
+            buff = (uint8_t*)malloc(tx->mWidth * tx->mHeight * l);
+            if(!buff) { fprintf(stderr, "m3dconv: unable to allocate memory\n"); exit(1); }
+            for(j = k = 0; j < tx->mWidth * tx->mHeight; j++)
+                switch(l) {
+                    case 1:
+                        buff[k++] = tx->achFormatHint[4] == '8' ? tx->pcData[j].r :
+                        (tx->achFormatHint[5] == '8' ? tx->pcData[j].g :tx->pcData[j].b);
+                    break;
+                    case 2:
+                        buff[k++] = tx->achFormatHint[4] == '8' ? tx->pcData[j].r :
+                        (tx->achFormatHint[5] == '8' ? tx->pcData[j].g :tx->pcData[j].b);
+                        buff[k++] = tx->pcData[j].a;
+                    break;
+                    case 3:
+                        buff[k++] = tx->pcData[j].r; buff[k++] = tx->pcData[j].g;
+                        buff[k++] = tx->pcData[j].b; buff[k++] = 255;
+                    break;
+                    case 4:
+                        buff[k++] = tx->pcData[j].r; buff[k++] = tx->pcData[j].g;
+                        buff[k++] = tx->pcData[j].b; buff[k++] = tx->pcData[j].a;
+                    break;
+                }
+            png_ptr = png_create_write_struct(PNG_LIBPNG_VER_STRING, NULL, _assimp_pngerr, NULL);
+            if(!png_ptr) {
+                _assimp_pngerr(NULL, "png_create_write_struct failed");
+                free(buff);
+                continue;
+            }
+            info_ptr = png_create_info_struct(png_ptr);
+            if(!info_ptr) {
+                _assimp_pngerr(NULL, "png_create_info_struct failed");
+                png_destroy_write_struct(&png_ptr, NULL);
+                free(buff);
+                continue;
+            }
+            if(setjmp(png_jmpbuf(png_ptr))) {
+                _assimp_pngerr(NULL, "unknown error happened");
+                png_destroy_write_struct(&png_ptr, &info_ptr);
+                free(buff);
+                if(pngbuf.data) free(pngbuf.data);
+                continue;
+            }
+            memset(&pngbuf, 0, sizeof(pngbuf_t));
+            png_set_write_fn(png_ptr, &pngbuf, _assimp_pngwr, NULL);
+            png_set_compression_level(png_ptr, 9);
+            png_set_compression_mem_level(png_ptr, 5);
+            png_set_filter(png_ptr, PNG_FILTER_TYPE_BASE, PNG_FILTER_VALUE_NONE);
+            if(l > 2) {
+                /* why can't people design a simple and clean API? This liq is braindead too. */
+                handle = liq_attr_create();
+                input_image = liq_image_create_rgba(handle, buff, tx->mWidth, tx->mHeight, 0);
+                if (liq_image_quantize(input_image, handle, &quantization_result) == LIQ_OK) {
+                    liq_set_dithering_level(quantization_result, 1.0);
+                    liqpalette = liq_get_palette(quantization_result);
+                    liq_write_remapped_image(quantization_result, input_image, buff, tx->mWidth * tx->mHeight);
+                    ct = PNG_COLOR_TYPE_PALETTE;
+                    for(j = k = 0; j < liqpalette->count; j++) {
+                        pal[j].red = liqpalette->entries[j].r;
+                        pal[j].green = liqpalette->entries[j].g;
+                        pal[j].blue = liqpalette->entries[j].b;
+                        trns[j] = liqpalette->entries[j].a;
+                        if(trns[j] < 255) k++;
+                    }
+                    png_set_PLTE(png_ptr, info_ptr, pal, liqpalette->count);
+                    if(k)
+                        png_set_tRNS(png_ptr, info_ptr, trns, k, NULL);
+                }
+            }
+            png_set_IHDR(png_ptr, info_ptr, tx->mWidth, tx->mHeight, 8, ct, PNG_INTERLACE_NONE,
+                PNG_COMPRESSION_TYPE_DEFAULT, PNG_FILTER_TYPE_BASE);
+            png_write_info(png_ptr, info_ptr);
+            png_set_packing(png_ptr);
+            png_write_image(png_ptr, (png_bytepp)&buff);
+            png_write_end(png_ptr, info_ptr);
+            png_destroy_write_struct(&png_ptr, &info_ptr);
+            free(buff);
+            if(pngbuf.length && pngbuf.data) {
+                inlined = (m3di_t*)realloc(inlined, (numinlined+1) * sizeof(m3di_t));
+                if(!inlined) { fprintf(stderr, "m3dconv: memory allocation error\n"); exit(3); }
+                inlined[numinlined].name = bn;
+                inlined[numinlined].length = pngbuf.length;
+                inlined[numinlined].data = pngbuf.data;
+                numinlined++;
+                if(verbose>1) printf("  Inlining '%s'\n", bn);
+            }
+        }
+    }
+}
+#endif
+
 /**
  * This does the hard work of parsing most of the assimp structures
  */
 void _assimp_mesh(m3d_t *m3d, char *fn)
 {
     struct aiMatrix4x4 mt;
+    struct aiMatrix3x3 mr;
     struct aiMaterial *mat = NULL;
     struct aiMesh *mesh;
     struct aiFace *face;
@@ -418,6 +589,7 @@ void _assimp_mesh(m3d_t *m3d, char *fn)
         node = nodes[m].node;
         _assimp_toworld(&mt, node);
         _assimp_fixmat(&mt);
+        _assimp_extract3x3(&mr, &mt);
         for(i = 0; i < node->mNumMeshes; i++) {
             mesh = scene->mMeshes[node->mMeshes[i]];
             /* mesh->mMaterialIndex */
@@ -443,14 +615,8 @@ void _assimp_mesh(m3d_t *m3d, char *fn)
                                         if(aiGetMaterialColor(mat, aiProps[k].pKey,aiProps[k].type,aiProps[k].index, &c)
                                             == AI_SUCCESS) {
                                             l = _assimp_color(&c);
-                                            if(l != 0 && (l != 0xff000000 || m3d_propertytypes[k].id == m3dp_Kd)) {
-                                                if(m3d_propertytypes[k].id == m3dp_Kd && aiGetMaterialFloatArray(mat,
-                                                    AI_MATKEY_OPACITY, &f, NULL) == AI_SUCCESS && f > 0.1f) {
-                                                        l &= 0xffffff;
-                                                        l |= ((unsigned int)(f * 255)) << 24;
-                                                }
+                                            if(l != 0)
                                                 _assimp_addprop(&m3d->material[mi], m3d_propertytypes[k].id, l);
-                                            }
                                         }
                                     break;
                                     case m3dpf_float:
@@ -489,22 +655,27 @@ void _assimp_mesh(m3d_t *m3d, char *fn)
                                     tn = _m3d_safestr(sn, 0);
                                     bn = strrchr(tn, '.');
                                     if(bn) *bn = 0;
+                                    /* check if we already have this texture */
                                     for(l = 0, o = -1U; l < m3d->numtexture; l++)
                                         if(!strcmp(tn, m3d->texture[l].name)) { o = l; free(tn); break; }
                                     if(o == -1U) {
                                         /* only png textures can be inlined. Let's try to find the texture file... */
                                         if(storeinline) {
-                                            bn = strrchr(path, '.');
-                                            if(bn) strcpy(bn, ".png");
-                                            if(!readfile(path, &o) && bn) {
-                                                strcpy(bn, ".PNG");
-                                                if(!readfile(path, &o)) {
-                                                    for(o = strlen(path)-1; o > 0 && sn[o]!='/' && sn[o]!='\\'; o--)
-                                                        if(sn[o] >= 'A' && sn[o] <= 'Z') sn[o] += 'a'-'A';
-                                                    readfile(path, &o);
+                                            for(l = 0, o = -1U; l < numinlined; l++)
+                                                if(!strcmp(tn, inlined[l].name)) { o = l; break; }
+                                            if(o == -1U) {
+                                                bn = strrchr(path, '.');
+                                                if(bn) strcpy(bn, ".png");
+                                                if(!readfile(path, &o) && bn) {
+                                                    strcpy(bn, ".PNG");
+                                                    if(!readfile(path, &o)) {
+                                                        for(o = strlen(path)-1; o > 0 && path[o]!='/' && path[o]!='\\'; o--)
+                                                            if(path[o] >= 'A' && path[o] <= 'Z') path[o] += 'a'-'A';
+                                                        readfile(path, &o);
+                                                    }
                                                 }
+                                                if(o && verbose>1) printf("  Inlining '%s'\n", tn);
                                             }
-                                            if(o && verbose>1) printf("  Inlining '%s'\n", tn);
                                         }
                                         o = m3d->numtexture++;
                                         m3d->texture = (m3dtx_t*)realloc(m3d->texture, m3d->numtexture * sizeof(m3dtx_t));
@@ -569,7 +740,7 @@ void _assimp_mesh(m3d_t *m3d, char *fn)
                     idx++;
                     if(mesh->mNormals != NULL && !withoutnorm) {
                         v = mesh->mNormals[l];
-                        aiTransformVecByMatrix4(&v, &mt);
+                        aiTransformVecByMatrix3(&v, &mr);
                         m3d->face[n].normal[k] = (M3D_INDEX)idx;
                         vertex = &m3d->vertex[idx];
                         vertex->x = v.x;
@@ -588,7 +759,6 @@ void _assimp_mesh(m3d_t *m3d, char *fn)
                     }
                 }
             }
-
         }
     }
 }
@@ -642,7 +812,7 @@ int _assimp_skeleton(m3d_t *m3d)
         vertex.z = position.z;
         vertex.w = (M3D_FLOAT)1.0;
         vertex.skinid = (M3D_INDEX)-1U;
-        vertex.type = 0;
+        vertex.type = k == -1U ? VT_WORLD : VT_RELATIVE;
         m3d->vertex = _assimp_addvrtx(m3d->vertex, &m3d->numvertex, &vertex, &k);
 /*printf("bone%d %s %d %g,%g,%g ",i,nodes[i].node->mName.data,k,vertex.x,vertex.y,vertex.z);*/
         nodes[i].pos = (M3D_INDEX)k;
@@ -651,7 +821,7 @@ int _assimp_skeleton(m3d_t *m3d)
         vertex.z = rotation.z;
         vertex.w = rotation.w;
         vertex.skinid = (M3D_INDEX)-2U;
-        vertex.type = 2;
+        vertex.type = VT_QUATERN;
         m3d->vertex = _assimp_addvrtx(m3d->vertex, &m3d->numvertex, &vertex, &k);
 /*printf(" %d %g,%g,%g,%g\n",k,vertex.x,vertex.y,vertex.z,vertex.w);*/
         nodes[i].ori = (M3D_INDEX)k;
@@ -1034,8 +1204,12 @@ m3d_t *assimp_load(char *fn)
     m3d->flags = M3D_FLG_FREESTR;
 
     if(verbose>1) printf("  aiImportFile\n");
-    scene = aiImportFile(fn, aiProcess_Triangulate |
-        (withoutnorm ? 0 : aiProcess_GenSmoothNormals) | (withoutuv ? 0 : aiProcess_GenUVCoords));
+    scene = aiImportFile(fn, aiProcess_Triangulate | aiProcess_FindInstances | aiProcess_RemoveRedundantMaterials |
+#ifdef EXPINLINE
+        aiProcess_EmbedTextures |
+#endif
+        (withoutnorm ? 0 : aiProcess_GenSmoothNormals) | (withoutuv ? 0 : aiProcess_GenUVCoords |
+        aiProcess_TransformUVCoords));
     if(!scene) {
         free(m3d);
         errstr = (char*)aiGetErrorString();
@@ -1044,14 +1218,16 @@ m3d_t *assimp_load(char *fn)
     m3d->name = _m3d_safestr( arg_name && *arg_name ? arg_name : ( strcmp(scene->mRootNode->mName.data, "ROOT") &&
         strcmp(scene->mRootNode->mName.data, "Root") && strcmp(scene->mRootNode->mName.data, "root") ?
         scene->mRootNode->mName.data : (name ? name + 1 : fn)), 2);
-    m3d->license = _m3d_safestr(arg_license, 2);
-    m3d->author = _m3d_safestr(arg_author, 2);
-    m3d->desc = _m3d_safestr(arg_comment, 3);
 
     /* convert assimp node structure into something we can actually work with */
     if(verbose>1) printf("  Converting nodes\n");
     _assimp_nodes(scene->mRootNode);
     _assimp_fixnodes();
+#ifdef EXPINLINE
+    /* convert assimp inlined textures */
+    if(verbose>1) printf("  Converting inlined textures\n");
+    _assimp_textures(m3d);
+#endif
     /* convert assimp meshes into m3d_t */
     if(verbose>1) printf("  Converting meshes\n");
     _assimp_mesh(m3d, fn);
