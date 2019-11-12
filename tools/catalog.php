@@ -135,7 +135,7 @@ body { padding-top: 64px; }
 #results .row th, .filename { font-size:80% }
 #results .row td { text-align: right; }
 #results .row .card-text { display: none; }
-#results .row .col-lg-5 { background:url(images/bg.png) 32px 0px no-repeat; }
+#results .row .col-lg-5 { background:url(images/bg.png) 0px 0px no-repeat; }
 #results .card { width: 170px; padding:5px; margin:5px; display:inline-block; text-align:center; }
 #results .card img { width:160px; height:120px; cursor:pointer; }
 #results .card .col-lg-5 { max-width:100%!important;padding:0px!important; }
