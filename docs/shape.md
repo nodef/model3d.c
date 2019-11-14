@@ -11,27 +11,27 @@ Shapes are mainly used with [CAD models](https://gitlab.com/bztsrc/model3d/blob/
 Command Arguments
 -----------------
 
-The commands can have any combinations of the following arguments (with one exception, `m3dcp_mi_t` not allowed in variodic
+The commands can have any combinations of the following arguments (with one exception, `m3dcp_mi_t` not allowed in variadic
 argument lists):
 
 | Argument   | Description           |
 |------------|-----------------------|
 | m3dcp_mi_t | material index        |
 | m3dcp_hi_t | shape index           |
-| m3dcp_bi_t | bone index            |
+| m3dcp_fi_t | face index            |
 | m3dcp_ti_t | texture map index     |
 | m3dcp_vi_t | vertex index          |
 | m3dcp_vc_t | floating point scalar |
 | m3dcp_i1_t | int8 scalar           |
 | m3dcp_i2_t | int16 scalar          |
 | m3dcp_i4_t | int32 scalar          |
-| m3dcp_va_t | variable argument     |
+| m3dcp_va_t | variadic arguments    |
 
 The available commands are defined in a single static array in [m3d.h](https://gitlab.com/bztsrc/model3d/blob/master/m3d.h),
 called `m3d_commandtypes[]`. If you add to this array, no need to change the M3D SDK, the importer and exporter will support
 the new command instantly.
 
-Variodic argument `m3dcp_va_t` is special, it can occour only once in an argument list, and it can't be the last. It encodes
+Variadic argument `m3dcp_va_t` is special, it can occour only once in an argument list, and it can't be the last. It encodes
 an integer number, the number of how many times the remaining arguments are repeated. For example
 ```
 m3dcp_bi_t, m3dcp_va_t, m3dcp_vi_t = means the command has a bone index argument, then n times a vertex index.
@@ -47,11 +47,11 @@ Technical Commands
 |----:|------------|---------------------|-------------------------------------------------------|
 |   0 | "use"      | mi_t                | use material                                          |
 |   1 | "inc"      | hi_t vi_t qi_t      | include a shape at position with rotation and scaling |
-|   2 | "bone"     | bi_t vi_t qi_t      | include part of the polygon mesh                      |
+|   2 | "mesh"     | fi_t fi_t vi_t qi_t | include part of the polygon mesh                      |
 
-These do not define a shape per se, they are rather references to other chunks. If bi_t in `bone` is -1, then the entire polygon
-mesh is included, otherwise only the vertices selected by the skin groups of the selected bone hierarchy-tree (the M3D SDK creates
-a list of vertices per bone for you to make this simple).
+These do not define a shape per se, they are rather references to other chunks. If the two fi_ts in `mesh` are 0 and -1, then the
+entire polygon mesh is included, otherwise only the vertices selected. First is the start face id, the second is the number of
+polygons to be included.
 
 Approximation and Modifier Parameters
 -------------------------------------
@@ -146,14 +146,14 @@ The command that connects surfaces is called `con` in OBJ, otherwise identical t
 
 For simplicity, examples are given in [A3D](https://gitlab.com/bztsrc/model3d/blob/master/docs/a3d_format.md), which is an
 identical representation of the in-memory format. For clearity, these are the same examples as in the
-[OBJ specification](http://www.cs.utah.edu/~boulos/cs3505/obj_spec.pdf). Variodic arguments in A3D may be confusing at first,
+[OBJ specification](http://www.cs.utah.edu/~boulos/cs3505/obj_spec.pdf). Variadic arguments in A3D may be confusing at first,
 you have to explicitly tell the number of arguments, that's because of the identical mapping with in-memory and binary formats.
 
 #### Bezier Curve Example
 
 Same as OBJ Spec B1 - 28. Note that in M3D those vertex coordinates MUST be normalized, they are not in this example to make it
-easier to match with the OBJ version. M3D also does not store non-rational curves, use the same w component to achieve that
-effect.
+easier to match with the OBJ version. If you want to save M3D with exactly these coordinates, then add `-C` flag to m3dconv.
+M3D also does not store non-rational curves, use the same w component to achieve that effect.
 ```
 Vertex
 -2.3 1.95 0.0 1.0
@@ -181,8 +181,8 @@ range 0 0
 bez1 13[ 0 1 2 3 4 5 6 7 8 9 10 11 12 ]
 
 ```
-Using `[` and `]` is just a syntactic sugar to separate variodic arguments. The number of arguments is not necessarily the number
-of elements in the line. Here they are the same only because one element is defined in the variodic argument item for `bez1`.
+Using `[` and `]` is just a syntactic sugar to separate variadic arguments. The number of arguments is not necessarily the number
+of elements in the line. Here they are the same only because one element is defined in the variadic argument item for `bez1`.
 
 #### Texture Mapped Rational B-spline Surface (NURBS) Example
 
@@ -216,10 +216,10 @@ deg 2 2
 paru 6[ 0.0 0.0 0.0 1.0 1.0 1.0 ]
 parv 6[ 0.0 0.0 0.0 1.0 1.0 1.0 ]
 range 6 6
-nurbsu 9[ 0 0 1 1 2 2 3 3 4 4 5 5 6 6 7 7 8 8 9 9 ]
+nurbsu 9[ 0 0 1 1 2 2 3 3 4 4 5 5 6 6 7 7 8 8 ]
 
 ```
-Here we have two elements per variodic item in `nurbsu`, so variodic argument encodes half the number of elements in the line.
+Here we have two elements per variadic item in `nurbsu`, so variadic argument encodes half the number of elements in the line.
 
 #### Trimmed NURBS Example
 

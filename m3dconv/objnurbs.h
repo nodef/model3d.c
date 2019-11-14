@@ -195,6 +195,28 @@ m3d_t *obj_load(char *data, char *fn)
         /* comments */
         if(*data == '#') { data = _m3d_findnl(data); continue; }
 
+        /* annotation label, not in the spec, but I needed it. This is the only statement I've added
+         * "a (vertexid) (utf-8 string)"
+         */
+        if(data[0] == 'a' && data[1] == ' ') {
+            data = _m3d_findarg(data + 1);
+            if(!*data || *data == '\r' || *data == '\n') goto skip;
+            data = _m3d_getint(data, (unsigned int*)&idx);
+            if(idx > 0) idx--; else idx = numv - idx;
+            data = _m3d_findarg(data);
+            if(!*data || *data == '\r' || *data == '\n') goto skip;
+            s = _m3d_safestr(data, 2);
+            if(!s || !*s) goto skip;
+            i = m3d->numlabel++;
+            m3d->label = (m3dl_t*)realloc(m3d->label, m3d->numlabel * sizeof(m3dl_t));
+            if(!m3d->label) { fprintf(stderr, "m3dconv: unable to allocate memory\n"); exit(1); }
+            m3d->label[i].name = NULL;
+            m3d->label[i].lang = NULL;
+            m3d->label[i].color = 0;
+            m3d->label[i].vertexid = idx;
+            m3d->label[i].text = s;
+        } else
+
         /* object name and groups */
         if(data[1] == ' ' && (data[0] == 'o' || data[0] == 'g')) {
             s = data;
@@ -249,30 +271,30 @@ m3d_t *obj_load(char *data, char *fn)
             s = data + 1;
             data = _m3d_findarg(data);
             if(!*data || *data == '\r' || *data == '\n') goto skip;
+            v = NULL;
             switch(*s) {
                 case 'n':
                     i = numn++;
                     normal = (m3dv_t*)realloc(normal, numn * sizeof(m3dv_t));
                     if(!normal) { fprintf(stderr, "m3dconv: unable to allocate memory\n"); exit(1); }
                     v = &normal[i];
-                    memset(v, 0, sizeof(m3dv_t));
-                    v->type = 1;
                 break;
                 case 'p':
                     i = nump++;
                     param = (m3dv_t*)realloc(param, nump * sizeof(m3dv_t));
                     if(!param) { fprintf(stderr, "m3dconv: unable to allocate memory\n"); exit(1); }
                     v = &param[i];
-                    memset(v, 0, sizeof(m3dv_t));
                 break;
                 default:
                     i = numv++;
                     vertex = (m3dv_t*)realloc(vertex, numv * sizeof(m3dv_t));
                     if(!vertex) { fprintf(stderr, "m3dconv: unable to allocate memory\n"); exit(1); }
                     v = &vertex[i];
-                    memset(v, 0, sizeof(m3dv_t));
                 break;
             }
+            if(!v) goto skip;
+            memset(v, 0, sizeof(m3dv_t));
+            if(*s == 'n') v->type = VT_NORMAL;
             v->skinid = (M3D_INDEX)-1U;
             v->w = (M3D_FLOAT)1.0;
             data = _m3d_getfloat(data, &v->x);

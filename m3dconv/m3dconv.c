@@ -206,6 +206,88 @@ M3D_FLOAT bcube(m3d_t *m3d, int type, M3D_FLOAT *min_x, M3D_FLOAT *max_x, M3D_FL
 }
 
 /**
+ * Mark vertices by type, this is an extra check
+ */
+void markvertices(m3d_t *m3d)
+{
+    unsigned int i, j, k, l, n;
+    m3dcd_t *cd;
+
+    if(!m3d->vertex) return;
+    for(k = 0; k < m3d->numvertex; k++)
+        m3d->vertex[k].type = 127;
+
+    if(m3d->face)
+        for(k = 0; k < m3d->numface; k++) {
+            for(j = 0; j < 3; j++)
+                m3d->vertex[m3d->face[k].vertex[j]].type = VT_WORLD;
+        }
+
+    if(m3d->shape)
+        for(i = 0; i < m3d->numshape; i++)
+            for(j = 0; j < m3d->shape[i].numcmd; j++) {
+                if(m3d->shape[i].cmd[j].type >= (unsigned int)(sizeof(m3d_commandtypes)/sizeof(m3d_commandtypes[0])) ||
+                    !m3d->shape[i].cmd[j].arg) continue;
+                cd = &m3d_commandtypes[m3d->shape[i].cmd[j].type];
+printf("cm '%s' ",cd->key);
+                for(k = n = 0, l = cd->p; k < l; k++) {
+printf("%d ",cd->a[k < cd->p ? k : (k % (cd->p - 1)) + n]);
+                    switch(cd->a[((k - n) % (cd->p - n)) + n]) {
+                        case m3dcp_vi_t: m3d->vertex[m3d->shape[i].cmd[j].arg[k]].type = VT_WORLD; break;
+                        case m3dcp_qi_t: m3d->vertex[m3d->shape[i].cmd[j].arg[k]].type = VT_QUATERN; break;
+                        case m3dcp_va_t: n = k + 1; l += (m3d->shape[i].cmd[j].arg[k] - 1) * (cd->p - k - 1); break;
+                    }
+                }
+printf("args %d\n",l);
+            }
+
+    if(m3d->bone)
+        for(k = 0; k < m3d->numbone; k++) {
+            m3d->vertex[m3d->bone[k].pos].type = m3d->bone[k].parent != -1U ? VT_RELATIVE : VT_WORLD;
+            m3d->vertex[m3d->bone[k].ori].type = VT_QUATERN;
+        }
+
+    if(m3d->action)
+        for(k = 0; k < m3d->numaction; k++)
+            for(j = 0; j < m3d->action[k].numframe; j++)
+                for(i = 0; i < m3d->action[k].frame[j].numtransform; i++) {
+                    m3d->vertex[m3d->action[k].frame[j].transform[i].pos].type =
+                        m3d->bone[m3d->action[k].frame[j].transform[i].boneid].parent != -1U ? VT_RELATIVE : VT_WORLD;
+                    m3d->vertex[m3d->action[k].frame[j].transform[i].ori].type = VT_QUATERN;
+                }
+
+    if(m3d->flags & M3D_FLG_GENNORM)
+        for(k = 0; k < m3d->numface; k++) {
+            for(j = 0; j < 3; j++)
+                m3d->vertex[m3d->face[k].normal[j]].type = VT_NORMAL;
+        }
+    else {
+        for(k = 0; k < m3d->numface; k++) {
+            for(j = 0; j < 3; j++) {
+                if(m3d->vertex[m3d->face[k].normal[j]].type == VT_NORMAL) continue;
+                if(m3d->vertex[m3d->face[k].normal[j]].type != 127) {
+                    i = m3d->numvertex++;
+                    m3d->vertex = (m3dv_t*)realloc(m3d->vertex, m3d->numvertex * sizeof(m3dv_t));
+                    if(!m3d->vertex) { fprintf(stderr, "m3dconv: unable to allocate memory\n"); exit(1); }
+                    memcpy(&m3d->vertex[i], &m3d->vertex[m3d->face[k].normal[j]], sizeof(m3dv_t));
+                    m3d->face[k].normal[j] = i;
+                    m3d->vertex[i].type = VT_NORMAL;
+                }
+            }
+        }
+    }
+
+    for(k = 0; k < m3d->numvertex; k++)
+        printf("%d. %g %g %g %d %d\n",k,m3d->vertex[k].x,m3d->vertex[k].y,m3d->vertex[k].z,m3d->vertex[k].skinid,m3d->vertex[k].type);
+/*
+        if(m3d->vertex[k].type == 127) {
+            fprintf(stderr, "m3dconv: unreferenced vertices?\n");
+            break;
+        }
+*/
+}
+
+/**
  * Usage instructions
  */
 void usage()
@@ -369,6 +451,8 @@ int main(int argc, char **argv)
                     if(verbose > 1) printf("  M3D model\n");
                     /* if it's a binary or ASCII Model 3D file, use our own library */
                     m3d = m3d_load(data, readfile, free, NULL);
+                    /* mark the vertices */
+                    markvertices(m3d);
                 } else
                 if(!memcmp(data, "ISO-10303-21;", 13)) {
                     if(verbose > 1) printf("  STEP model\n");
@@ -464,51 +548,10 @@ int main(int argc, char **argv)
                         max_z -= min_z; max_z /= 2; max_z += min_z;
                         if(ground > 1) min_y = max_y;
                         for(k = 0; k < m3d->numvertex; k++) {
-                            if(m3d->vertex[k].type) continue;
+                            if(m3d->vertex[k].type != VT_WORLD) continue;
                             m3d->vertex[k].x -= max_x;
                             m3d->vertex[k].y -= min_y;
                             m3d->vertex[k].z -= max_z;
-                        }
-                    }
-                    /* normalize coordinates. Don't rely on m3d_save, use M3D_EXP_NORECALC because
-                     * we might need this with dump_cstruct() too */
-                    scale = bcube(m3d, VT_WORLD, &min_x, &max_x, &min_y, &max_y, &min_z, &max_z);
-                    if(norm) {
-                        if(scale == 0.0f) scale = 1.0f;
-                        if(verbose) printf("  Normalizing model\n");
-                        for(k = 0; k < m3d->numvertex; k++) {
-                            if(m3d->vertex[k].type != VT_WORLD) continue;
-                            m3d->vertex[k].x /= scale;
-                            m3d->vertex[k].y /= scale;
-                            m3d->vertex[k].z /= scale;
-                        }
-                        m3d->scale = scale;
-                        scale = bcube(m3d, VT_NORMAL, &min_x, &max_x, &min_y, &max_y, &min_z, &max_z);
-                        for(k = 0; k < m3d->numvertex; k++) {
-                            if(m3d->vertex[k].type != VT_NORMAL) continue;
-                            m3d->vertex[k].x /= scale;
-                            m3d->vertex[k].y /= scale;
-                            m3d->vertex[k].z /= scale;
-                        }
-                    } else
-                    /* int8 and int16 can only store normalized coordinates, when they are between -1.0 and 1.0 */
-                    if(scale > 1.0f && quality < 2)
-                        quality = 2;
-                    /* convert to right-handed coordinate system. Don't use M3D_EXP_IDOSUCK flag
-                     * here, because we might need this with dump_cstruct() too */
-                    if(right) {
-                        if(verbose) printf("  CCW conversion\n");
-                        for(k = 0; k < m3d->numface; k++) {
-                            /* swap 2nd and 3rd indices in triangles */
-                            j = m3d->face[k].vertex[1];
-                            m3d->face[k].vertex[1] = m3d->face[k].vertex[2];
-                            m3d->face[k].vertex[2] = j;
-                            j = m3d->face[k].texcoord[1];
-                            m3d->face[k].texcoord[1] = m3d->face[k].texcoord[2];
-                            m3d->face[k].texcoord[2] = j;
-                            j = m3d->face[k].normal[1];
-                            m3d->face[k].normal[1] = m3d->face[k].normal[2];
-                            m3d->face[k].normal[2] = j;
                         }
                     }
                     /* generate smooth normals. Assimp has done this for us, but not the other importers */
@@ -558,27 +601,68 @@ int main(int argc, char **argv)
                             free(normal);
                         }
                     }
-                    /* normalize UV coordinates */
-                    if(!withoutuv && m3d->numtmap && m3d->tmap) {
-                        min_x = min_y = (M3D_FLOAT)1e10;
-                        max_x = max_y = (M3D_FLOAT)0.0;
-                        for(k = 0; k < m3d->numtmap; k++) {
-                            if(m3d->tmap[k].u < (M3D_FLOAT)0.0) m3d->tmap[k].u = (M3D_FLOAT)1.0 - m3d->tmap[k].u;
-                            if(m3d->tmap[k].v < (M3D_FLOAT)0.0) m3d->tmap[k].v = (M3D_FLOAT)1.0 - m3d->tmap[k].v;
-                            if(m3d->tmap[k].u > max_x) max_x = m3d->tmap[k].u;
-                            if(m3d->tmap[k].u < min_x) min_x = m3d->tmap[k].u;
-                            if(m3d->tmap[k].v > max_y) max_y = m3d->tmap[k].v;
-                            if(m3d->tmap[k].v < min_y) min_y = m3d->tmap[k].v;
+                    /* normalize coordinates. Don't rely on m3d_save, use M3D_EXP_NORECALC because
+                     * we might need this with dump_cstruct() too */
+                    scale = bcube(m3d, VT_WORLD, &min_x, &max_x, &min_y, &max_y, &min_z, &max_z);
+                    if(norm) {
+                        if(scale == 0.0f) scale = 1.0f;
+                        if(verbose) printf("  Normalizing model\n");
+                        for(k = 0; k < m3d->numvertex; k++) {
+                            if(m3d->vertex[k].type != VT_WORLD) continue;
+                            m3d->vertex[k].x /= scale;
+                            m3d->vertex[k].y /= scale;
+                            m3d->vertex[k].z /= scale;
                         }
-                        scale = min_x;
-                        if(max_x > scale) scale = max_x;
-                        if(min_y > scale) scale = min_y;
-                        if(max_y > scale) scale = max_y;
-                        if(scale > (M3D_FLOAT)1.0)
+                        m3d->scale = scale;
+                        scale = bcube(m3d, VT_NORMAL, &min_x, &max_x, &min_y, &max_y, &min_z, &max_z);
+                        for(k = 0; k < m3d->numvertex; k++) {
+                            if(m3d->vertex[k].type != VT_NORMAL) continue;
+                            m3d->vertex[k].x /= scale;
+                            m3d->vertex[k].y /= scale;
+                            m3d->vertex[k].z /= scale;
+                        }
+                        /* normalize UV coordinates */
+                        if(!withoutuv && m3d->numtmap && m3d->tmap) {
+                            min_x = min_y = (M3D_FLOAT)1e10;
+                            max_x = max_y = (M3D_FLOAT)0.0;
                             for(k = 0; k < m3d->numtmap; k++) {
-                                m3d->tmap[k].u /= scale;
-                                m3d->tmap[k].v /= scale;
+                                if(m3d->tmap[k].u < (M3D_FLOAT)0.0) m3d->tmap[k].u = (M3D_FLOAT)1.0 - m3d->tmap[k].u;
+                                if(m3d->tmap[k].v < (M3D_FLOAT)0.0) m3d->tmap[k].v = (M3D_FLOAT)1.0 - m3d->tmap[k].v;
+                                if(m3d->tmap[k].u > max_x) max_x = m3d->tmap[k].u;
+                                if(m3d->tmap[k].u < min_x) min_x = m3d->tmap[k].u;
+                                if(m3d->tmap[k].v > max_y) max_y = m3d->tmap[k].v;
+                                if(m3d->tmap[k].v < min_y) min_y = m3d->tmap[k].v;
                             }
+                            scale = min_x;
+                            if(max_x > scale) scale = max_x;
+                            if(min_y > scale) scale = min_y;
+                            if(max_y > scale) scale = max_y;
+                            if(scale > (M3D_FLOAT)1.0)
+                                for(k = 0; k < m3d->numtmap; k++) {
+                                    m3d->tmap[k].u /= scale;
+                                    m3d->tmap[k].v /= scale;
+                                }
+                        }
+                    } else
+                    /* int8 and int16 can only store normalized coordinates, when they are between -1.0 and 1.0 */
+                    if(scale > 1.0f && quality < 2)
+                        quality = 2;
+                    /* convert to right-handed coordinate system. Don't use M3D_EXP_IDOSUCK flag
+                     * here, because we might need this with dump_cstruct() too */
+                    if(right) {
+                        if(verbose) printf("  CCW conversion\n");
+                        for(k = 0; k < m3d->numface; k++) {
+                            /* swap 2nd and 3rd indices in triangles */
+                            j = m3d->face[k].vertex[1];
+                            m3d->face[k].vertex[1] = m3d->face[k].vertex[2];
+                            m3d->face[k].vertex[2] = j;
+                            j = m3d->face[k].texcoord[1];
+                            m3d->face[k].texcoord[1] = m3d->face[k].texcoord[2];
+                            m3d->face[k].texcoord[2] = j;
+                            j = m3d->face[k].normal[1];
+                            m3d->face[k].normal[1] = m3d->face[k].normal[2];
+                            m3d->face[k].normal[2] = j;
+                        }
                     }
                     /* override the default scale factor with command line argument if specified */
                     if(arg_scale > 0.0f) m3d->scale = (M3D_FLOAT)arg_scale;
@@ -632,7 +716,6 @@ savem3d:            if(dump >= 99) {
                             memcpy(&m3d->inlined[m3d->numinlined], inlined, numinlined * sizeof(m3di_t));
                             m3d->numinlined += numinlined;
                         }
-
                         if(quality < 0) quality = m3d->numshape ? 2 : 0;
                         if(verbose) printf("Generating m3d (quality %d bits)\n", 1 << (quality + 3));
                         out = m3d_save(m3d, quality, (zip ? 0 : M3D_EXP_NOZLIB) | (ascii ? M3D_EXP_ASCII : 0) |

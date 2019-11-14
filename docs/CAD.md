@@ -15,11 +15,8 @@ of the mesh into shape-space.
 Grouping Mesh for Inclusion
 ---------------------------
 
-Unlike shapes which are groupped by design, meshes aren't. However M3D stores skin groups. If you need to include part of the
-mesh into shape-space, then assign a skin group to a bone and to the required list of vertices. The simplest form is to create
-a one-to-one relation for skin groups with bones, e.g. one skin group per bone, and one 1.0 bone weight in each group. Then the
-skinid in vertex list will be the same as the boneid, allowing easy selecting parts of the mesh. Bones also has a name, so you
-use that for group names, and the skinid/boneid as groupid.
+Unlike shapes which are groupped by design, meshes aren't. So you can select parts of the mesh by a start face index and the
+number of polygons to include.
 
 Annotation Labels
 -----------------
@@ -67,5 +64,20 @@ See [Model 3D](https://gitlab.com/bztsrc/model3d/blob/master/docs/m3d_format.md)
 Preview
 -------
 
-To help quickly choosing the right model, CAD sfotware can embed and load a preview image of the model.
+To help quickly choosing the right model, CAD software can embed and load a preview image of the model in PNG format.
+
+Converting STEP Files into M3D
+==============================
+
+The [m3dconv](https://gitlab.com/bztsrc/model3d/tree/master/m3dconv) utility is capable of reading geometry and topology data
+from [ISO-10303-21-4](https://www.iso.org/standard/76142.html) files, or informally (but much more commonly) called STEP files
+with the extension .stp and .step.
+
+The parsing starts at `ADVANCED_BREP_SHAPE_REPRESENTATION`. If that not found, then it fallbacks to `MANIFOLD_SOLID_BREP`.
+If neither that can't be found, then as a final resort, the importer collects `CLOSED_SHELL` entities. Once the closed shells
+are known, each is converted into a separate M3D shape, using the following geometry records in them:
+
+| STEP Entity     | Description                     |
+|-----------------|---------------------------------|
+| `ADVANCED_FACE` | contains a list of more records |
 

@@ -112,8 +112,9 @@ This field encodes the different data types used in the model as follows:
 | 10 -11 | bi_t   | bone index type            |
 | 12 -13 | nb_t   | number of bones count      |
 | 14 -15 | sk_t   | skin index type            |
-| 16 -17 | fi_t   | frame bones count          |
-| 18-19  | hi_t   | shape index type           |
+| 16 -17 | fc_t   | frame bones count          |
+| 18 -19 | hi_t   | shape index type           |
+| 20 -21 | fi_t   | face index type            |
 
 The type definition of the vertex coordinates (vc_t):
 
@@ -554,14 +555,15 @@ Magic value 1 encodes parameterized back-reference:
 | vi_t    | new shape position                               |
 | vi_t    | new shape orientation and scaling                |
 
-With record magic 2, a part of the polygon mesh can be included (bone id -1 includes the entire mesh):
+With record magic 2, a part of the polygon mesh can be included:
 
-| Type    | Description                                      |
-|---------|--------------------------------------------------|
-| uint8_t | magic 2, use bone                                |
-| bi_t    | bone index                                       |
-| vi_t    | new bone mesh position                           |
-| vi_t    | new bone mesh orientation and scaling            |
+| Type     | Description                                      |
+|----------|--------------------------------------------------|
+| uint8_t  | magic 2, use mesh                                |
+| uint32_t | start face index                                 |
+| uint32_t | number of face to include                        |
+| vi_t     | new mesh position                                |
+| vi_t     | new mesh orientation and scaling                 |
 
 Other magic encode shapes with arguments:
 
@@ -634,7 +636,7 @@ header.
 | Type     | Description                   |
 |----------|-------------------------------|
 | uint32_t | msec timestamp                |
-| fi_t     | number of modified bones (N)  |
+| fc_t     | number of modified bones (N)  |
 
 This is followed by (N) fixed length records.
 

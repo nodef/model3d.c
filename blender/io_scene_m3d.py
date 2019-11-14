@@ -63,17 +63,17 @@ mat_property_map = {
           1: ["gscale", "metallic"],
           2: ["gscale", "specular"],
           3: ["float",  "specular_tint"],
-          4: ["skip_color", "emissive"],        # not in BSDF?
+          4: ["//color","emissive"],        # not in BSDF?
           5: ["gscale", "transmission"],
           6: ["float",  "normalmap_strength"],
           7: ["float",  "alpha"],
-          8: ["skip_byte", "illumination"],     # not in PBR at all
+          8: ["//byte", "illumination"],    # not in PBR at all
          64: ["float",  "roughness"],
          65: ["float",  "metallic"],
-         66: ["skip_float", "sheen"],           # not in BSDF?
+         66: ["//float","sheen"],           # not in BSDF?
          67: ["float",  "ior"],
         128: ["map",    "base_color_texture"],
-        130: ["skip_map", "specular_texture"],  # should work, but it does not
+        130: ["//map",  "specular_texture"],  # should work, but it does not
         133: ["map",    "transmission_texture"],
         134: ["map",    "normalmap_texture"],
         135: ["map",    "alpha_texture"],
@@ -162,6 +162,8 @@ def read_m3d(context,
         tmap = []
         vrts = []
         faces = []
+        shapes = []
+        labels = []
         materials = []
         bones = []
         skins = []
@@ -171,7 +173,8 @@ def read_m3d(context,
             'scale':unpack("<f", data[8:12])[0],
             'vc_s':(data[12] >> 0) & 3, 'vi_s':(data[12] >> 2) & 3, 'si_s':(data[12] >> 4) & 3,
             'ci_s':(data[12] >> 6) & 3, 'ti_s':(data[13] >> 2) & 3, 'bi_s':(data[13] >> 2) & 3,
-            'nb_s':(data[13] >> 4) & 3, 'sk_s':(data[13] >> 6) & 3, 'fi_s':(data[14] >> 0) & 3,
+            'nb_s':(data[13] >> 4) & 3, 'sk_s':(data[13] >> 6) & 3, 'fc_s':(data[14] >> 0) & 3,
+            'hi_s':(data[14] >> 2) & 3, 'fi_s':(data[14] >> 4) & 3,
         }
         length = unpack("<I", data[4:8])[0]
         chunk = data[16:length]
@@ -236,11 +239,9 @@ def read_m3d(context,
                     chunk, w = getcrd(chunk, head['vc_s'])
                     chunk, c = getidx(chunk, head['ci_s'])
                     chunk, s = getidx(chunk, head['sk_s'])
-                    if c < 0:
-                        c = 0
-                    if ci_s < 4:
+                    if ci_s < 4 and c != -1:
                         c = cmap[c]
-                    else:
+                    elif ci_s == 4:
                         c = [c[0:1] / 255.0, c[1:2] / 255.0, c[2:3] / 255.0, c[3:4] / 255.0]
                     vrts.append([x, y, z, w, c, s])
 
@@ -262,24 +263,28 @@ def read_m3d(context,
                         props["alpha"] = cmap[c][3]
                     elif typ >= 128:
                         chunk, s = getidx(chunk, head['si_s'])
-                        if t[1][0:5] != "skip_":
+                        if t[1][0:2] != "//":
                             props[t[1]] = strs[s] + ".png"
                     elif t[0] == "gscale":
                         chunk, c = getidx(chunk, head['ci_s'])
                         props[t[1]] = round((cmap[c][0] + cmap[c][1] + cmap[c][2]) / 3, 4)
                     elif t[0] == "color":
                         chunk, c = getidx(chunk, head['ci_s'])
-                        props[t[1]] = cmap[c]
+                        if ci_s < 4 and c != -1:
+                            c = cmap[c]
+                        elif ci_s == 4:
+                            c = [c[0:1] / 255.0, c[1:2] / 255.0, c[2:3] / 255.0, c[3:4] / 255.0]
+                        props[t[1]] = c
                     elif t[0] == "float":
                         chunk, c = getcrd(chunk, 2)
                         props[t[1]] = c
-                    elif t[0] == "skip_map":
+                    elif t[0] == "//map":
                         chunk = chunk[head['si_s']:]
-                    elif t[0] == "skip_color":
+                    elif t[0] == "//color":
                         chunk = chunk[head['ci_s']:]
-                    elif t[0] == "skip_float":
+                    elif t[0] == "//float":
                         chunk = chunk[4:]
-                    elif t[0] == "skip_byte":
+                    elif t[0] == "//byte":
                         chunk = chunk[1:]
                     else:
                         break;
@@ -313,6 +318,24 @@ def read_m3d(context,
                     else:
                         print("Only triangles supported")
                         break
+
+            # shapes
+            elif magic == b'SHPE':
+                chunk, s = getidx(chunk, head['si_s'])
+                # TODO
+                print("shape ", strs[s])
+
+            # annotation labels
+            elif magic == b'LBLS':
+                chunk, n = getidx(chunk, head['si_s'])
+                chunk, l = getidx(chunk, head['si_s'])
+                chunk, c = getidx(chunk, head['ci_s'])
+                if ci_s < 4 and c != -1:
+                    c = cmap[c]
+                elif ci_s == 4:
+                    c = [c[0:1] / 255.0, c[1:2] / 255.0, c[2:3] / 255.0, c[3:4] / 255.0]
+                # TODO
+                print("Labels layer:", strs[n], ", lang:", strs[l], ", color ", c)
 
             # armature bones and vertex groups
             elif magic == b'BONE':
@@ -348,6 +371,8 @@ def read_m3d(context,
         print("\nvrts ", vrts)            # vertex list, array of [x, y, z, w, [r,g,b,a], skinid]
         print("\nmaterials", materials)   # array of [name, array of [principledBSDFpropname, value]]
         print("\nfaces ", faces)          # triangles, array of [m:materialidx, v[3]:vertexidx, t[3]:tmapidx, n[3]:normalvertexidx]
+        print("\nshapes ", shapes)
+        print("\nlabels ", labels)
         print("\nbones ", bones)
         print("\nskins ", skins)
         # TODO: add to bpy
@@ -374,6 +399,7 @@ def write_m3d(context,
          use_normals=False,
          use_uvs=True,
          use_colors=True,
+         use_shapes=False,
          use_materials=True,
          use_skeleton=True,
          use_animation=True,
@@ -475,6 +501,8 @@ def write_m3d(context,
         verts = []      # unique list of vertices
         tmaps = []      # texture map UV coordinates
         faces = []      # triangles list
+        shapes = []     # shapes list
+        labels = []     # annotation labels
         materials = []  # translated material name and properties
         bones = []      # bind-pose skeleton
         skins = []      # array of bone id / weight combinations per vertex
@@ -686,7 +714,7 @@ def write_m3d(context,
                                 il = 2
                             if il != 0:
                                 props.append([8, il])
-                        elif mat_wrap_key[0][0:5] == "skip_":
+                        elif mat_wrap_key[0][0:2] == "//":
                             continue
 
                         try:
@@ -829,6 +857,8 @@ def write_m3d(context,
         #  verts = array of [x, y, z, w, color, skinid]
         #  tmaps = array of [u, v]
         #  faces = array of [material strid, [3] vertexids, [3] normalvertexids, [3] tmapids }
+        #  shapes =
+        #  labels =
         #  materials = array of [material strid, array of [property type, property value]]
         #  bones = array of [parent, name strid, pos vertexid, ori vertexid]
         #  skins = array of [[boneid, weight] * 8]
@@ -843,6 +873,8 @@ def write_m3d(context,
         #print(verts)
         #print(tmaps)
         #print(faces)
+        #print(shapes)
+        #print(labels)
         #print(materials)
         #print(bones)
         #print(skins)
@@ -898,6 +930,8 @@ def write_m3d(context,
         si_s = idxsize(o)
         bi_s = idxsize(len(bones))
         sk_s = idxsize(len(skins))
+        hi_s = idxsize(len(shapes))
+        fi_s = idxsize(len(faces))
         if nb_m < 2:
             nb_s = 1
         elif nb_m == 2:
@@ -906,8 +940,9 @@ def write_m3d(context,
             nb_s = 4
         else:
             nb_s = 8
-        fi_s = idxsize(fi_m)
-        flags = (use_quality << 0) | (vi_s << 2) | (si_s << 4) | (ci_s << 6) | (ti_s << 8) | (bi_s << 10) | (nb_s << 12) | (sk_s << 14) | (fi_s << 16) | (3 << 18)
+        fc_s = idxsize(fi_m)
+        flags = (use_quality << 0) | (vi_s << 2) | (si_s << 4) | (ci_s << 6) | (ti_s << 8) | (bi_s << 10) | (nb_s << 12)
+        flags |= (sk_s << 14) | (fc_s << 16) | (hi_s << 18) | (fi_s << 20)
         buf = pack("<f", use_scale) + pack("<I", flags) + st
         buf = b'HEAD' + pack("<I",len(buf) + 8) + buf
 
@@ -980,7 +1015,7 @@ def write_m3d(context,
                             o = o + addidx(ci_s, p[1])
                         else:
                             o = o + pack("<I", cmap[p[1]])
-                    elif t[0] == "byte" or t[0] == "skip_byte":
+                    elif t[0] == "byte" or t[0] == "//byte":
                         o = o + pack("<B", p[1])
                     elif p[0] >= 128:
                         o = o + addidx(si_s, stridx[p[1]])
@@ -1005,6 +1040,22 @@ def write_m3d(context,
                         o = o + addidx(ti_s, f[3][i])
             buf = buf + b'MESH' + pack("<I", len(o) + 8) + o
 
+        # shapes
+        if len(shapes) > 0:
+            l = -1
+            o = b''
+            for f in shapes:
+                o = o + b''
+            buf = buf + b'SHPE' + pack("<I", len(o) + 8) + o
+
+        # labels
+        if len(labels) > 0:
+            l = -1
+            o = b''
+            for f in labels:
+                o = o + b''
+            buf = buf + b'LBLS' + pack("<I", len(o) + 8) + o
+
         # actions (animations)
         if len(actions) > 0:
             for a in actions:
@@ -1012,7 +1063,7 @@ def write_m3d(context,
                     continue
                 o = addidx(si_s, stridx[a[0]]) + pack("<H", len(a[2])) + pack("<I", a[1])
                 for f in a[2]:
-                    o = o + pack("<I", f[0]) + addidx(fi_s, len(f[1]))
+                    o = o + pack("<I", f[0]) + addidx(fc_s, len(f[1]))
                     for t in f[1]:
                         o = o + addidx(bi_s, t[0]) + addidx(vi_s, t[1]) + addidx(vi_s, t[2])
                 buf = buf + b'ACTN' + pack("<I", len(o) + 8) + o
@@ -1146,6 +1197,11 @@ class ExportM3D(bpy.types.Operator, ExportHelper):
             name="Include Vertex Colors",
             description="Write out individual vertex colors (independent to material colors)",
             default=True,
+            )
+    use_shapes: BoolProperty(
+            name="Write Shapes",
+            description="Write out as parameterized shapes",
+            default=False,
             )
     use_materials: BoolProperty(
             name="Write Materials",

@@ -28,26 +28,47 @@
  *
  */
 
-/* this code does not need to be fast. Being correct is more important */
+#include <assimp/cimport.h>
+
+/* this code does not need to be fast. Being correct is more important. the standard is seriously fucked up
+ * and NOT documented properly. You'll find dead links and password encrypted sites when searching for the spec...
+ *
+ * I'd like to say thanks to Vangipurapu, Naga Malleswari at Andhra University for their thesis being the only
+ * reabable and understandable source on STEP files and extracting geometry.
+ *
+ * https://en.wikipedia.org/wiki/ISO_10303-21
+ * https://www.iso.org/standard/76142.html
+ * http://shodhganga.inflibnet.ac.in/bitstream/10603/14116/11/11_chapter_3.pdf
+ * https://link.springer.com/content/pdf/10.1007%2F978-0-387-35490-3_9.pdf
+ */
 
 /* STEP tokens */
-#define STEP_END     0  /* end of statement */
-#define STEP_COMMA   1  /* , attribute separator */
-#define STEP_PAROP   2  /* ( */
-#define STEP_PARCL   3  /* ) */
-#define STEP_DOLLAR  4  /* $ */
-#define STEP_ASTERIX 5  /* * */
-#define STEP_ID      6  /* statement reference */
-#define STEP_ENUM    7  /* .enum. */
-#define STEP_LABEL   8  /* some label for an entity, probably function name if followed by ( */
-#define STEP_STRING  9  /* string literal */
-#define STEP_NUM    10  /* number literal */
+#define ST_END     0  /* end of statement */
+#define ST_COMMA   1  /* , attribute separator */
+#define ST_PAROP   2  /* ( */
+#define ST_PARCL   3  /* ) */
+#define ST_DOLLAR  4  /* $ */
+#define ST_ASTERIX 5  /* * */
+#define ST_ID      6  /* statement reference */
+#define ST_ENUM    7  /* .enum. */
+#define ST_LABEL   8  /* some label for an entity, probably function name if followed by ( */
+#define ST_STRING  9  /* string literal */
+#define ST_NUM    10  /* number literal */
 
 /* we took 4 bits from 32, that leaves us 256 million unique strings and again that much unique numbers.
  * If that's not enough for your control points, then you're doing the parameterized surfaces thing wrong. */
-#define STEP_TOKEN(t, i)    (((i) << 4) | (t))
-#define STEP_TYPE(t)        ((t) & 15)
-#define STEP_PARAM(t)       ((t) >> 4)
+#define ST_TOKEN(t, i)    (((i) << 4) | (t))
+#define ST_TYPE(t)        ((t) & 15)
+#define ST_PARAM(t)       ((t) >> 4)
+
+/* closed shells in STEP file */
+typedef struct {
+    unsigned int id;
+    char *name;
+    struct aiMatrix4x4 transform;
+} steproot_t;
+unsigned int numclosedshells = 0;
+steproot_t *closedshells = NULL;
 
 /* cache for tokenized lines */
 unsigned int numlines = 0;
@@ -60,46 +81,156 @@ unsigned int numnum = 0;
 float *num = NULL;
 
 /**
+ * Dump a STEP entity record
+ */
+void step_dump(unsigned int id)
+{
+    unsigned int i;
+
+    if(!lines || id >= numlines || !lines[id] || !lines[id][0])
+        printf("#%d not defined", id);
+    else
+        for(i = 1; i < lines[id][0] && lines[id][i] != ST_END; i++)
+            switch(ST_TYPE(lines[id][i])) {
+                case ST_COMMA: printf(", "); break;
+                case ST_PAROP: printf("( "); break;
+                case ST_PARCL: printf(") "); break;
+                case ST_DOLLAR: printf("$ "); break;
+                case ST_ASTERIX: printf("* "); break;
+                case ST_ID: printf("#%d ", ST_PARAM(lines[id][i])); break;
+                case ST_ENUM:
+                case ST_LABEL: printf("%s ", strings[ST_PARAM(lines[id][i])]); break;
+                case ST_STRING: printf("\"%s\" ", strings[ST_PARAM(lines[id][i])]); break;
+                case ST_NUM: printf("%g ", num[ST_PARAM(lines[id][i])]); break;
+            }
+    printf("\n");
+}
+
+/**
  * The actual STEP parser
  *
  * We don't need to link with opencascade neither do we need that monstrocity called NIST SCL just to parse a
  * text file for some coordinates... we are only interested in the part 21-4 schema, and nothing else, and we
- * only need mesh, Bezier curves and surface, and NURBS geometry, nothing else (maybe annotations perhaps).
- * Actually we are only interested what's inside GEOMETRIC_REPRESENTATION_CONTEXT blocks.
- *   CARTESIAN_POINT = vertex coordinate
- *   B_SPLINE_CURVE_WITH_KNOTS = bspline2d
- *   RATIONAL_B_SPLINE_SURFACE = nurbs
+ * only need shapes, Bezier curves and surface, and NURBS geometry, nothing else (maybe annotations perhaps).
  */
 m3d_t *step_parse(m3d_t *m3d)
 {
-    unsigned int i, j;
+    unsigned int i, j, k, l, m, n, o;
+    char name[6];
 
     if(!lines) return m3d;
 
-    /* look for geometric contexts */
-    for(i = 0; i < numlines; i++) {
-        if(!lines[i]) continue;
-        /* use product name as model name */
-        if(!m3d->name && STEP_TYPE(lines[i][0]) == STEP_LABEL && lines[i][1] == STEP_PAROP &&
-            STEP_TYPE(lines[i][2]) == STEP_STRING && !strcmp(strings[STEP_PARAM(lines[i][0])], "PRODUCT"))
-                m3d->name = _m3d_safestr(strings[STEP_PARAM(lines[i][2])], 2);
-
-        /* TODO: we just print out tokens for now */
-        printf("%4d. ", i);
-        for(j = 0; lines[i][j] != STEP_END; j++)
-            switch(STEP_TYPE(lines[i][j])) {
-                case STEP_COMMA: printf(", "); break;
-                case STEP_PAROP: printf("( "); break;
-                case STEP_PARCL: printf(") "); break;
-                case STEP_DOLLAR: printf("$ "); break;
-                case STEP_ASTERIX: printf("* "); break;
-                case STEP_ID: printf("#%d ", STEP_PARAM(lines[i][j])); break;
-                case STEP_ENUM:
-                case STEP_LABEL: printf("%s ", strings[STEP_PARAM(lines[i][j])]); break;
-                case STEP_STRING: printf("\"%s\" ", strings[STEP_PARAM(lines[i][j])]); break;
-                case STEP_NUM: printf("%g ", num[STEP_PARAM(lines[i][j])]); break;
+    /* get the closed shell root node(s). There can be more roots in a STEP file... both vertically and horizontally */
+    for(i = 0; i < numlines; i++)
+        if(lines[i] && lines[i][0] > 8 && ST_TYPE(lines[i][1]) == ST_LABEL && lines[i][2] == ST_PAROP &&
+            ST_TYPE(lines[i][3]) == ST_STRING) {
+            /* use product name as model name */
+            if(!m3d->name && !strcmp(strings[ST_PARAM(lines[i][1])], "PRODUCT"))
+                    m3d->name = _m3d_safestr(strings[ST_PARAM(lines[i][3])], 2);
+            /* get the closed shell with name and transformation matrix */
+            if(!strcmp(strings[ST_PARAM(lines[i][1])], "ADVANCED_BREP_SHAPE_REPRESENTATION") &&
+                ST_TYPE(lines[i][6]) == ST_ID && lines[ST_TYPE(lines[i][6])] && lines[ST_TYPE(lines[i][6])][0] > 4) {
+                for(j = m = -1U, n = 0, l = 6; l < 9 && lines[i][l] != ST_PARCL; l++) {
+                    k = ST_PARAM(lines[i][l]);
+                    if(ST_TYPE(lines[i][l]) == ST_ID && lines[k] && lines[k][0] > 4 && ST_TYPE(lines[k][1]) == ST_LABEL) {
+                        if(!strcmp(strings[ST_PARAM(lines[k][1])], "MANIFOLD_SOLID_BREP") &&
+                            ST_TYPE(lines[k][3]) == ST_STRING &&
+                            ST_TYPE(lines[k][5]) == ST_ID && lines[ST_PARAM(lines[k][5])] &&
+                            lines[ST_PARAM(lines[k][5])][0] > 5 && ST_TYPE(lines[ST_PARAM(lines[k][5])][1]) == ST_LABEL &&
+                            ST_TYPE(lines[ST_PARAM(lines[k][5])][3]) == ST_STRING &&
+                            !strcmp(strings[ST_PARAM(lines[ST_PARAM(lines[k][5])][1])], "CLOSED_SHELL")) {
+                                n = ST_PARAM(lines[k][3]) ? ST_PARAM(lines[k][3]) :
+                                    (ST_PARAM(lines[ST_PARAM(lines[k][5])][3]) ? ST_PARAM(lines[ST_PARAM(lines[k][5])][3]) :
+                                    0);
+                                j = ST_PARAM(lines[k][5]);
+                        }
+                        if(!strcmp(strings[ST_PARAM(lines[k][1])], "AXIS2_PLACEMENT_3D") && ST_TYPE(lines[k][5]) == ST_ID &&
+                            ST_TYPE(lines[k][7]) == ST_ID && ST_TYPE(lines[k][9]) == ST_ID)
+                                m = k;
+                    }
+                }
+                if(j != -1U) {
+                    /* add closed shell */
+                    l = numclosedshells++;
+                    closedshells = (steproot_t*)realloc(closedshells, numclosedshells * sizeof(steproot_t));
+                    if(!closedshells) { fprintf(stderr, "m3dconv: unable to allocate memory\n"); exit(1); }
+                    closedshells[l].id = j;
+                    /* find out its name */
+                    if(!n && ST_PARAM(lines[i][3])) n = ST_PARAM(lines[i][3]);
+                    if(n) {
+                        closedshells[l].name = _m3d_safestr(strings[n], 0);
+                    } else {
+                        sprintf(name, "s%04x", l);
+                        closedshells[l].name = _m3d_safestr(name, 0);
+                    }
+                    /* find the transformation matrix */
+                    if(m != -1U) {
+                        /* TODO: convert axis2_placement_3d in lines[m] to transformation matrix */
+                        memset(&closedshells[l].transform, 0, sizeof(struct aiMatrix4x4));
+                    } else
+                        aiIdentityMatrix4(&closedshells[l].transform);
+                }
             }
-        printf("\n");
+        }
+    /* if the advanced method failed, look for solids */
+    if(!numclosedshells)
+        for(i = 0; i < numlines; i++)
+            if(lines[i] && lines[i][0] > 5 && ST_TYPE(lines[i][1]) == ST_LABEL && lines[i][2] == ST_PAROP &&
+                ST_TYPE(lines[i][3]) == ST_STRING && !strcmp(strings[ST_PARAM(lines[i][1])], "MANIFOLD_SOLID_BREP") &&
+                ST_TYPE(lines[i][5]) == ST_ID && lines[ST_PARAM(lines[i][5])] && lines[ST_PARAM(lines[i][5])][0] > 5 &&
+                ST_TYPE(lines[ST_PARAM(lines[i][5])][1]) == ST_LABEL &&
+                !strcmp(strings[ST_PARAM(lines[ST_PARAM(lines[i][5])][1])], "CLOSED_SHELL")) {
+                    j = numclosedshells++;
+                    closedshells = (steproot_t*)realloc(closedshells, numclosedshells * sizeof(steproot_t));
+                    if(!closedshells) { fprintf(stderr, "m3dconv: unable to allocate memory\n"); exit(1); }
+                    closedshells[j].id = ST_PARAM(lines[i][5]);
+                    if(ST_PARAM(lines[i][3]) && strings[ST_PARAM(lines[i][3])][0])
+                        closedshells[j].name = _m3d_safestr(strings[ST_PARAM(lines[i][3])], 0);
+                    else if(ST_PARAM(lines[ST_PARAM(lines[i][5])][3]) && strings[ST_PARAM(lines[ST_PARAM(lines[i][5])][3])][0])
+                        closedshells[j].name = _m3d_safestr(strings[ST_PARAM(lines[ST_PARAM(lines[i][5])][3])], 0);
+                    else {
+                        sprintf(name, "s%04x", j);
+                        closedshells[j].name = _m3d_safestr(name, 0);
+                    }
+                    /* no transformation */
+                    aiIdentityMatrix4(&closedshells[j].transform);
+            }
+    /* if all the above failed, simply look for closed shells */
+    if(!numclosedshells)
+        for(i = 0; i < numlines; i++)
+            if(lines[i] && lines[i][0] > 5 && ST_TYPE(lines[i][1]) == ST_LABEL && lines[i][2] == ST_PAROP &&
+                ST_TYPE(lines[i][3]) == ST_STRING && !strcmp(strings[ST_PARAM(lines[i][1])], "CLOSED_SHELL")) {
+                    j = numclosedshells++;
+                    closedshells = (steproot_t*)realloc(closedshells, numclosedshells * sizeof(steproot_t));
+                    if(!closedshells) { fprintf(stderr, "m3dconv: unable to allocate memory\n"); exit(1); }
+                    closedshells[j].id = i;
+                    if(ST_PARAM(lines[i][3]) && strings[ST_PARAM(lines[i][3])][0])
+                        closedshells[j].name = _m3d_safestr(strings[ST_PARAM(lines[i][3])], 0);
+                    else {
+                        sprintf(name, "s%04x", j);
+                        closedshells[j].name = _m3d_safestr(name, 0);
+                    }
+                    /* no transformation */
+                    aiIdentityMatrix4(&closedshells[j].transform);
+            }
+    /* parse them (if we have found any) into M3D shapes */
+    if(numclosedshells) {
+        o = m3d->numshape; m3d->numshape += numclosedshells;
+        m3d->shape = (m3dh_t*)realloc(m3d->shape, m3d->numshape * sizeof(m3dh_t));
+        if(!m3d->shape) { fprintf(stderr, "m3dconv: unable to allocate memory\n"); exit(1); }
+        memset(&m3d->shape[o], 0, (m3d->numshape - o) * sizeof(m3dh_t));
+        for(i = 0; i < numclosedshells; i++) {
+            m3d->shape[o + i].name = closedshells[i].name;
+            printf("name '%s', id %d, children:\n", closedshells[i].name, closedshells[i].id);
+            /* TODO: we just print out tokens for now */
+            k = closedshells[i].id;
+            for(l = 6; l < lines[k][0] && lines[k][l] != ST_PARCL; l++) {
+                if(ST_TYPE(lines[k][l]) == ST_ID && lines[ST_PARAM(lines[k][l])] && lines[ST_PARAM(lines[k][l])][0] > 2) {
+                    printf("  ");
+                    step_dump(ST_PARAM(lines[k][l]));
+                }
+            }
+        }
     }
 
     /* free cache */
@@ -110,7 +241,8 @@ m3d_t *step_parse(m3d_t *m3d)
     if(lines) { free(lines); lines = NULL; }
     if(strings) { free(strings); strings = NULL; }
     if(num) { free(num); num = NULL; }
-    numlines = numstrings = numnum = 0;
+    if(closedshells) { free(closedshells); closedshells = NULL; }
+    numlines = numstrings = numnum = numclosedshells = 0;
 
     return m3d;
 }
@@ -123,8 +255,9 @@ unsigned int step_addstr(char *s, char *e)
     unsigned int i, l;
     if(!s) return 0;
     if(e) l = (unsigned int)(e-s); else l = strlen(s);
+    if(!l || !strcmp(s, "none") || !strcmp(s, "NONE")) return 0;
     for(i = 0; i < numstrings; i++)
-        if(!memcmp(s, strings[i], l) && !strings[i][l]) return i;
+        if(strlen(strings[i]) == l && !memcmp(s, strings[i], l)) return i;
     if(numstrings >= 0x0FFFFFFF) { fprintf(stderr, "m3dconv: too many unique strings\n"); exit(1); }
     i = numstrings++;
     strings = (char**)realloc(strings, numstrings * sizeof(char*));
@@ -296,10 +429,10 @@ m3d_t *step_load(char *data)
                     if(*data == ')') i--;
                 }
                 /* assume every character is a different token */
-                lines[idx] = (unsigned int*)realloc(lines[idx], (data - s) * sizeof(unsigned int));
+                lines[idx] = (unsigned int*)realloc(lines[idx], ((int)(data - s) + 1) * sizeof(unsigned int));
                 if(!lines[idx]) { fprintf(stderr, "m3dconv: unable to allocate memory\n"); exit(1); }
                 /* tokenize statement */
-                for(i = 0; s < data;) {
+                for(i = 1; s < data;) {
                     if(s[0] == '/' && s[1] == '*') {
                         for(s += 2; s < data && *s && (s[-1] != '/' || s[-2] != '*'); s++)
                             if(s[0] == '\n') line++;
@@ -309,30 +442,30 @@ m3d_t *step_load(char *data)
                         if(s[0] == '\n') line++;
                         s++;
                     } else
-                    if(*s == ',') { lines[idx][i++] = STEP_COMMA; s++; } else
-                    if(*s == '(') { lines[idx][i++] = STEP_PAROP; s++; } else
-                    if(*s == ')') { lines[idx][i++] = STEP_PARCL; s++; } else
-                    if(*s == '$') { lines[idx][i++] = STEP_DOLLAR; s++; } else
-                    if(*s == '*') { lines[idx][i++] = STEP_ASTERIX; s++; } else
+                    if(*s == ',') { lines[idx][i++] = ST_COMMA; s++; } else
+                    if(*s == '(') { lines[idx][i++] = ST_PAROP; s++; } else
+                    if(*s == ')') { lines[idx][i++] = ST_PARCL; s++; } else
+                    if(*s == '$') { lines[idx][i++] = ST_DOLLAR; s++; } else
+                    if(*s == '*') { lines[idx][i++] = ST_ASTERIX; s++; } else
                     if(*s == '.') {
                         for(e = s + 1; e < data && *e && *e != '.'; e++);
                         e++;
-                        lines[idx][i++] = STEP_TOKEN(STEP_ENUM, step_addstr(s, e));
+                        lines[idx][i++] = ST_TOKEN(ST_ENUM, step_addstr(s, e));
                         s = e;
                     } else
                     if(*s == '\'') {
                         for(s++, e = s; e < data && *e && *e != '\''; e++) { if(*e == '\\') e++; }
-                        lines[idx][i++] = STEP_TOKEN(STEP_STRING, step_addstr(s, e));
+                        lines[idx][i++] = ST_TOKEN(ST_STRING, step_addstr(s, e));
                         s = e + 1;
                     } else
                     if((*s >= 'a' && *s <= 'z') || (*s >= 'A' && *s <= 'Z')) {
                         for(e = s; e < data && *e && *e != '\'' && *e != '\"' && *e != '/' && *e != '(' && *e != ')' &&
-                            *e != ',' && *e != ';'; e++);
-                        lines[idx][i++] = STEP_TOKEN(STEP_LABEL, step_addstr(s, e));
+                            *e != ',' && *e != ';' && *e != ' ' && *e != '\t' && *e != '\r' && *e != '\n'; e++);
+                        lines[idx][i++] = ST_TOKEN(ST_LABEL, step_addstr(s, e));
                         s = e;
                     } else if(*s == '#') {
                         s = _m3d_getint(s + 1, &j);
-                        lines[idx][i++] = STEP_TOKEN(STEP_ID, j);
+                        lines[idx][i++] = ST_TOKEN(ST_ID, j);
                     } else if(*s == '\"') {
                         /* FIXME: WTF is unused bits indicator? is this BE really or sometimes LE? */
                         /*
@@ -342,7 +475,7 @@ m3d_t *step_load(char *data)
                         ((unsigned char*)&f)[2] = ((unsigned char*)&j)[1];
                         ((unsigned char*)&f)[1] = ((unsigned char*)&j)[2];
                         ((unsigned char*)&f)[0] = ((unsigned char*)&j)[3];
-                        lines[idx][i++] = STEP_TOKEN(STEP_NUM, step_addnum(f));
+                        lines[idx][i++] = ST_TOKEN(ST_NUM, step_addnum(f));
                         */
                         fprintf(stderr, "m3dconv: warning, unparsed hex value '%c%c%c%c...' in line %d\n",
                             s[0], s[1], s[2], s[3], line);
@@ -351,7 +484,7 @@ m3d_t *step_load(char *data)
                     } else if(*s == '-' || (*s >= '0' && *s <= '9')) {
                         for(e = s; *e == '-' || *e == '+' || *e == '.' || (*e >= '0' && *e <= '9') || *e == 'e' || *e == 'E'; e++);
                         f = (float)strtod(s, &s);
-                        lines[idx][i++] = STEP_TOKEN(STEP_NUM, step_addnum(f));
+                        lines[idx][i++] = ST_TOKEN(ST_NUM, step_addnum(f));
                     } else {
                         /* should never reach this */
                         fprintf(stderr, "m3dconv: warning, unrecognized token '%c%c%c%c...' in line %d\n",
@@ -359,7 +492,8 @@ m3d_t *step_load(char *data)
                         s++;
                     }
                 }
-                lines[idx][i++] = STEP_END;
+                lines[idx][0] = i;
+                lines[idx][i++] = ST_END;
                 /* free extra memory */
                 lines[idx] = (unsigned int*)realloc(lines[idx], i * sizeof(unsigned int));
                 if(!lines[idx]) { fprintf(stderr, "m3dconv: unable to allocate memory\n"); exit(1); }
@@ -368,7 +502,9 @@ m3d_t *step_load(char *data)
         /* when we reached endsec, then we have all the identifiers, so parse */
         m3d = step_parse(m3d);
     }
+    if(!m3d->numshape)
+        fprintf(stderr, "m3dconv: no closed shell solid brep was found in STEP file.\n");
 
-    fprintf(stderr, "m3dconv: not implemented, only STEP header parsed so far, sorry.\n");
+    fprintf(stderr, "m3dconv: geometry not parsed yet, sorry.\n");
     return m3d;
 }
