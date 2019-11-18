@@ -225,8 +225,9 @@ Finally animated models have many frames, where each frame has exactly the same 
 Some formats simply store all of those coordinates for each frame, or even worse, separate face for each frame, but that
 requires enormous storage space. Skeleton based animation on the other hand describes frames simply by applying specific
 transformations on the bone hierarchy, therefore it stores bone modifications only, regardless how many points
-and triangles are defined for that bone (or bones if it has children). Actions are named animations, because the model does
-not store one big animation with many frames, instead it has several named smaller named frame sets.
+and triangles are defined for that bone (or bones if it has children). Actions are animations, but the model usually does
+not store one big animation with many frames, instead it has several smaller frame sets each identified by name (like "walking",
+"attacking" etc.).
 
 Now an animation takes a specific time. To see that fluent, we need at least 25 frames per second. Let's assume we want a
 waving hand animation that takes 5 secs long, that would mean 125 frames. Model 3D does not store that many frames, only the

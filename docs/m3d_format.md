@@ -62,7 +62,7 @@ to orientation, that cannot be detected).
 
 The file always starts with a pair of file header and model header chunks. Other chunks are optional, but in a specific order: if
 a chunk defines something that another chunk references, then the definition chunk should came first. The usual ordering is as
-follows: 3DMO, HEAD, CMAP, TMAP, VRTS, BONE, MTRL*, PROC*/MESH*/SHPE*, LBLS*, ACTN*, ASET*, OMD3.
+follows: 3DMO, HEAD, PRVW, CMAP, TMAP, VRTS, BONE, MTRL*, PROC*/MESH*/SHPE*, LBLS*, ACTN*, ASET*, OMD3.
 
 All chunks with invalid magic (that is, starts with a non-uppercase Latin letter) are reserved for application-specific purposes.
 For example one could store Blender specific data in 'blnd' chunk. Full uppecase magics mean standardized chunks.
