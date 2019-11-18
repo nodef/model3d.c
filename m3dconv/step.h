@@ -58,7 +58,7 @@
 #define ST_PARCL   3  /* ) */
 #define ST_DOLLAR  4  /* $ */
 #define ST_ASTERIX 5  /* * */
-#define ST_ID      6  /* statement reference */
+#define ST_ID      6  /* entity reference */
 #define ST_ENUM    7  /* .enum. */
 #define ST_STRING  8  /* string literal */
 #define ST_NUM     9  /* number literal */
@@ -118,7 +118,7 @@ unsigned int numnum = 0, maxnum = 0;
 float *num = NULL;
 
 /**
- * Dump a STEP entity record
+ * Dump a STEP entity record recursively
  */
 void step_dump(unsigned int id, int lvl, int max)
 {
@@ -191,7 +191,7 @@ void step_placement(unsigned int id, struct aiMatrix4x4 *m)
 }
 
 /**
- * Recursively parse a geometry entity into a shape
+ * Recursively parse face geometry into a shape
  */
 m3d_t *step_geom(unsigned int id, unsigned int type, struct aiMatrix4x4 *m, m3dh_t *shape, m3d_t *m3d, unsigned int lvl)
 {
@@ -237,8 +237,8 @@ m3d_t *step_geom(unsigned int id, unsigned int type, struct aiMatrix4x4 *m, m3dh
  * The actual STEP parser
  *
  * We don't need to link with opencascade neither do we need that monstrocity called NIST SCL just to parse a
- * text file for some coordinates... we are only interested in the part 21-4 schema, and nothing else, and we
- * only need shapes, Bezier curves and surface, and NURBS geometry, nothing else (maybe annotations perhaps).
+ * text file for some coordinates... we are only interested in the part 21-4 and 24-2 schemas, and we only need
+ * shells and faces, nothing else (maybe annotations perhaps). This function reads STEP tokens from lines[].
  */
 m3d_t *step_parse(m3d_t *m3d)
 {
@@ -380,7 +380,7 @@ m3d_t *step_parse(m3d_t *m3d)
                     m3d->shape[s].group = b;
                     for(n = 6; n < lines[j][0]; n++)
                         if(ST_ISENTITY(lines[j][n], 5) && ST_PARAM(lines[j][n]) != t)
-                        m3d = step_geom(ST_PARAM(lines[j][n]), t, &nm, &m3d->shape[s], m3d, 0);
+                            m3d = step_geom(ST_PARAM(lines[j][n]), t, &nm, &m3d->shape[s], m3d, 0);
                     if(m3d->shape[s].numcmd) s++;
                 }
             }
@@ -552,7 +552,7 @@ m3d_t *step_load(char *data)
                 }
                 if(idx >= numlines) {
                     i = numlines; numlines += 512;
-                    if(numlines >= 0x0FFFFFFF) { fprintf(stderr, "m3dconv: too many statements\n"); exit(1); }
+                    if(numlines >= 0x0FFFFFFF) { fprintf(stderr, "m3dconv: too many entities\n"); exit(1); }
                     lines = (unsigned int**)realloc(lines, numlines * sizeof(unsigned int*));
                     if(!lines) { fprintf(stderr, "m3dconv: unable to allocate memory\n"); exit(1); }
                     memset(&lines[i], 0, (numlines - i) * sizeof(unsigned int*));
@@ -615,7 +615,8 @@ m3d_t *step_load(char *data)
                         s = _m3d_getint(s + 1, &j);
                         lines[idx][i++] = ST_TOKEN(ST_ID, j);
                     } else if(*s == '\"') {
-                        /* FIXME: WTF is unused bits indicator? is this BE really or sometimes LE? */
+                        /* FIXME: WTF is unused bits indicator? is this BE really or sometimes LE? Why couldn't they
+                         * just simply use the well-known 0x1234 format like everybody else on the entire planet??? */
                         /*
                         idx = 0;
                         s = _m3d_gethex(s + 2, &j);
@@ -647,7 +648,7 @@ m3d_t *step_load(char *data)
                 if(!lines[idx]) { fprintf(stderr, "m3dconv: unable to allocate memory\n"); exit(1); }
             }
         }
-        /* when we reached endsec, then we have all the identifiers, so parse */
+        /* when we reached endsec, then we have all the identifiers, so it is time to parse the tokens */
         m3d = step_parse(m3d);
     }
     if(!m3d->numshape)

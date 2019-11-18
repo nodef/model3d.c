@@ -263,7 +263,7 @@ input[name="tab"], div[rel^="tab"] { display: none; }
           <ul>
             <li>The <a href="https://gitlab.com/bztsrc/model3d/tree/master/blender/" target="_new">Blender Import/Export</a> plugin makes it possible to directly save models into Model 3D format.</li>
             <li>With the <a href="https://gitlab.com/bztsrc/model3d/tree/master/m3dconv" target="_new">m3dconv</a> command line tool you can convert almost any existing model into Model 3D easily:</li>
-            <li>Fully supports Wavefront OBJ (including negative indices, Bezier curves / surfaces, B-spline and NURBS), and a STEP (ISO-10303-21-4) importer is on the way.</li>
+            <li>Fully supports Wavefront OBJ (including negative indices, Bezier curves / surfaces, B-spline and NURBS), and a STEP (ISO-10303-21-4 / ISO-10303-24-2) file importer is on the way.</li>
             <li>Other supported formats via <a href="http://assimp.org" target="_new">Assimp</a>: 3DS, 3DS MAX, X, ASE, BLEND, COLLADA (DAE), FBX, B3D, MS3D, MD5, MESH, STL, PLY and many many more...</li>
           </ul>
         </div>
