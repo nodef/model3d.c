@@ -2,6 +2,8 @@ Model 3D Integration with Assimp
 ================================
 
 The [M3D format](https://gitlab.com/bztsrc/model3d/blob/master/docs/m3d_format.md) is implemented in [Assimp](http://assimp.org).
+No need to patch Assimp with these files, they are already included.
+
 This documentation details the specifics how an [in-memory model](https://gitlab.com/bztsrc/model3d/blob/master/docs/usage.md) is
 mapped into Assimp structures. The [SDK](https://gitlab.com/bztsrc/model3d/blob/master/m3d.h)'s read file callback is implemented
 using Assimp's IOSystem.

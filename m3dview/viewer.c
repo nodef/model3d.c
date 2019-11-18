@@ -178,7 +178,7 @@ void load(int argc, char **argv)
     vbo = (vbo_t*)malloc(numvbo * sizeof(vbo_t));
     if(!vbo) error("unable to allocate memory");
     for(i = k = l = 0, last = -2U; i < model->numface; i++) {
-        /* if we change material, record it in vboidx and set diffuse color in color[] array */
+        /* if we change material, record it in vboidx and set diffuse color in vbo.color */
         if(last != model->face[i].materialid) {
             last = model->face[i].materialid;
             diffuse_color = default_color;
@@ -195,9 +195,6 @@ void load(int argc, char **argv)
             l += 3;
         }
         for(j = 0; j < 3; j++, k++) {
-            /* if there's no material, use vertex color for color[], may change for every vertex */
-            if(model->face[i].materialid == -1U && model->vertex[model->face[i].vertex[j]].color)
-                diffuse_color = model->vertex[model->face[i].vertex[j]].color;
             /* fill up VBO records */
             memcpy(&vbo[k].vertex_x, &model->vertex[model->face[i].vertex[j]].x, 3 * sizeof(float));
             memcpy(&vbo[k].normal_x, &model->vertex[model->face[i].normal[j]].x, 3 * sizeof(float));
@@ -206,7 +203,13 @@ void load(int argc, char **argv)
                 vbo[k].tex_v = 1.0f - model->tmap[model->face[i].texcoord[j]].v;
             } else
                 vbo[k].tex_u = vbo[k].tex_v = 0.0f;
-            vbo[k].color = diffuse_color;
+            /* if there's no material, use vertex color for vbo.color, may change for every vertex */
+            vbo[k].color = (model->face[i].materialid != -1U ? diffuse_color : (
+                model->vertex[model->face[i].vertex[j]].color ? model->vertex[model->face[i].vertex[j]].color : default_color))
+#ifdef PREVIEW
+                & 0xFFFEFEFE
+#endif
+                ;
             vbo[k].vertexid = model->face[i].vertex[j];
             vbo[k].normalid = model->face[i].normal[j];
         }

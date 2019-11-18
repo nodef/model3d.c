@@ -52,11 +52,10 @@ int dump_file(unsigned char *data, unsigned int size, int dump)
             "  Data:   %scompressed", ((m3dchunk_t*)data)->length, M3D_CHUNKMAGIC(data + 8, 'H','E','A','D') ?
                 "un":"stream ");
         if(!M3D_CHUNKMAGIC(data + 8, 'H','E','A','D')) {
-            stbi__g_failure_reason = "Corrupt file";
             zip = (unsigned char *)stbi_zlib_decode_malloc_guesssize_headerflag((const char*)data+8,
                 ((m3dchunk_t*)data)->length-8, 16384, (int*)&size, 1);
             if(!zip || !size || !M3D_CHUNKMAGIC(zip, 'H','E','A','D')) {
-                fprintf(stderr, "m3dconv: uncompression error: %s\n", stbi__g_failure_reason);
+                fprintf(stderr, "m3dconv: uncompression error\n");
                 return 1;
             }
             printf(" (inflated %d bytes)", size + 8);

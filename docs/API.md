@@ -18,7 +18,9 @@ version with a newer picture decoder should there be any bug.
 #define M3D_IMPLEMENTATION
 #include <m3d.h>
 ```
-Including stb_image is optional, m3d.h can load PNG files on its own.
+Including stb_image is optional, m3d.h can load PNG files on its own. Be aware, that if you include stb_image _after_ m3d, then
+there'll be code duplication, as ifdef guards in m3d can't work if the stb_image defines are created _after_ the ifdef check
+(obviously).
 
 By default, only the C API is used. To include the C++ wrapper class, use
 ```c

@@ -38,6 +38,10 @@ test01: test01.c
 test04: test04.c
 	$(CC) $(CFLAGS) $< -o $@ $(LIBS) -llua
 
+# stb_image is not ANSI C89 conformant and it is not dependency free
+test0D: test0D.c
+	$(CC) -I ../ -std=c99 -pedantic -Wall -Wextra $< -o $@ -lm
+
 testC++: test02.c
 	g++ --std=c++11 -I ../ -pedantic -Wall -Wextra $< -o $@
 

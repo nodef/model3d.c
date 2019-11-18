@@ -30,7 +30,7 @@
 #include <stdio.h>
 
 #define M3D_LOG(s) fprintf(stderr,"m3d: %s\n",(s))
-#define M3D_NOEXPORTER
+#define M3D_EXPORTER
 #define M3D_NONORMALS
 #define M3D_NOWEIGHTS
 #define M3D_NOANIMATION
