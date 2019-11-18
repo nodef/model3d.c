@@ -316,10 +316,8 @@ void M3DImporter::importMaterials()
                 m3d->texture[m->prop[j].value.textureid].name) {
                     name.Set(std::string(std::string(m3d->texture[m->prop[j].value.textureid].name) + ".png"));
                     mat->AddProperty(&name, aiTxProps[k].pKey, aiTxProps[k].type, aiTxProps[k].index);
-/*
                     n = 0;
-                    mat->AddProperty(&n, 1, _AI_MATKEY_UVWSRC_BASE, aiTxProps[k].type, aiTxProps[k].index);
-*/
+                    mat->AddProperty(&n, 1, _AI_MATKEY_UVWSRC_BASE, aiProps[k].type, aiProps[k].index);
             }
         }
         mScene->mMaterials[i + 1] = mat;
@@ -330,8 +328,8 @@ void M3DImporter::importMaterials()
 // import textures, this is the simplest of all
 void M3DImporter::importTextures()
 {
+    unsigned int i;
     const char *formatHint[] = { "rgba0800", "rgba0808", "rgba8880", "rgba8888" };
-    unsigned int i, j, k;
     m3dtx_t *t;
 
     ai_assert(mScene != nullptr);
@@ -345,6 +343,7 @@ void M3DImporter::importTextures()
 
     mScene->mTextures = new aiTexture*[m3d->numtexture];
     for(i = 0; i < m3d->numtexture; i++) {
+        unsigned int j, k;
         t = &m3d->texture[i];
         if(!t->w || !t->h || !t->f || !t->d) continue;
         aiTexture *tx = new aiTexture;
@@ -397,9 +396,14 @@ void M3DImporter::importMeshes()
         // we must switch mesh if material changes
         if(lastMat != m3d->face[i].materialid) {
             lastMat = m3d->face[i].materialid;
-            if(pMesh && vertices->size() && faces->size()) {
+            if(pMesh && vertices && vertices->size() && faces && faces->size()) {
                 populateMesh(pMesh, faces, vertices, normals, texcoords, colors, vertexids);
                 meshes->push_back(pMesh);
+                delete faces;
+                delete vertices;
+                delete normals;
+                delete texcoords;
+                delete colors;
                 delete vertexids;   // this is not stored in pMesh, just to collect bone vertices
             }
             pMesh = new aiMesh;

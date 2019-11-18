@@ -132,14 +132,14 @@ There are two kinds of surfaces in M3D: rational Bezier surface (bezier3d) and N
 
 | Id  | Keyword    | Arguments             | Description                             |
 |----:|------------|-----------------------|-----------------------------------------|
-|  21 | "bez"      | va_t vi_t             | bez(\[control points])                  |
+|  21 | "bezun"    | va_t vi_t ti_t vi_t   | bez_uv_normal(\[control, UV, normal])   |
 |  22 | "bezu"     | va_t vi_t ti_t        | bez_uv(\[control, UV])                  |
 |  23 | "bezn"     | va_t vi_t vi_t        | bez_normal(\[control, normal])          |
-|  24 | "bezun"    | va_t vi_t ti_t vi_t   | bez_uv_normal(\[control, UV, normal])   |
-|  25 | "nurbs"    | va_t vi_t             | nurbs(\[control points])                |
+|  24 | "bez"      | va_t vi_t             | bez(\[control points])                  |
+|  25 | "nurbsun"  | va_t vi_t ti_t vi_t   | nurbs_uv_normal(\[control, UV, normal]) |
 |  26 | "nurbsu"   | va_t vi_t ti_t        | nurbs_uv(\[control, UV])                |
 |  27 | "nurbsn"   | va_t vi_t vi_t        | nurbs_normal(\[control, normal])        |
-|  28 | "nurbsun"  | va_t vi_t ti_t vi_t   | nurbs_uv_normal(\[control, UV, normal]) |
+|  28 | "nurbs"    | va_t vi_t             | nurbs(\[control points])                |
 |  29 | "conn"     | i2_t ti_t i2_t i2_t ti_t i2_t | connect(surf1, range1, curve1, surf2, range2, curve2) |
 
 Wavefront OBJ equivalents are similar to curves, but uses `surf u0, u1, v0, v1, [control points]` in `cstype ... end` blocks.
@@ -156,7 +156,8 @@ Geometrical Shape Commands
 |  33 | "cylinder" | vi_t qi_t vc_t vi_t qi_t vc_t | cylinder(pos1, ori1, radius1, pos2, ori2, radius2)    |
 |  34 | "shpere"   | vi_t vc_t                     | shpere(pos, radius)                                   |
 |  35 | "torus"    | vi_t qi_t vc_t vc_t           | torus(pos, ori, radius1, radius2)                     |
-|  36 | "cube"     | vi_t vi_t vi_t                | cube(pos1, pos2, pos3) (the bottom 3 points in CCW)   |
+|  36 | "cone"     | vi_t vi_t vi_t                | cone(pos1, pos2, pos3)                                |
+|  37 | "cube"     | vi_t vi_t vi_t                | cube(pos1, pos2, pos3) (the bottom 3 points in CCW)   |
 | ... | ...        | ...                           | TODO: define more shapes                              |
 
 These define basic, but complex geometric shapes. There are no equivalents in OBJ, except for polyline, `l`. Geometrical shape
