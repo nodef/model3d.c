@@ -174,9 +174,10 @@ skip:       data = _m3d_findnl(data);
 m3d_t *obj_load(char *data, char *fn)
 {
     unsigned int i, j, sidx = 0, cidx = 0, numv = 0, numn = 0, nump = 0, numm = 0, numc, numpu, numpv, numsp, mi = -1U;
+    unsigned int boneid = -1U, maxv = 0, maxn = 0, maxp = 0, maxuv = 0, maxl = 0;
     uint32_t cstype = 0, degu, degv, rangeu, rangev, csidx = 0, *sp = NULL, *ctrl = NULL, *cidxs = NULL, *sidxs = NULL;
     int idx;
-    char *s, *bn, *path, *an = NULL, *ln = NULL, name[6];
+    char *s, *an, *bn, *path, name[6];
     float r,g,b,a, ures, vres, maxlen, maxdist, maxangle, *paru = NULL, *parv = NULL;
     m3d_t *m3d;
     m3dv_t *v, *vertex = NULL, *normal = NULL, *param = NULL;
@@ -187,6 +188,16 @@ m3d_t *obj_load(char *data, char *fn)
     if(!m3d) { fprintf(stderr, "m3dconv: unable to allocate memory\n"); exit(1); }
     memset(m3d, 0, sizeof(m3d_t));
     m3d->flags = M3D_FLG_FREESTR;
+
+    /* add default position and orientation, may be needed by bones in group statements */
+    m3d->numvertex = 2;
+    m3d->vertex = (m3dv_t*)malloc(m3d->numvertex * sizeof(m3dv_t));
+    if(!m3d->vertex) { fprintf(stderr, "m3dconv: unable to allocate memory\n"); exit(1); }
+    memset(m3d->vertex, 0, 2 * sizeof(m3dv_t));
+    m3d->vertex[0].skinid = -1U;
+    m3d->vertex[0].type = VT_WORLD;
+    m3d->vertex[1].skinid = -2U;
+    m3d->vertex[1].type = VT_QUATERN;
 
     while(*data) {
         while(*data && (*data == ' ' || *data == '\t' || *data == '\r' || *data == '\n')) data++;
@@ -208,8 +219,11 @@ m3d_t *obj_load(char *data, char *fn)
             s = _m3d_safestr(data, 2);
             if(!s || !*s) goto skip;
             i = m3d->numlabel++;
-            m3d->label = (m3dl_t*)realloc(m3d->label, m3d->numlabel * sizeof(m3dl_t));
-            if(!m3d->label) { fprintf(stderr, "m3dconv: unable to allocate memory\n"); exit(1); }
+            if(m3d->numlabel >= maxl) {
+                maxl += 256;
+                m3d->label = (m3dl_t*)realloc(m3d->label, maxl * sizeof(m3dl_t));
+                if(!m3d->label) { fprintf(stderr, "m3dconv: unable to allocate memory\n"); exit(1); }
+            }
             m3d->label[i].name = NULL;
             m3d->label[i].lang = NULL;
             m3d->label[i].color = 0;
@@ -224,8 +238,24 @@ m3d_t *obj_load(char *data, char *fn)
             if(!*data || *data == '\r' || *data == '\n') goto skip;
             /* there can be several "o " lines, but we only use the first as model name */
             if(s[0] == 'o' && !m3d->name) m3d->name = _m3d_safestr(data, 2);
-            if(an) free(an);
+            /* create a bone for each group */
+            boneid = -1U;
             an = _m3d_safestr(data, 0);
+            if(an) {
+                for(i = 0; i < m3d->numbone; i++)
+                    if(!strcmp(an, m3d->bone[i].name)) { boneid = i; break; }
+                if(boneid == -1U) {
+                    boneid = m3d->numbone++;
+                    m3d->bone = (m3db_t*)realloc(m3d->bone, m3d->numbone * sizeof(m3db_t));
+                    if(!m3d->bone) { fprintf(stderr, "m3dconv: unable to allocate memory\n"); exit(1); }
+                    memset(&m3d->bone[boneid], 0, sizeof(m3db_t));
+                    m3d->bone[boneid].parent = (M3D_INDEX)-1U;
+                    m3d->bone[boneid].name = an;
+                    m3d->bone[boneid].pos = 0;
+                    m3d->bone[boneid].ori = 1;
+                } else
+                    free(an);
+            }
             csidx = 0;
         } else
 
@@ -275,20 +305,29 @@ m3d_t *obj_load(char *data, char *fn)
             switch(*s) {
                 case 'n':
                     i = numn++;
-                    normal = (m3dv_t*)realloc(normal, numn * sizeof(m3dv_t));
-                    if(!normal) { fprintf(stderr, "m3dconv: unable to allocate memory\n"); exit(1); }
+                    if(numn >= maxn) {
+                        maxn += 1024;
+                        normal = (m3dv_t*)realloc(normal, maxn * sizeof(m3dv_t));
+                        if(!normal) { fprintf(stderr, "m3dconv: unable to allocate memory\n"); exit(1); }
+                    }
                     v = &normal[i];
                 break;
                 case 'p':
                     i = nump++;
-                    param = (m3dv_t*)realloc(param, nump * sizeof(m3dv_t));
-                    if(!param) { fprintf(stderr, "m3dconv: unable to allocate memory\n"); exit(1); }
+                    if(nump >= maxp) {
+                        maxp += 1024;
+                        param = (m3dv_t*)realloc(param, maxp * sizeof(m3dv_t));
+                        if(!param) { fprintf(stderr, "m3dconv: unable to allocate memory\n"); exit(1); }
+                    }
                     v = &param[i];
                 break;
                 default:
                     i = numv++;
-                    vertex = (m3dv_t*)realloc(vertex, numv * sizeof(m3dv_t));
-                    if(!vertex) { fprintf(stderr, "m3dconv: unable to allocate memory\n"); exit(1); }
+                    if(numv >= maxv) {
+                        maxv += 1024;
+                        vertex = (m3dv_t*)realloc(vertex, maxv * sizeof(m3dv_t));
+                        if(!vertex) { fprintf(stderr, "m3dconv: unable to allocate memory\n"); exit(1); }
+                    }
                     v = &vertex[i];
                 break;
             }
@@ -333,8 +372,11 @@ m3d_t *obj_load(char *data, char *fn)
             data = _m3d_findarg(data + 2);
             if(!*data || *data == '\r' || *data == '\n') goto skip;
             i = m3d->numtmap++;
-            m3d->tmap = (m3dti_t*)realloc(m3d->tmap, m3d->numtmap * sizeof(m3dti_t));
-            if(!m3d->tmap) { fprintf(stderr, "m3dconv: unable to allocate memory\n"); exit(1); }
+            if(m3d->numtmap >= maxuv) {
+                maxuv += 1024;
+                m3d->tmap = (m3dti_t*)realloc(m3d->tmap, maxuv * sizeof(m3dti_t));
+                if(!m3d->tmap) { fprintf(stderr, "m3dconv: unable to allocate memory\n"); exit(1); }
+            }
             m3d->tmap[i].u = m3d->tmap[i].v = (M3D_FLOAT)0.0;
             data = _m3d_getfloat(data, &m3d->tmap[i].u);
             if(*data && *data != '\r' && *data != '\n')
@@ -498,8 +540,11 @@ m3d_t *obj_load(char *data, char *fn)
                     if(!mod[i].data) { fprintf(stderr, "m3dconv: unable to allocate memory\n"); exit(1); }
                     for(mod[i].num = 0; *data && *data != '\r' && *data != '\n';) {
                         j = m3d->numtmap++;
-                        m3d->tmap = (m3dti_t*)realloc(m3d->tmap, m3d->numtmap * sizeof(m3dti_t));
-                        if(!m3d->tmap) { fprintf(stderr, "m3dconv: unable to allocate memory\n"); exit(1); }
+                        if(m3d->numtmap >= maxuv) {
+                            maxuv += 1024;
+                            m3d->tmap = (m3dti_t*)realloc(m3d->tmap, maxuv * sizeof(m3dti_t));
+                            if(!m3d->tmap) { fprintf(stderr, "m3dconv: unable to allocate memory\n"); exit(1); }
+                        }
                         m3d->tmap[j].u = m3d->tmap[j].v = (M3D_FLOAT)0.0;
                         data = _m3d_getfloat(data, &m3d->tmap[j].u);
                         if(*data && *data != '\r' && *data != '\n') {
@@ -531,8 +576,11 @@ m3d_t *obj_load(char *data, char *fn)
                 if(!memcmp(data, "curv", 4)) {
                     data = _m3d_findarg(data + 4);
                     i = m3d->numtmap++;
-                    m3d->tmap = (m3dti_t*)realloc(m3d->tmap, m3d->numtmap * sizeof(m3dti_t));
-                    if(!m3d->tmap) { fprintf(stderr, "m3dconv: unable to allocate memory\n"); exit(1); }
+                    if(m3d->numtmap >= maxuv) {
+                        maxuv += 1024;
+                        m3d->tmap = (m3dti_t*)realloc(m3d->tmap, maxuv * sizeof(m3dti_t));
+                        if(!m3d->tmap) { fprintf(stderr, "m3dconv: unable to allocate memory\n"); exit(1); }
+                    }
                     m3d->tmap[i].u = m3d->tmap[i].v = (M3D_FLOAT)0.0;
                     data = _m3d_getfloat(data, &m3d->tmap[i].u);
                     if(*data && *data != '\r' && *data != '\n')
@@ -552,16 +600,22 @@ m3d_t *obj_load(char *data, char *fn)
                     cstype += 2;
                     data = _m3d_findarg(data + 4);
                     i = m3d->numtmap++;
-                    m3d->tmap = (m3dti_t*)realloc(m3d->tmap, m3d->numtmap * sizeof(m3dti_t));
-                    if(!m3d->tmap) { fprintf(stderr, "m3dconv: unable to allocate memory\n"); exit(1); }
+                    if(m3d->numtmap >= maxuv) {
+                        maxuv += 1024;
+                        m3d->tmap = (m3dti_t*)realloc(m3d->tmap, maxuv * sizeof(m3dti_t));
+                        if(!m3d->tmap) { fprintf(stderr, "m3dconv: unable to allocate memory\n"); exit(1); }
+                    }
                     m3d->tmap[i].u = m3d->tmap[i].v = (M3D_FLOAT)0.0;
                     data = _m3d_getfloat(data, &m3d->tmap[i].u);
                     if(*data && *data != '\r' && *data != '\n')
                         data = _m3d_getfloat(data, &m3d->tmap[i].v);
                     rangeu = i;
                     i = m3d->numtmap++;
-                    m3d->tmap = (m3dti_t*)realloc(m3d->tmap, m3d->numtmap * sizeof(m3dti_t));
-                    if(!m3d->tmap) { fprintf(stderr, "m3dconv: unable to allocate memory\n"); exit(1); }
+                    if(m3d->numtmap >= maxuv) {
+                        maxuv += 1024;
+                        m3d->tmap = (m3dti_t*)realloc(m3d->tmap, maxuv * sizeof(m3dti_t));
+                        if(!m3d->tmap) { fprintf(stderr, "m3dconv: unable to allocate memory\n"); exit(1); }
+                    }
                     m3d->tmap[i].u = m3d->tmap[i].v = (M3D_FLOAT)0.0;
                     data = _m3d_getfloat(data, &m3d->tmap[i].u);
                     if(*data && *data != '\r' && *data != '\n')
@@ -603,15 +657,9 @@ m3d_t *obj_load(char *data, char *fn)
                             h = &m3d->shape[i];
                             h->numcmd = 0;
                             h->cmd = NULL;
-                            /* if there was a new group statement, use that name, otherwise generate one */
-                            if(an && an != ln) {
-                                if(ln) free(ln);
-                                ln = an;
-                                h->name = _m3d_safestr(an, 0);
-                            } else {
-                                sprintf(name, "s%04X", i);
-                                h->name = _m3d_safestr((char*)&name, 0);
-                            }
+                            h->group = boneid;
+                            sprintf(name, "s%04X", i);
+                            h->name = _m3d_safestr((char*)&name, 0);
                         }
                         /* count how many commands we need */
                         j = 1 + numm;
@@ -749,15 +797,9 @@ m3d_t *obj_load(char *data, char *fn)
                     h = &m3d->shape[i];
                     h->numcmd = 0;
                     h->cmd = NULL;
-                    /* if there was a new group statement, use that name, otherwise generate one */
-                    if(an && an != ln) {
-                        if(ln) free(ln);
-                        ln = an;
-                        h->name = _m3d_safestr(an, 0);
-                    } else {
-                        sprintf(name, "s%04X", i);
-                        h->name = _m3d_safestr((char*)&name, 0);
-                    }
+                    h->group = boneid;
+                    sprintf(name, "s%04X", i);
+                    h->name = _m3d_safestr((char*)&name, 0);
                 }
                 i = h->numcmd++;
                 h->cmd = (m3dc_t*)realloc(h->cmd, h->numcmd * sizeof(m3dc_t));
@@ -795,8 +837,11 @@ m3d_t *obj_load(char *data, char *fn)
                 if(!*data || *data == '\r' || *data == '\n') { free(h->cmd[i].arg); h->numcmd--; goto skip; }
 
                 j = m3d->numtmap++;
-                m3d->tmap = (m3dti_t*)realloc(m3d->tmap, m3d->numtmap * sizeof(m3dti_t));
-                if(!m3d->tmap) { fprintf(stderr, "m3dconv: unable to allocate memory\n"); exit(1); }
+                if(m3d->numtmap >= maxuv) {
+                    maxuv += 1024;
+                    m3d->tmap = (m3dti_t*)realloc(m3d->tmap, maxuv * sizeof(m3dti_t));
+                    if(!m3d->tmap) { fprintf(stderr, "m3dconv: unable to allocate memory\n"); exit(1); }
+                }
                 m3d->tmap[j].u = m3d->tmap[j].v = (M3D_FLOAT)0.0;
                 data = _m3d_getfloat(data, &m3d->tmap[j].u);
                 if(!*data || *data == '\r' || *data == '\n') { free(h->cmd[i].arg); h->numcmd--; goto skip; }
@@ -817,8 +862,11 @@ m3d_t *obj_load(char *data, char *fn)
                 if(!*data || *data == '\r' || *data == '\n') { free(h->cmd[i].arg); h->numcmd--; goto skip; }
 
                 j = m3d->numtmap++;
-                m3d->tmap = (m3dti_t*)realloc(m3d->tmap, m3d->numtmap * sizeof(m3dti_t));
-                if(!m3d->tmap) { fprintf(stderr, "m3dconv: unable to allocate memory\n"); exit(1); }
+                if(m3d->numtmap >= maxuv) {
+                    maxuv += 1024;
+                    m3d->tmap = (m3dti_t*)realloc(m3d->tmap, maxuv * sizeof(m3dti_t));
+                    if(!m3d->tmap) { fprintf(stderr, "m3dconv: unable to allocate memory\n"); exit(1); }
+                }
                 m3d->tmap[j].u = m3d->tmap[j].v = (M3D_FLOAT)0.0;
                 data = _m3d_getfloat(data, &m3d->tmap[j].u);
                 if(!*data || *data == '\r' || *data == '\n') { free(h->cmd[i].arg); h->numcmd--; goto skip; }
@@ -833,13 +881,22 @@ m3d_t *obj_load(char *data, char *fn)
         }
 skip:   data = _m3d_findnl(data);
     }
-    m3d->numvertex = numv + numn + nump;
-    if(m3d->numvertex) {
-        m3d->vertex = (m3dv_t*)malloc(m3d->numvertex * sizeof(m3dv_t));
+    i = numv + numn + nump;
+    if(i) {
+        m3d->vertex = (m3dv_t*)realloc(m3d->vertex, (m3d->numvertex + i) * sizeof(m3dv_t));
         if(!m3d->vertex) { fprintf(stderr, "m3dconv: unable to allocate memory\n"); exit(1); }
-        if(numv) memcpy(m3d->vertex, vertex, numv * sizeof(m3dv_t));
-        if(numn) memcpy(&m3d->vertex[numv], normal, numn * sizeof(m3dv_t));
-        if(nump) memcpy(&m3d->vertex[numv + numn], param, nump * sizeof(m3dv_t));
+        if(numv) memcpy(&m3d->vertex[m3d->numvertex], vertex, numv * sizeof(m3dv_t));
+        if(numn) memcpy(&m3d->vertex[m3d->numvertex + numv], normal, numn * sizeof(m3dv_t));
+        if(nump) memcpy(&m3d->vertex[m3d->numvertex + numv + numn], param, nump * sizeof(m3dv_t));
+        m3d->numvertex += i;
+    }
+    if(m3d->numtmap) {
+        m3d->tmap = (m3dti_t*)realloc(m3d->tmap, m3d->numtmap * sizeof(m3dti_t));
+        if(!m3d->tmap) { fprintf(stderr, "m3dconv: unable to allocate memory\n"); exit(1); }
+    }
+    if(m3d->numlabel) {
+        m3d->label = (m3dl_t*)realloc(m3d->label, m3d->numlabel * sizeof(m3dl_t));
+        if(!m3d->label) { fprintf(stderr, "m3dconv: unable to allocate memory\n"); exit(1); }
     }
     if(vertex) free(vertex);
     if(normal) free(normal);
@@ -851,7 +908,6 @@ skip:   data = _m3d_findnl(data);
     if(parv) free(parv);
     if(mod) free(mod);
     if(sp) free(sp);
-    if(an) free(an);
 
     return m3d;
 }

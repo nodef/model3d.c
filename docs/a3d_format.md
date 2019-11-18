@@ -143,13 +143,18 @@ the material any time you like, the exporter will group faces of the same materi
 
 ```
 Shape[ (name)]
+[group (bone id)]
 use[ (material name)]
 inc (shape id) (position vertexid) (orientation and scaling quaternion vertexid)
 mesh (start face id) (number of polygons) (position vertexid) (orientation and scaling quaternion vertexid)
 (command) [arguments]
 ```
-Names for shapes are mandatory. Describes the model by a list of parameterized mathematical shape commands. Uses shperes,
-cylinders, Bezier curves, B-Splines, NURBS, etc. For more details, see [shape documentation](https://gitlab.com/bztsrc/model3d/blob/master/docs/shape.md).
+Describes the model by a list of parameterized mathematical shape commands. Uses shperes, cylinders, Bezier curves, B-Splines,
+NURBS, etc. For more details, see [shape documentation](https://gitlab.com/bztsrc/model3d/blob/master/docs/shape.md).
+
+Shapes can be grouped together. When converting from [STEP](https://gitlab.com/bztsrc/model3d/blob/master/docs/CAD.md)
+files, shells will be saved as bones and each face will be a separate shape. Faces that belong to the same shell will get the
+same group bone id.
 
 ## Annotation Labels
 

@@ -6,7 +6,8 @@ These are stored in "SHPE" ([M3D binary](https://gitlab.com/bztsrc/model3d/blob/
 and encodes the arguments according to the specified format. The ASCII variant uses the `Keyword` column, and encodes
 material as string, vc_t as a floating point number, and everything else as an integer.
 
-Shapes are mainly used with [CAD models](https://gitlab.com/bztsrc/model3d/blob/master/docs/CAD.md).
+Shapes are mainly used with [CAD models](https://gitlab.com/bztsrc/model3d/blob/master/docs/CAD.md) and provide an alternative
+to polygon meshes. They do not use skin groups, each shape explicitly belongs to one bone only.
 
 Command Arguments
 -----------------
@@ -18,7 +19,7 @@ argument lists):
 |------------|-----------------------|
 | m3dcp_mi_t | material index        |
 | m3dcp_hi_t | shape index           |
-| m3dcp_fi_t | face index            |
+| m3dcp_fi_t | mesh face index       |
 | m3dcp_ti_t | texture map index     |
 | m3dcp_vi_t | vertex index          |
 | m3dcp_vc_t | floating point scalar |
@@ -29,29 +30,31 @@ argument lists):
 
 The available commands are defined in a single static array in [m3d.h](https://gitlab.com/bztsrc/model3d/blob/master/m3d.h),
 called `m3d_commandtypes[]`. If you add to this array, no need to change the M3D SDK, the importer and exporter will support
-the new command instantly.
+the new command instantly. Be careful, if more commands' keywords start with the same string, the longer one must come first.
 
 Variadic argument `m3dcp_va_t` is special, it can occour only once in an argument list, and it can't be the last. It encodes
 an integer number, the number of how many times the remaining arguments are repeated. For example
 ```
-m3dcp_bi_t, m3dcp_va_t, m3dcp_vi_t = means the command has a bone index argument, then n times a vertex index.
+m3dcp_fi_t, m3dcp_va_t, m3dcp_vi_t = means the command has a face index argument, then n times a vertex index.
 10, 3, 20, 21, 23
-m3dcp_va_t, m3dcp_bi_t, m3dcp_vi_t = means the command has n times a bone index and vertex index pair.
+m3dcp_va_t, m3dcp_fi_t, m3dcp_vi_t = means the command has n times a face index and vertex index pair.
 3, 10, 20, 11, 21, 12, 22
 ```
 
 Technical Commands
 ------------------
 
-| Id  | Keyword    | Arguments           | Description                                           |
-|----:|------------|---------------------|-------------------------------------------------------|
-|   0 | "use"      | mi_t                | use material                                          |
-|   1 | "inc"      | hi_t vi_t qi_t      | include a shape at position with rotation and scaling |
-|   2 | "mesh"     | fi_t fi_t vi_t qi_t | include part of the polygon mesh                      |
+These do not define a shape per se, they are rather references to other chunks.
 
-These do not define a shape per se, they are rather references to other chunks. If the two fi_ts in `mesh` are 0 and -1, then the
-entire polygon mesh is included, otherwise only the vertices selected. First is the start face id, the second is the number of
-polygons to be included.
+| Id  | Keyword    | Arguments                | Description                                           |
+|----:|------------|--------------------------|-------------------------------------------------------|
+|   0 | "use"      | mi_t                     | use material                                          |
+|   1 | "inc"      | hi_t vi_t qi_t vi_t      | include a shape at position with rotation and scaling |
+|   2 | "mesh"     | fi_t fi_t vi_t qi_t vi_t | include part of the polygon mesh                      |
+
+If the two fi_ts in `mesh` are 0 and -1, then the entire polygon mesh is included, otherwise only the vertices selected. First
+is the start face id, the second is the number of polygons to be included. The first vi_t selects a position vertex, the
+second a scaling vector (encoded as a vertex). The qi_t also select a vertex, which must be interpreted as a quaternion.
 
 Approximation and Modifier Parameters
 -------------------------------------
@@ -142,7 +145,25 @@ There are two kinds of surfaces in M3D: rational Bezier surface (bezier3d) and N
 Wavefront OBJ equivalents are similar to curves, but uses `surf u0, u1, v0, v1, [control points]` in `cstype ... end` blocks.
 The command that connects surfaces is called `con` in OBJ, otherwise identical to M3D's.
 
-### Examples
+Geometrical Shape Commands
+--------------------------
+
+| Id  | Keyword    | Arguments                     | Description                                           |
+|----:|------------|-------------------------------|-------------------------------------------------------|
+|  30 | "line"     | va_t vi_t                     | polyline(\[points])                                   |
+|  31 | "polygon"  | va_t vi_t                     | polygon(\[points])                                    |
+|  32 | "circle"   | vi_t qi_t vc_t                | circle(pos, ori, radius)                              |
+|  33 | "cylinder" | vi_t qi_t vc_t vi_t qi_t vc_t | cylinder(pos1, ori1, radius1, pos2, ori2, radius2)    |
+|  34 | "shpere"   | vi_t vc_t                     | shpere(pos, radius)                                   |
+|  35 | "torus"    | vi_t qi_t vc_t vc_t           | torus(pos, ori, radius1, radius2)                     |
+|  36 | "cube"     | vi_t vi_t vi_t                | cube(pos1, pos2, pos3) (the bottom 3 points in CCW)   |
+| ... | ...        | ...                           | TODO: define more shapes                              |
+
+These define basic, but complex geometric shapes. There are no equivalents in OBJ, except for polyline, `l`. Geometrical shape
+commands also define a local curve / surface index.
+
+Examples
+--------
 
 For simplicity, examples are given in [A3D](https://gitlab.com/bztsrc/model3d/blob/master/docs/a3d_format.md), which is an
 identical representation of the in-memory format. For clearity, these are the same examples as in the
@@ -262,19 +283,3 @@ nurbs 9[ 6 7 8 9 10 11 12 13 14 ]
 Here trim has one pair, selects the range 0.0..2.0 (from tmap idx 2) and the first curve from the shape (i2 0). The shape defines
 two curve / surface commands, therefore local index goes 0 (bez2) to 1 (nurbs), and there's no separate numbering for curves and
 surfaces like with OBJ.
-
-Geometrical Shapes
-------------------
-
-| Id  | Keyword    | Arguments           | Description                                           |
-|----:|------------|---------------------|-------------------------------------------------------|
-|  30 | "line"     | va_t vi_t           | polyline(\[points])                                   |
-|  31 | "shpere"   | vi_t vc_t           | shpere(pos, radius)                                   |
-|  32 | "cylinder" | vi_t vc_t vi_t vc_t | cylinder(pos1, radius1, pos2, radius2)                |
-|  33 | "torus"    | vi_t vi_t vc_t vc_t | torus(pos, ori, radius1, radius2)                     |
-|  34 | "cube"     | vi_t vi_t vi_t      | cube(pos1, pos2, pos3) (the bottom 3 points in CCW)   |
-| ... | ...        | ...                 | TODO: define more shapes                              |
-
-These define basic, but complex geometric shapes. There are no equivalents in OBJ, except for polyline, `l`. Polylines also
-define a local curve / shape index, the others do not.
-

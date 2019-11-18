@@ -533,12 +533,14 @@ other values index an element from their corresponding arrays. The mesh is only 
 ```
 typedef struct {
     char *name;                 /* name of the mathematical shape */
+    uint32_t group;             /* group this shape belongs to or -1 */
     uint32_t numcmd;            /* number of commands */
     m3dc_t *cmd;                /* commands array */
 } m3dh_t;
 uint32_t m3d_t.numshape / m3dh_t *m3d_t.shape
 std::vector<m3dh_t> M3D::Model.getShape()
 std::string M3D::Model.getShapeName(int idx)
+unsigned int M3D::Model.getShapeGroup(int idx)
 ```
 Returns the parameterized mathematical formulas to generate the model's face. Each command looks like:
 ```

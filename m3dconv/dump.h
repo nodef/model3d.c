@@ -285,7 +285,7 @@ int dump_file(unsigned char *data, unsigned int size, int dump)
                     "  #Bones: %d\n"
                     "  #Skins: %d\n",
                     ((m3dhdr_t*)data)->length, nb, l);
-                if(bi_s >= 4 || sk_s >= 4) { fprintf(stderr, "ERROR: there should be no skeleton\n"); }
+                if(bi_s >= 4) { fprintf(stderr, "ERROR: there should be no skeleton\n"); }
                 if(!nv) { fprintf(stderr, "ERROR: bones without vertex list\n"); return 1; }
                 if(((m3dhdr_t*)data)->length < 8 + nb*(bi_s + si_s + 2*vi_s) + l*bi_s)
                     { fprintf(stderr, "ERROR: Bad chunk size\n"); return 1; }
@@ -508,10 +508,18 @@ int dump_file(unsigned char *data, unsigned int size, int dump)
                     case 2: i = *((uint16_t*)out); out += 2; break;
                     case 4: i = *((uint32_t*)out); out += 4; break;
                 }
+                j = -1;
+                switch(bi_s) {
+                    case 1: j = (int8_t)out[0]; out++; break;
+                    case 2: j = *((int16_t*)out); out += 2; break;
+                    case 4: j = *((int32_t*)out); out += 4; break;
+                }
+                if(j != -1 && j >= nb) { printf("\n"); fprintf(stderr, "ERROR: bone index out of bound\n"); return 1; }
                 printf("Shape Chunk\n  Magic:  SHPE\n"
                     "  Length: %d\n"
+                    "  Group:  %d\n"
                     "  Name:   ",
-                    ((m3dhdr_t*)data)->length);
+                    ((m3dhdr_t*)data)->length, j);
                 if(dump > 1)
                     printf(si_s == 1 ? "%02x " : (si_s == 2 ? "%04x " : "%08x "), i);
                 printf("'%s'\n", i ? str + i : "");
@@ -852,8 +860,8 @@ void dump_cstruct(m3d_t *model)
     if(model->numshape && model->shape) {
         printf("m3d_t.shape[%d] = {", model->numshape);
         for(i = 0; i < model->numshape; i++) {
-            printf("%s\n  /* %d. */ { name:\"%s\", numcmd:%d, cmd[%d] = {", i ? ", ":" ", i,
-                model->shape[i].name, model->shape[i].numcmd, model->shape[i].numcmd);
+            printf("%s\n  /* %d. */ { name:\"%s\", group:%d, numcmd:%d, cmd[%d] = {", i ? ", ":" ", i,
+                model->shape[i].name, model->shape[i].group, model->shape[i].numcmd, model->shape[i].numcmd);
             for(j = 0; j < model->shape[i].numcmd; j++) {
                 printf("%s\n      { type:%d", j ? ", ":" ", model->shape[i].cmd[j].type);
                 if(model->shape[i].cmd[j].type >= (unsigned int)(sizeof(m3d_commandtypes)/sizeof(m3d_commandtypes[0])))

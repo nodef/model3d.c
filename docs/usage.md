@@ -430,15 +430,17 @@ face visualization source is the shape list, and not the polygon mesh. These are
 | Type      | Name    | Desciprition            |
 |-----------|---------|-------------------------|
 | char*     | name    | name of the shape       |
+| uint32_t  | group   | bone id of its group    |
 | uint32_t  | numcmd  | number of commands      |
 | m3dc_t*   | cmd     | command list            |
 
 ```c
 /* C */
 for(i = 0; i < myModel->numshape; i++) {
-    printf("shapeid %d, name %s, number of commands %d, command list %p\n",
+    printf("shapeid %d (group %d), name %s, number of commands %d, command list %p\n",
         i,
         myModel->shape[i].name,
+        myModel->shape[i].group,
         myModel->shape[i].numcmd,
         myModel->shape[i].cmd);
 }
@@ -446,9 +448,11 @@ for(i = 0; i < myModel->numshape; i++) {
 /* C++ */
 std::vector<m3dh_t> shape = myModel->getShape();
 std::string first_shape_name = myModel->getShapeName(0);
+unsigned int first_shape_group_boneid = myModel->getShapeGroup(0);
 std::vector<m3dc_t> first_shape_commands = myModel->getShapeCommands(0);
 ```
-Similarly to other structs, the C++ wrapper provides two more getters, one for the name, and one for the commands.
+Similarly to other structs, the C++ wrapper provides three more getters, one for the name, one for the group, and one for the
+commands.
 
 `m3dc_t` / `m3d_shapecommand_t`:
 
@@ -462,16 +466,19 @@ to have an arbitrary number of arguments, while material properties have only on
 
 Type 0 (use material) has one argument, which is an index to a material.
 
-Type 1 (include shape) has three arguments, shape index, position vertex index, rotation and scaling vertex (quaternion) index.
+Type 1 (include shape) has four arguments, shape index, position vertex index, rotation vertex (quaternion) index and scaling
+vertex index.
 
-Type 2 (include mesh) has four arguments, face index, number of polygons, position and rotation index.
+Type 2 (include mesh) has five arguments, start face index, number of polygons, position, rotation and scaling vertex index.
 
 Type 17 (1D Bezier curve control points) has variadic arguments, their number changes for every command.
 
 To use mesh face with shapes, you'll have to include the mesh into shape-space. Use Type 2 with number of -1 to include
 the entire mesh. For other types, see the [shape documentation](https://gitlab.com/bztsrc/model3d/blob/master/docs/shape.md). They
 describe Bezier surfaces, NURBS and geometrical shapes like spheres and cylinders etc. typically used with
-[CAD models](https://gitlab.com/bztsrc/model3d/blob/master/docs/CAD.md).
+[CAD models](https://gitlab.com/bztsrc/model3d/blob/master/docs/CAD.md). Shapes can be grouped together. This is used when
+M3D files are converted from STEP files: each face is converted to a shape, and faces that belong to the same shell will get
+the same group name.
 
 ### Getting the Skeleton
 

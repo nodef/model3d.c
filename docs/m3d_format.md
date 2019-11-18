@@ -536,6 +536,7 @@ visualization source, and not the polygon mesh.
 | uint32_t | magic 'SHPE'                                    |
 | uint32_t | length                                          |
 | si_t     | offset to the string table, name of the shape   |
+| bi_t     | group bone id                                   |
 | x        | variable length records                         |
 
 Each record starts with a magic, which defines the type and number of its arguments and thus the length of the record. Just like

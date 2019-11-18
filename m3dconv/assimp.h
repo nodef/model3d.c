@@ -112,13 +112,6 @@ typedef struct {
 } pngbuf_t;
 
 /* helpers for debugging */
-void _assimp_prt(struct aiMatrix4x4 *m)
-{
-    printf("%g %g %g %g\n", m->a1,m->a2,m->a3,m->a4);
-    printf("%g %g %g %g\n", m->b1,m->b2,m->b3,m->b4);
-    printf("%g %g %g %g\n", m->c1,m->c2,m->c3,m->c4);
-    printf("%g %g %g %g\n\n", m->d1,m->d2,m->d3,m->d4);
-}
 void _assimp_nodedump(struct aiNode *node, int l)
 {
     unsigned int i;
@@ -129,110 +122,6 @@ void _assimp_nodedump(struct aiNode *node, int l)
     _assimp_prt(&node->mTransformation);
     for (i = 0; i < node->mNumChildren; i++)
         _assimp_nodedump(node->mChildren[i], l+1);
-}
-
-/* those lazy assimp devs forgot to expose aiInverseMatrix4() */
-void _assimp_inverse(struct aiMatrix4x4 *m)
-{
-    struct aiMatrix4x4 ret;
-    float det =
-          m->a1*m->b2*m->c3*m->d4 - m->a1*m->b2*m->c4*m->d3 + m->a1*m->b3*m->c4*m->d2 - m->a1*m->b3*m->c2*m->d4
-        + m->a1*m->b4*m->c2*m->d3 - m->a1*m->b4*m->c3*m->d2 - m->a2*m->b3*m->c4*m->d1 + m->a2*m->b3*m->c1*m->d4
-        - m->a2*m->b4*m->c1*m->d3 + m->a2*m->b4*m->c3*m->d1 - m->a2*m->b1*m->c3*m->d4 + m->a2*m->b1*m->c4*m->d3
-        + m->a3*m->b4*m->c1*m->d2 - m->a3*m->b4*m->c2*m->d1 + m->a3*m->b1*m->c2*m->d4 - m->a3*m->b1*m->c4*m->d2
-        + m->a3*m->b2*m->c4*m->d1 - m->a3*m->b2*m->c1*m->d4 - m->a4*m->b1*m->c2*m->d3 + m->a4*m->b1*m->c3*m->d2
-        - m->a4*m->b2*m->c3*m->d1 + m->a4*m->b2*m->c1*m->d3 - m->a4*m->b3*m->c1*m->d2 + m->a4*m->b3*m->c2*m->d1;
-    if(det == 0.0 || det == -0.0) det = 1.0; else det = 1.0 / det;
-    ret.a1 = det *(m->b2*(m->c3*m->d4 - m->c4*m->d3) + m->b3*(m->c4*m->d2 - m->c2*m->d4) + m->b4*(m->c2*m->d3 - m->c3*m->d2));
-    ret.a2 = -det*(m->a2*(m->c3*m->d4 - m->c4*m->d3) + m->a3*(m->c4*m->d2 - m->c2*m->d4) + m->a4*(m->c2*m->d3 - m->c3*m->d2));
-    ret.a3 = det *(m->a2*(m->b3*m->d4 - m->b4*m->d3) + m->a3*(m->b4*m->d2 - m->b2*m->d4) + m->a4*(m->b2*m->d3 - m->b3*m->d2));
-    ret.a4 = -det*(m->a2*(m->b3*m->c4 - m->b4*m->c3) + m->a3*(m->b4*m->c2 - m->b2*m->c4) + m->a4*(m->b2*m->c3 - m->b3*m->c2));
-    ret.b1 = -det*(m->b1*(m->c3*m->d4 - m->c4*m->d3) + m->b3*(m->c4*m->d1 - m->c1*m->d4) + m->b4*(m->c1*m->d3 - m->c3*m->d1));
-    ret.b2 = det *(m->a1*(m->c3*m->d4 - m->c4*m->d3) + m->a3*(m->c4*m->d1 - m->c1*m->d4) + m->a4*(m->c1*m->d3 - m->c3*m->d1));
-    ret.b3 = -det*(m->a1*(m->b3*m->d4 - m->b4*m->d3) + m->a3*(m->b4*m->d1 - m->b1*m->d4) + m->a4*(m->b1*m->d3 - m->b3*m->d1));
-    ret.b4 = det *(m->a1*(m->b3*m->c4 - m->b4*m->c3) + m->a3*(m->b4*m->c1 - m->b1*m->c4) + m->a4*(m->b1*m->c3 - m->b3*m->c1));
-    ret.c1 = det *(m->b1*(m->c2*m->d4 - m->c4*m->d2) + m->b2*(m->c4*m->d1 - m->c1*m->d4) + m->b4*(m->c1*m->d2 - m->c2*m->d1));
-    ret.c2 = -det*(m->a1*(m->c2*m->d4 - m->c4*m->d2) + m->a2*(m->c4*m->d1 - m->c1*m->d4) + m->a4*(m->c1*m->d2 - m->c2*m->d1));
-    ret.c3 = det *(m->a1*(m->b2*m->d4 - m->b4*m->d2) + m->a2*(m->b4*m->d1 - m->b1*m->d4) + m->a4*(m->b1*m->d2 - m->b2*m->d1));
-    ret.c4 = -det*(m->a1*(m->b2*m->c4 - m->b4*m->c2) + m->a2*(m->b4*m->c1 - m->b1*m->c4) + m->a4*(m->b1*m->c2 - m->b2*m->c1));
-    ret.d1 = -det*(m->b1*(m->c2*m->d3 - m->c3*m->d2) + m->b2*(m->c3*m->d1 - m->c1*m->d3) + m->b3*(m->c1*m->d2 - m->c2*m->d1));
-    ret.d2 = det *(m->a1*(m->c2*m->d3 - m->c3*m->d2) + m->a2*(m->c3*m->d1 - m->c1*m->d3) + m->a3*(m->c1*m->d2 - m->c2*m->d1));
-    ret.d3 = -det*(m->a1*(m->b2*m->d3 - m->b3*m->d2) + m->a2*(m->b3*m->d1 - m->b1*m->d3) + m->a3*(m->b1*m->d2 - m->b2*m->d1));
-    ret.d4 = det *(m->a1*(m->b2*m->c3 - m->b3*m->c2) + m->a2*(m->b3*m->c1 - m->b1*m->c3) + m->a3*(m->b1*m->c2 - m->b2*m->c1));
-    memcpy(m, &ret, sizeof(struct aiMatrix4x4));
-}
-
-/* fix minus zeros in matrix */
-void _assimp_fixmat(struct aiMatrix4x4 *m)
-{
-    if(m->a1 > -M3D_EPSILON && m->a1 < M3D_EPSILON) m->a1 = 0.0;
-    if(m->a2 > -M3D_EPSILON && m->a2 < M3D_EPSILON) m->a2 = 0.0;
-    if(m->a3 > -M3D_EPSILON && m->a3 < M3D_EPSILON) m->a3 = 0.0;
-    if(m->a4 > -M3D_EPSILON && m->a4 < M3D_EPSILON) m->a4 = 0.0;
-    if(m->b1 > -M3D_EPSILON && m->b1 < M3D_EPSILON) m->b1 = 0.0;
-    if(m->b2 > -M3D_EPSILON && m->b2 < M3D_EPSILON) m->b2 = 0.0;
-    if(m->b3 > -M3D_EPSILON && m->b3 < M3D_EPSILON) m->b3 = 0.0;
-    if(m->b4 > -M3D_EPSILON && m->b4 < M3D_EPSILON) m->b4 = 0.0;
-    if(m->c1 > -M3D_EPSILON && m->c1 < M3D_EPSILON) m->c1 = 0.0;
-    if(m->c2 > -M3D_EPSILON && m->c2 < M3D_EPSILON) m->c2 = 0.0;
-    if(m->c3 > -M3D_EPSILON && m->c3 < M3D_EPSILON) m->c3 = 0.0;
-    if(m->c4 > -M3D_EPSILON && m->c4 < M3D_EPSILON) m->c4 = 0.0;
-    if(m->d1 > -M3D_EPSILON && m->d1 < M3D_EPSILON) m->d1 = 0.0;
-    if(m->d2 > -M3D_EPSILON && m->d2 < M3D_EPSILON) m->d2 = 0.0;
-    if(m->d3 > -M3D_EPSILON && m->d3 < M3D_EPSILON) m->d3 = 0.0;
-    if(m->d4 > -M3D_EPSILON && m->d4 < M3D_EPSILON) m->d4 = 0.0;
-}
-
-/* compose a transformation matrix */
-void _assimp_composematrix(struct aiMatrix4x4 *m, struct aiVector3D *p, struct aiQuaternion *q, struct aiVector3D *s)
-{
-    /* quat to rotation matrix */
-    if(q->x == 0.0 && q->y == 0.0 && q->z >= 0.7071065 && q->z <= 0.7071075 && q->w == 0.0) {
-        m->a2 = m->a3 = m->b1 = m->b3 = m->c1 = m->c2 = 0.0;
-        m->a1 = m->b2 = m->c3 = -1.0;
-    } else {
-        m->a1 = 1 - 2 * (q->y * q->y + q->z * q->z); if(m->a1 > -M3D_EPSILON && m->a1 < M3D_EPSILON) m->a1 = 0.0;
-        m->a2 = 2 * (q->x * q->y - q->z * q->w);     if(m->a2 > -M3D_EPSILON && m->a2 < M3D_EPSILON) m->a2 = 0.0;
-        m->a3 = 2 * (q->x * q->z + q->y * q->w);     if(m->a3 > -M3D_EPSILON && m->a3 < M3D_EPSILON) m->a3 = 0.0;
-        m->b1 = 2 * (q->x * q->y + q->z * q->w);     if(m->b1 > -M3D_EPSILON && m->b1 < M3D_EPSILON) m->b1 = 0.0;
-        m->b2 = 1 - 2 * (q->x * q->x + q->z * q->z); if(m->b2 > -M3D_EPSILON && m->b2 < M3D_EPSILON) m->b2 = 0.0;
-        m->b3 = 2 * (q->y * q->z - q->x * q->w);     if(m->b3 > -M3D_EPSILON && m->b3 < M3D_EPSILON) m->b3 = 0.0;
-        m->c1 = 2 * (q->x * q->z - q->y * q->w);     if(m->c1 > -M3D_EPSILON && m->c1 < M3D_EPSILON) m->c1 = 0.0;
-        m->c2 = 2 * (q->y * q->z + q->x * q->w);     if(m->c2 > -M3D_EPSILON && m->c2 < M3D_EPSILON) m->c2 = 0.0;
-        m->c3 = 1 - 2 * (q->x * q->x + q->y * q->y); if(m->c3 > -M3D_EPSILON && m->c3 < M3D_EPSILON) m->c3 = 0.0;
-    }
-
-    /* scale matrix */
-    if(s) {
-        m->a1 *= s->x; m->a2 *= s->x; m->a3 *= s->x;
-        m->b1 *= s->y; m->b2 *= s->y; m->b3 *= s->y;
-        m->c1 *= s->z; m->c2 *= s->z; m->c3 *= s->z;
-    }
-
-    /* set translation */
-    m->a4 = p->x; m->b4 = p->y; m->c4 = p->z;
-
-    m->d1 = 0; m->d2 = 0; m->d3 = 0; m->d4 = 1;
-}
-/* decompose a transformation matrix */
-void _assimp_decomposematrix(struct aiMatrix4x4 *m, struct aiVector3D *p, struct aiQuaternion *q, struct aiVector3D *s)
-{
-    struct aiMatrix3x3 rot;
-    if(s) aiDecomposeMatrix(m, s, q, p);
-    else {
-        p->x = m->a4; p->y = m->b4; p->z = m->c4;
-        rot.a1 = m->a1; rot.a2 = m->a2; rot.a3 = m->a3;
-        rot.b1 = m->b1; rot.b2 = m->b2; rot.b3 = m->b3;
-        rot.c1 = m->c1; rot.c2 = m->c2; rot.c3 = m->c3;
-        aiCreateQuaternionFromMatrix(q, &rot);
-    }
-}
-/* get rotation matrix */
-void _assimp_extract3x3(struct aiMatrix3x3 *m3, struct aiMatrix4x4 *m4)
-{
-    m3->a1 = m4->a1; m3->a2 = m4->a2; m3->a3 = m4->a3;
-    m3->b1 = m4->b1; m3->b2 = m4->b2; m3->b3 = m4->b3;
-    m3->c1 = m4->c1; m3->c2 = m4->c2; m3->c3 = m4->c3;
 }
 
 /**
@@ -271,22 +160,6 @@ void _assimp_toworld(struct aiMatrix4x4 *result, struct aiNode *node)
     } else {
         *result = node->mTransformation;
     }
-}
-
-/**
- * Add a vertex to list
- */
-static m3dv_t *_assimp_addvrtx(m3dv_t *vrtx, uint32_t *numvrtx, m3dv_t *v, uint32_t *idx)
-{
-    if(v->x == (M3D_FLOAT)-0.0) v->x = (M3D_FLOAT)0.0;
-    if(v->y == (M3D_FLOAT)-0.0) v->y = (M3D_FLOAT)0.0;
-    if(v->z == (M3D_FLOAT)-0.0) v->z = (M3D_FLOAT)0.0;
-    if(v->w == (M3D_FLOAT)-0.0) v->w = (M3D_FLOAT)0.0;
-    vrtx = (m3dv_t*)M3D_REALLOC(vrtx, ((*numvrtx) + 1) * sizeof(m3dv_t));
-    memcpy(&vrtx[*numvrtx], v, sizeof(m3dv_t));
-    *idx = *numvrtx;
-    (*numvrtx)++;
-    return vrtx;
 }
 
 /**
@@ -769,10 +642,7 @@ void _assimp_mesh(m3d_t *m3d, char *fn)
 int _assimp_skeleton(m3d_t *m3d)
 {
     unsigned int i, j, k, r = 0;
-    struct aiVector3D position;
-    struct aiQuaternion rotation;
     struct aiMatrix4x4 m, inv;
-    m3dv_t vertex;
 
     for(i = 0; i < numnodes; i++) {
         k = -1U;
@@ -803,28 +673,12 @@ int _assimp_skeleton(m3d_t *m3d)
             aiMultiplyMatrix4(&m, &inv);
         } else
             memcpy(&m, &nodes[i].node->mTransformation, sizeof(struct aiMatrix4x4));
-        _assimp_fixmat(&m);
         /* now m is a parent bone relative transformation matrix */
-        _assimp_decomposematrix(&m, &position, &rotation, NULL);
-        vertex.color = 0;
-        vertex.x = position.x;
-        vertex.y = position.y;
-        vertex.z = position.z;
-        vertex.w = (M3D_FLOAT)1.0;
-        vertex.skinid = (M3D_INDEX)-1U;
-        vertex.type = k == -1U ? VT_WORLD : VT_RELATIVE;
-        m3d->vertex = _assimp_addvrtx(m3d->vertex, &m3d->numvertex, &vertex, &k);
-/*printf("bone%d %s %d %g,%g,%g ",i,nodes[i].node->mName.data,k,vertex.x,vertex.y,vertex.z);*/
+        m3d->vertex = _assimp_addspace(m3d->vertex, &m3d->numvertex, &m, k == -1U ? VT_WORLD : VT_RELATIVE, &k);
         nodes[i].pos = (M3D_INDEX)k;
-        vertex.x = rotation.x;
-        vertex.y = rotation.y;
-        vertex.z = rotation.z;
-        vertex.w = rotation.w;
-        vertex.skinid = (M3D_INDEX)-2U;
-        vertex.type = VT_QUATERN;
-        m3d->vertex = _assimp_addvrtx(m3d->vertex, &m3d->numvertex, &vertex, &k);
-/*printf(" %d %g,%g,%g,%g\n",k,vertex.x,vertex.y,vertex.z,vertex.w);*/
-        nodes[i].ori = (M3D_INDEX)k;
+        nodes[i].ori = (M3D_INDEX)(k + 1);
+        /* we don't need the scaling part */
+        m3d->numvertex--;
         if(nodes[i].boneid != -1U && (nodes[i].pos != nodes[i].lpos || nodes[i].ori != nodes[i].lori)) r++;
     }
     return r;
