@@ -88,15 +88,15 @@ Converting STEP Files into M3D
 ==============================
 
 The [m3dconv](https://gitlab.com/bztsrc/model3d/tree/master/m3dconv) utility is capable of reading geometry and topology data
-from [ISO-10303-21-4](https://www.iso.org/standard/76142.html) files, or informally (but much more commonly) called STEP files.
-These usually have the extension .stp or .step and can be exported from all CAD software. Import is based on Sreeramulu's and
-Rao's Geometric Data Extraction Algorithm with lots of reverse engineering of files I found on the internet, eg. in the
-[ABC Dataset](https://deep-geometry.github.io/abc-dataset).
+from [ISO-10303-21-4](https://www.iso.org/standard/76142.html) and [ISO-10303-24-2](https://ap242.org) files, or informally
+(but much more commonly) called STEP files. These usually have the extension _.stp_ or _.step_ and can be exported from all
+major CAD software. Import is based on Sreeramulu's and Rao's Geometric Data Extraction Algorithm with lots of reverse
+engineering of files I found on the internet, eg. in the [ABC Dataset](https://deep-geometry.github.io/abc-dataset).
 
 Locating the Actual Data
 ------------------------
 
-The parsing stars by locating closed shells with their transformations. The converter recognizes the following entities:
+The parsing starts by locating closed shells with their transformations. The converter recognizes the following entities:
 
 | STEP Entity                             | Description                                    |
 |-----------------------------------------|------------------------------------------------|

@@ -40,6 +40,21 @@ Note that there's an empty line terminating the header. Typical '#' comments are
 contains a comment block which may be used for that purpose (the reason for this is that the binary format supposed to contain
 the comments on the model).
 
+Comment may contain structured data. In that case the first comment line includes a magic word to identify the keywords in the
+other lines. The magic 'ISO-10303' means keywords are originated from a STEP schema, and magic 'META' can be used to say there's
+no specification, but description is structured. Example:
+
+```
+3dmodel 1.0
+Example model
+GPL
+me
+META
+GENERATOR=myengine-1.0
+Created=2019-11-18T00:00:00
+
+```
+
 ## Preview Image
 
 ```

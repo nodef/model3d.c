@@ -164,18 +164,20 @@ minus 16. The first 4 strings have special meaning.
 | 1st  | Name of the object, like "Utah teapot"                          |
 | 2nd  | Usage condition or license, like "MIT", "LGPL" or "BSD-3clause" |
 | 3rd  | Author: nickname, email, homepage or github URL etc.            |
-| 4th  | Comments, descriptions. May contain '\n' newline character      |
+| 4th  | Comments, meta-information. May contain '\\n' newline character |
 
 The first three strings may contain ' ' space, but not control characters (ASCII < 32, line '\\n' newline or '\\r' carrige-return
 or '\\t' tab for example).
 
 The authors field should be encoded as a "To" field in SMTP protocol, that is, "name \<contact\>", however using "\<\>" is
-optional. When there are more authors, their names must be separated by a ", " comma and space, like
-"Me Name \<me@github\>, John Doe \<johndee@gitlab\>".
+optional, and "contact" can be a repository URL as well. When there are more authors, their names must be separated by a ", "
+comma and space, like "Me Name \<me@github\>, John Doe \<johndee@gitlab\>".
 
 Lines in description are ended in a single '\\n' newline character; it is free-form, but empty lines are not allowed. If the first
-line is a special scheme magic, then other lines are structured in "(keyword)=(value)" pairs. See
-[CAD models](https://gitlab.com/bztsrc/model3d/blob/master/docs/CAD.md).
+line is a special schema magic, then other lines are structured in "(keyword)=(value)" pairs. See
+[CAD models](https://gitlab.com/bztsrc/model3d/blob/master/docs/CAD.md). The magic "META" means keywords are not specified per se,
+but the description is structured in key plus value pairs (pretty much like environment variables on UNIX). One keyword,
+"GENERATOR=(unixname)-(version)" must be available in all schema.
 
 The other strings are identifiers, should not contain ' ' space nor ':' drive separator neither '/' and '\\' directory separators
 (those must be replaced by an '\_' underscore), and for compatibility should only use latin letters and numbers (a-zA-Z0-9\_),
