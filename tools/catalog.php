@@ -128,14 +128,13 @@ body { padding-top: 64px; }
 .nav-tabs li label { margin-bottom: 0px !important; cursor: inherit; }
 .tabcol { border-bottom: 1px solid #888; }
 #results .row { padding: 10px; border: 1px solid #dee2e6; border-radius: .25rem; margin: 10px; }
-#results .row div > img { width: 320px; height: 240px; cursor:pointer; }
+#results .row div > img { width: 320px; height: 240px; cursor:pointer; background:url(images/bg.png) 0px 0px no-repeat; }
 #results .row small { cursor:pointer; }
 #results .row a { margin-top: 5px; width: 320px; }
 #results .row a img { margin-right:10px; }
 #results .row th, .filename { font-size:80% }
 #results .row td { text-align: right; }
 #results .row .card-text { display: none; }
-#results .row .col-lg-5 { background:url(images/bg.png) 0px 0px no-repeat; }
 #results .card { width: 170px; padding:5px; margin:5px; display:inline-block; text-align:center; }
 #results .card img { width:160px; height:120px; cursor:pointer; }
 #results .card .col-lg-5 { max-width:100%!important;padding:0px!important; }
