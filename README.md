@@ -249,6 +249,9 @@ assimp's structures, specially animations. Therefore it cannot convert all model
 animation that also had a mesh transform (that obviosly cannot be described as a bone transform). Static meshes work for all
 formats, and formats that only create bone references in aiNodeAnim records work perfectly.
 
+The STEP format importer in m3dconv is work in progress. It can read, tokenize STEP files, it parses topology, but converting
+geometry into shape commands is not finished as of yet.
+
 The [assimp](https://gitlab.com/bztsrc/model3d/tree/master/assimp) plugin can import all mesh related chunks in M3D files, but not
 shapes, like NURBS (that's an assimp limitation). The export is having the same animation issues as the converter and is limited
 to static meshes only. It is recommended to use m3dconv instead (also incomplete, but at least tries to do its best and has some

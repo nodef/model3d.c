@@ -388,7 +388,7 @@ typedef struct {
 
 /* label entry */
 typedef struct {
-    char *name;                 /* name of the annotation group or NULL */
+    char *name;                 /* name of the annotation layer or NULL */
     char *lang;                 /* language code or NULL */
     char *text;                 /* the label text */
     uint32_t color;             /* color */

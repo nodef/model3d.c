@@ -420,7 +420,7 @@ std::vector<unsigned char> M3D::Model.getPreview()
 ```
 Returns the uncomressed PNG preview image of the model if exists, or NULL.
 
-### Get Vertex Related Data
+### Get Vertex and Material Data
 
 ```c
 uint32_t m3d_t.numcmap / uint32_t *m3d_t.cmap
@@ -434,6 +434,7 @@ typedef struct {
     float u;
     float v;
 } m3dti_t;
+
 uint32_t m3d_t.numtmap / m3dti_t *m3d_t.tmap
 std::vector<m3dt_t> M3D::Model.getTextureMap()
 ```
@@ -447,6 +448,7 @@ typedef struct {
     uint16_t h;                 /* height */
     uint8_t f;                  /* format, 1 = grayscale, 2 = grayscale+alpha, 3 = rgb, 4 = rgba */
 } m3dtx_t;
+
 uint32_t m3d_t.numtexture / m3dtx_t *m3d_t.texture
 std::vector<m3dtx_t> M3D::Model.getTextures()
 std::string M3D::Model.getTextureName(int idx)
@@ -462,6 +464,7 @@ typedef struct {
     uint32_t color;             /* default vertex color */
     uint32_t skinid;            /* skin index */
 } m3dv_t;
+
 uint32_t m3d_t.numvertex / m3dv_t *m3d_t.vertex
 std::vector<m3dv_t> M3D::Model.getVertices()
 ```
@@ -473,6 +476,7 @@ typedef struct {
     uint32_t numprop;           /* number of properties */
     m3dp_t *prop;               /* properties array */
 } m3dm_t;
+
 uint32_t m3d_t.nummaterial / m3dm_t *m3d_t.material
 std::vector<m3dm_t> M3D::Model.getMaterials()
 std::string M3D::Model.getMaterialName(int idx)
@@ -489,6 +493,7 @@ typedef struct {
         uint32_t textureid;     /* if value is a texture, m3dpf_map */
     } value;
 } m3dp_t;
+
 uint32_t m3d_t.material[i].numprop / m3dp_t *m3d_t.material[i].prop
 uint32_t M3D::Model.getMaterialPropertyColor(int materialidx, int type)
 int M3D::Model.getMaterialPropertyInt(int materialidx, int type)
@@ -508,6 +513,7 @@ typedef struct {
     uint32_t length;            /* compressed data length */
     uint8_t *data;              /* compressed texture data */
 } m3di_t;
+
 uint32_t m3d_t.numinlined / m3di_t *m3d_t.inlined
 std::vector<m3di_t> M3D::Model.getInlinedAssets()
 ```
@@ -523,12 +529,14 @@ typedef struct {
     uint32_t normal[3];         /* normal vectors */
     uint32_t texcoord[3];       /* UV coordinates */
 } m3df_t;
+
 uint32_t m3d_t.numface / m3df_t *m3d_t.face
 std::vector<m3df_t> M3D::Model.getFace()
 ```
 Returns the triangles which makes up the model's face. Material id of -1 (or 0xFFFFFFFF) denotes no material, revert to vertex
 colors. Otherwise it indexes an element from the m3d_t.material array. The same stands for all the other indices, -1 means unset,
-other values index an element from their corresponding arrays. The mesh is only the primary face if shapes are not defined.
+other values index an element from their corresponding arrays. The mesh is the primary face if shapes are not defined
+(`m3d_t.numshape` is zero).
 
 (Note: there's no numproc / proc because those scripts generate into numface / face.)
 
@@ -539,6 +547,7 @@ typedef struct {
     uint32_t numcmd;            /* number of commands */
     m3dc_t *cmd;                /* commands array */
 } m3dh_t;
+
 uint32_t m3d_t.numshape / m3dh_t *m3d_t.shape
 std::vector<m3dh_t> M3D::Model.getShape()
 std::string M3D::Model.getShapeName(int idx)
@@ -550,23 +559,26 @@ typedef struct {
     uint16_t type;              /* shape type */
     uint32_t *arg;              /* arguments array */
 } m3dc_t;
+
+uint32_t m3d_t.shape[idx].numcmd / m3dc_t *m3d_t.shape[idx].cmd
 std::vector<m3dc_t> M3D::Model.getShapeCommands(int idx)
 ```
 The recognized commands are defined in the `m3d_commandtypes[]` static array. Because the argument list is universal, you
 have to cast its elements according to the command specified by type. These commands describe for example NURBS surfaces.
-If `numshape` is greater than zero, then the primary face of the model is the shape list, and not the mesh (there's a command
-for including the mesh into shape-space).
+If `m3d_t.numshape` is greater than zero, then the primary face of the model is the shape list, and not the mesh (there's a
+command for including the mesh into shape-space).
 
 ### Get Annotations
 
 ```
 typedef struct {
-    char *name;                 /* name of the annotation group or NULL */
+    char *name;                 /* name of the annotation layer or NULL */
     char *lang;                 /* language code or NULL */
     char *text;                 /* the label text */
     uint32_t color;             /* color */
     uint32_t vertexid;          /* the vertex the label refers to */
 } m3dl_t;
+
 uint32_t m3d_t.numlabel / m3dl_t *m3d_t.label
 std::vector<m3dl_t> M3D::Model.getAnnotationLabels()
 ```
@@ -579,6 +591,7 @@ typedef struct {
     uint32_t boneid[M3D_NUMBONE];
     float    weight[M3D_NUMBONE];
 } m3ds_t;
+
 uint32_t m3d_t.numskin / m3ds_t *m3d_t.skin
 std::vector<m3ds_t> M3D::Model.getSkin()
 ```
@@ -589,6 +602,7 @@ typedef struct {
     M3D_INDEX vertexid;
     M3D_FLOAT weight;
 } m3dw_t;
+
 typedef struct {
     uint32_t parent;            /* parent bone index */
     char *name;                 /* name of the bone */
@@ -598,6 +612,7 @@ typedef struct {
     m3dw_t *weight;             /* weights for those vertices */
     M3D_FLOAT mat4[16];         /* transformation matrix */
 } m3db_t;
+
 uint32_t m3d_t.numbone / m3db_t *m3d_t.bone
 std::vector<m3db_t> M3D::Model.getBones()
 std::string M3D::Model.getBoneName(int idx)
@@ -613,44 +628,48 @@ typedef struct {
     uint32_t numframe;          /* number of frames in this animation */
     m3dfr_t *frame;             /* frames array */
 } m3da_t;
+
 uint32_t m3d_t.numaction / m3da_t *m3d_t.action
 std::vector<m3dm_t> M3D::Model.getActions()
 std::string M3D::Model.getActionName(int aidx)
 unsigned int M3D::Model.getActionDurationMsec(int aidx)
 std::vector<m3dfr_t> M3D::Model.getActionFrames(int aidx)
-unsigned int M3D::Model.getActionFrameTimestamp(int aidx, int fidx)
-std::vector<m3dtr_t> M3D::Model.getActionFrameTransforms(int aidx, int fidx)
 ```
 Returns list of actions or NULL. Extra methods for C++ to return the action's name as std::string and it's duration
 in millisec, as well as the frames in a vector. You can also query the frame's timestamp and the list of transformations.
 
 ```c
 typedef struct {
-    uint32_t msec;              /* frame's position on the timeline, timestamp */
-    uint32_t numtransform;      /* number of transformations in this frame */
-    m3dtr_t *transform;         /* transformations */
-} m3dfr_t;
-
-typedef struct {
     uint32_t boneid;            /* selects a node in bone hierarchy */
     uint32_t pos;               /* vertex index new position */
     uint32_t ori;               /* vertex index new orientation (quaternion) */
 } m3dtr_t;
 
+typedef struct {
+    uint32_t msec;              /* frame's position on the timeline, timestamp */
+    uint32_t numtransform;      /* number of transformations in this frame */
+    m3dtr_t *transform;         /* transformations */
+} m3dfr_t;
+
+uint32_t m3d_t.action[aidx].numframe / m3dfr_t *m3d_t.action[aidx].frame
+uint32_t m3d_t.action[aidx].frame[fidx].numtransform / m3dtr_t *m3d_t.action[aidx].frame[fidx].transform
+unsigned int M3D::Model.getActionFrameTimestamp(int aidx, int fidx)
+std::vector<m3dtr_t> M3D::Model.getActionFrameTransforms(int aidx, int fidx)
 ```
 Each frame in turn is a list of transformations, where each transformation contains a bone id and a new position and orientation.
 If bone id refers to a bone which has children in the hierarchy, then the transformation applies to those children too.
 
+The API provides two more functions / methods for converting frame transformations into animated-pose skeletons:
 ```c
 m3dtr_t *m3d_frame(m3d_t *model, uint32_t actionid, uint32_t frameid, m3dtr_t *skeleton);
 std::vector<m3dtr_t> M3D::Model.getActionFrame(int aidx, int fidx, std::vector<m3dtr_t> skeleton);
 m3db_t *m3d_pose(m3d_t *model, uint32_t actionid, uint32_t msec);
 std::vector<m3db_t> M3D::Model.getActionPose(int aidx, unsigned int msec);
 ```
-The m3d_frame() / getActionFrame() method receives a working copy of the skeleton (or nullptr on first call), and calculates the
-animation-pose skeleton for that action's given frame. The m3d_pose() / getActionPose() method returns the same bone list as
-bone / getBones(), but in an animated pose and with opposite direction matricies. For both functions you must free the returned
-arrays (simple free() or delete, no special threatment needed.)
+The m3d_frame() / getActionFrame() method receives a working copy of the skeleton (or NULL / nullptr on first call), and
+calculates the animation-pose skeleton for that action's given frame. The m3d_pose() / getActionPose() method returns the same
+bone list as bone / getBones(), but in an animated pose and with opposite direction matricies. For both functions you must free
+the returned arrays (simple free() or delete, no special threatment needed.)
 
 NOTE the difference between getActionFrameTransforms() and getActionFrame(). They both return std::vector<m3dtr_t>, however the
 former returns a list of bones that were changed on the frame, while the latter returns the entire skeleton updated for that frame.
@@ -662,6 +681,7 @@ typedef struct {
     char magic[4];
     uint32_t length;
 } m3dchunk_t;
+
 uint32_t m3d_t.numextra / m3dchunk_t **m3d_t.extra
 std::vector<std::unique_ptr<m3dchunk_t>> M3D::Model.getExtras()
 ```

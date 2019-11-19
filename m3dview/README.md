@@ -17,7 +17,7 @@ Model 3D Viewer by bzt Copyright (C) 2019 MIT license
 
 Just run `make`, it will autodetect if you have GLFW, GLUT or SDL2 installed, and uses the appropriate library. GLFW is
 preferred and recommended as that's the simplest and most portable. The platform independent part is in `viewer.c`, the other
-`.c` files are the firmware drivers. To override the autodetected one, use `DRIVER="MINGW_GLUT" make` for example.
+`.c` files are the framework drivers. To override the autodetected one, use `DRIVER="MINGW_GLUT" make` for example.
 
 ## Controls
 

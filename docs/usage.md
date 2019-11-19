@@ -478,7 +478,7 @@ the entire mesh. For other types, see the [shape documentation](https://gitlab.c
 describe Bezier surfaces, NURBS and geometrical shapes like spheres and cylinders etc. typically used with
 [CAD models](https://gitlab.com/bztsrc/model3d/blob/master/docs/CAD.md). Shapes can be grouped together. This is used when
 M3D files are converted from STEP files: each face is converted to a shape, and faces that belong to the same shell will get
-the same group name.
+the same group bone id.
 
 ### Getting the Skeleton
 
@@ -491,8 +491,8 @@ Parent field indexes this same bone list. Top level bones has the parent -1 (or 
 zerus point relative to its parent (the (0,0,0) in the bone's space), and an orientation quaternion. Note there's a trick here,
 as `ori` indexes the `myModel->vertex` array too, but you have to interpret that particular vertex as a (w,x,y,z) quaternion in
 this case. For convenience, there's a transformation matrix pre-calculated for you. `mat4` is a matrix which transforms from
-model-space into bone-local space. This array is describing a static bone structure, a so called __"bind-pose"__ or __"rest-pose"__
-skeleton.
+model-space into bone-local space. This array is describing a static bone structure, a so called __"bind-pose"__ or
+__"rest-pose"__ skeleton.
 
 Similarly to textures and materials, the C++ wrapper has a getter which receives the bone id and returns its name.
 
@@ -669,11 +669,13 @@ std::vector<m3db_t> myModel->getBones();
 
 ### Getting the Actions (Animations)
 
-Again, nothing interesting here, the same usual array with a C++ getter for the names. But because every action contains a list of
-frames which in turn contains list of transforms, and because integrating an animation into an engine is important, there are extra
-getters for conveniece. Each action is a short animation with frames, like "walking", "attacking", etc. The array is as follows:
+(Before we get deeper into how the action frames are retrieved, you should know that there's an API to extract the model in
+animation-pose, see Animated Models below.)
 
-(Before we get deeper in how the frames are stored, you should know that there's an API to extract the model in animation-pose.)
+Again, nothing interesting here, the same usual array with a C++ getter for the names. But because every action contains a list of
+frames which in turn contains list of transforms, and because integrating an animation into an engine is important, there are
+extra getters for the entire skeleton for conveniece. Each action is a short animation with frames, like "walking", "attacking",
+etc. The array is as follows:
 
 `m3da_t` / `m3d_action_t`:
 
@@ -701,8 +703,9 @@ std::string first_actions_name = myModel->getActionName(0);
 uint32_t first_actions_duration = myModel->getActionDuration(0);
 std::vector<m3dfr_t> first_actions_frames = myModel->getActionFrames(0);
 ```
-So far so good. Things are getting messy from here, because each frame contains another array, the list of transformations
-on the bones. As usual, there's a C++ getter here, which now requires animation index and also a frame index.
+So far so good. Things are getting a bit complicated from here, because each frame contains another array, the list of required
+transformations on the bones for that frame. As usual, there's a C++ getter here, which now requires animation index and also a
+frame index.
 
 `m3dfr_t` / `m3d_frame_t`:
 
@@ -739,7 +742,32 @@ uint32_t first_actions_first_frames_timestamp = myModel->getActionFrameTimestamp
 std::vector<m3dtr_t> first_actions_first_frames_transforms = myModel->getActionFrameTransforms(0, 0);
 ```
 Why is it called transformations when it's a simple bone-pose definiton list? That's because to calculate a particular frame, a
-lot of transformations going to be needed.
+lot of transformations going to be needed. See Animated Models below.
+
+### Getting Engine-Specific Extra Data
+
+You can save extra, application-specific information into an M3D file in a standardized way (see Saving Models below). To get
+those back, you have
+
+`m3dchunk_t`:
+
+| Type      | Name   | Desciprition                              |
+|-----------|--------|-------------------------------------------|
+| char\[4]  | magic  | magic, should start with lowercase letter |
+| uint32_t  | length | length of the data including this header  |
+| ...       | ...    | everything after the header is data       |
+
+```c
+/* C */
+for(i = 0; i < myModel->numextra; i++) {
+    printf("%d. magic %c%c%c%c, length %d, data %p\n",
+        i, myModel->extra[i]->magic[0],myModel->extra[i]->magic[1],myModel->extra[i]->magic[2],myModel->extra[i]->magic[3],
+        myModel->extra[i]->length, (unsigned char*)myModel->extra[i] + sizeof(m3dchunk_t));
+}
+
+/* C++ */
+std::vector<std::unique_ptr<m3dchunk_t>> extra_chunk_ptrs = myModel->getExtras();
+```
 
 Animated Models
 ---------------
@@ -1007,7 +1035,7 @@ myModel->inlined[0].length = strlen(lua_script) + 1;
 myModel->inlined[0].data = lua_script;
 ```
 
-### Adding Your Own Engine-Specific Chunks
+### Adding Your Own Engine-Specific Extra Chunks
 
 This is as easy as adding buffers to the `myModel->extra` array. Those buffers must start with a proper chunk header, that is
 4 bytes magic identifier (should be lowercase) and 4 bytes little-endian chunk size. The rest of the buffer is up to you.

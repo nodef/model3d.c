@@ -19,8 +19,8 @@ that should be.
 int (*m3dtxsc_t)(const char *name, const void *script, uint32_t len, m3dtx_t *output);
 #define M3D_TX_INTERP mytextureinterp
 ```
-This function receives a `script` by the name `name` and should fill in width, height and data in `output` texture and return
-error code. Without a texture script interpreter configured, model importer will return `M3D_ERR_UNKIMG` error code.
+This function receives a `script` by the name `name` and should fill in width, height, format and data in `output` texture and
+return error code. Without a texture script interpreter configured, model importer will return `M3D_ERR_UNKIMG` error code.
 
 These scripts are referenced in the model files in material properties as if they were a normal static texture images.
 
@@ -55,8 +55,9 @@ dynamically link with the lua library though.
 ### Texture Generator Lua Scripts
 
 These are pretty simple, can be referenced from materials in "map_" properties. They should return a table with integer
-values. The first item in the table is the texture's width, the second is the height, the third is the number of components
-(1 = grayscale, 2 = grayscale with alpha, 3 = rgb, 4 = rgba) and the rest is the pixel data, width times height items.
+values. The first item in the table is the texture's width (used as `output->w`), the second is the height (`output->h`), the
+third is the number of components (`output->f`, 1 = grayscale, 2 = grayscale with alpha, 3 = rgb, 4 = rgba) and the rest is
+the pixel data (`output->d`), width times height items.
 
 ### Surface Generator Lua Scripts
 
@@ -64,12 +65,12 @@ These are referenced from "Procedural" chunks. They receive a library, which can
 The library's functions are very similar to Wavefront OBJ's statements, but their arguments are calculated and they're called in
 run-time.
 
-| Lua Function                                                | OBJ equiv. | Description                                        |
-|-------------------------------------------------------------|------------|----------------------------------------------------|
-| `vertexIndex = m3d.getVertex(color, x, y, z, w)`            | v or vn    | returns the vertex index for the given coordinates |
-| `uvIndex = m3d.getUV(u, v)`                                 | vt         | returns the UV index for the given coordinates     |
-| `m3d.useMaterial(material name)`                            | usemtl     | sets the material given by material name string    |
-| `m3d.addTriangle(v1, v2, v3)`                               | f v        | adds a simple triangle using 3 vertex indices      |
-| `m3d.addTriangleUV(v1, uv1, v2, uv2, v3, uv3)`              | f v/t      | adds triangle with UV coordinates                  |
-| `m3d.addTriangleN(v1, n1, v2, n2, v3, n3)`                  | f v//n     | adds triangle with normals                         |
-| `m3d.addTriangleUVN(v1, uv1, n1, v2, uv2, n2, v3, uv3, n3)` | f v/t/n    | adds triangle with UV coordinates and normals      |
+| Lua Function                                                | OBJ equivalent      | Description                                        |
+|-------------------------------------------------------------|---------------------|----------------------------------------------------|
+| `vertexIndex = m3d.getVertex(color, x, y, z, w)`            | v or vn             | returns the vertex index for the given coordinates |
+| `uvIndex = m3d.getUV(u, v)`                                 | vt                  | returns the UV index for the given coordinates     |
+| `m3d.useMaterial(material name)`                            | usemtl              | sets the material given by material name string    |
+| `m3d.addTriangle(v1, v2, v3)`                               | f v v v             | adds a simple triangle using 3 vertex indices      |
+| `m3d.addTriangleUV(v1, uv1, v2, uv2, v3, uv3)`              | f v/t v/t v/t       | adds triangle with UV coordinates                  |
+| `m3d.addTriangleN(v1, n1, v2, n2, v3, n3)`                  | f v//n v//n v//n    | adds triangle with normals                         |
+| `m3d.addTriangleUVN(v1, uv1, n1, v2, uv2, n2, v3, uv3, n3)` | f v/t/n v/t/n v/t/n | adds triangle with UV coordinates and normals      |
