@@ -11,10 +11,11 @@ your application you deal with a simple, truly uniform 3D model structure that h
 ```
 Model 3D Converter by bzt Copyright (C) 2019 MIT license
 
-./m3dconv [-0|-1|-2|-3] [-u|-A] [-i|-e] [-x|-X] [-y|-Y] [-z|-Y] [-r] [-g|-G] [-w] [-C] [-N] [-U] [-M]
-    [-f <delay>] [-s <size>] [-n <name>] [-l <license>] [-a <author>] [-c <comment>] [-v|-vv] <in> <out.m3d>
-./m3dconv -m [-u|-A] [-i] [-n <name>] [-l <license>] [-a <author>] [-c <comment>] <in1.m3d> [<in2.m3d> ...]
-    <out.m3d>
+./m3dconv [-0|-1|-2|-3] [-u|-A] [-i|-e] [-x|-X] [-y|-Y] [-z|-Y] [-R] [-r]
+    [-g|-G] [-w] [-C] [-N] [-U] [-M] [-F] [-f <delay>] [-s <size>] [-n <name>]
+    [-l <license>] [-a <author>] [-c <comment>] [-v|-vv] <in> <out.m3d>
+./m3dconv -m [-u|-A] [-i] [-n <name>] [-l <license>] [-a <author>]
+    [-c <comment>] <in1.m3d> [<in2.m3d> ...] <out.m3d>
 ./m3dconv [-d|-dd|-ddd|-D] <in.m3d>
 
  -0:    use  8 bit coordinate precision (int8_t 1/256, default)
@@ -31,21 +32,24 @@ Model 3D Converter by bzt Copyright (C) 2019 MIT license
  -Y:    rotate model +90 degrees clock-wise around the Y axis
  -z:    rotate model +90 degrees clock-wise around its Z axis in place
  -Z:    rotate model +90 degrees clock-wise around the Z axis
+ -R:    mirror coordinates on Z axis
  -r:    convert to right-handed coordinate system
  -g:    move model to ground (only positive Y, and centered X, Z)
  -G:    move model global, to absolute center
- -w:    recalculate world transformation
+ -w:    don't use world transformation
  -C:    don't normalize coordinates (only for debug purposes)
  -N:    don't save normal vectors
  -U:    don't save texture UV coordinates
- -M:    export mesh only, no skeleton or animation
+ -F:    flip UV
  -f:    set framedelay multiplier
+ -M:    export mesh only, no skeleton or animation
  -s:    set model's size in SI meters (float)
  -n:    set model's name
  -l:    set model's license string ("MIT", "CC-0", "GPL" etc.)
  -a:    set author's name, contact (email address or git repo etc.)
  -c:    set comment on model
  -m:    create material library
+ -O:    use Assimp's OBJ loader (does not support NURBS)
  -v:    verbose
  -d:    dump contents of a M3D file
  -D:    dump the m3d_t in-memory structure
@@ -201,4 +205,5 @@ microsecond precise time measurements for importing / exporting models. The thir
 (inlined too) in any image format that Assimp understands (BMP, TGA, JPEG etc.), into inlined PNGs on-the-fly. This makes the
 distribution format creation simple, as you don't have to manually create PNG textures for inlining, however it depends on
 two additional libraries, `libpng` and `libimagequant`.
+
 

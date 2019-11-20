@@ -1192,7 +1192,6 @@ static int _m3dstbi__parse_zlib(_m3dstbi__zbuf *a, int parse_header)
          return 0;
       } else {
          if (type == 1) {
-            _m3dstbi__init_zdefaults();
             if (!_m3dstbi__zbuild_huffman(&a->z_length  , _m3dstbi__zdefault_length  , 288)) return 0;
             if (!_m3dstbi__zbuild_huffman(&a->z_distance, _m3dstbi__zdefault_distance,  32)) return 0;
          } else {
@@ -1210,7 +1209,7 @@ static int _m3dstbi__do_zlib(_m3dstbi__zbuf *a, char *obuf, int olen, int exp, i
    a->zout       = obuf;
    a->zout_end   = obuf + olen;
    a->z_expandable = exp;
-
+   _m3dstbi__init_zdefaults();
    return _m3dstbi__parse_zlib(a, parse_header);
 }
 
@@ -2012,6 +2011,9 @@ unsigned char * _m3dstbi_zlib_compress(unsigned char *data, int data_len, int *o
 #include <stdio.h>          /* get sprintf */
 #include <locale.h>         /* sprintf and strtod cares about number locale */
 #endif
+#ifdef M3D_PROFILING
+#include <sys/time.h>
+#endif
 
 #if !defined(M3D_NOIMPORTER) && defined(M3D_ASCII)
 /* helper functions for the ASCII parser */
@@ -2322,6 +2324,7 @@ m3d_t *m3d_load(unsigned char *data, m3dread_t readfilecb, m3dfree_t freecb, m3d
     m3da_t *a;
     m3di_t *t;
 #ifndef M3D_NONORMALS
+    char neednorm = 0;
     m3dv_t *norm = NULL, *v0, *v1, *v2, va, vb;
 #endif
 #ifndef M3D_NOANIMATION
@@ -2338,6 +2341,10 @@ m3d_t *m3d_load(unsigned char *data, m3dread_t readfilecb, m3dfree_t freecb, m3d
     M3D_INDEX bi[M3D_BONEMAXLEVEL+1], level;
     const char *ol;
     char *ptr, *pe, *fn;
+#endif
+#ifdef M3D_PROFILING
+    struct timeval tv0, tv1, tvd;
+    gettimeofday(&tv0, NULL);
 #endif
 
     if(!data || (!M3D_CHUNKMAGIC(data, '3','D','M','O')
@@ -2647,6 +2654,9 @@ m3d_t *m3d_load(unsigned char *data, m3dread_t readfilecb, m3dfree_t freecb, m3d
                                     if(!*ptr) goto asciiend;
                                 }
                             }
+#ifndef M3D_NONORMALS
+                            if(model->face[i].normal[j] == (M3D_INDEX)-1U) neednorm = 1;
+#endif
                             ptr = _m3d_findarg(ptr);
                         }
                     }
@@ -2892,8 +2902,8 @@ asciiend:
         setlocale(LC_NUMERIC, ol);
         goto postprocess;
     }
-    /* Binary variant */
 #endif
+    /* Binary variant */
     if(!M3D_CHUNKMAGIC(data + 8, 'H','E','A','D')) {
         buff = (unsigned char *)stbi_zlib_decode_malloc_guesssize_headerflag((const char*)data+8, ((m3dchunk_t*)data)->length-8,
             4096, (int*)&len, 1);
@@ -2905,6 +2915,14 @@ asciiend:
         buff = (unsigned char*)M3D_REALLOC(buff, len);
         model->flags |= M3D_FLG_FREERAW; /* mark that we have to free the raw buffer */
         data = buff;
+#ifdef M3D_PROFILING
+        gettimeofday(&tv1, NULL);
+        tvd.tv_sec = tv1.tv_sec - tv0.tv_sec;
+        tvd.tv_usec = tv1.tv_usec - tv0.tv_usec;
+        if(tvd.tv_usec < 0) { tvd.tv_sec--; tvd.tv_usec += 1000000L; }
+        printf("  Deflate model   %ld.%06ld sec\n", tvd.tv_sec, tvd.tv_usec);
+        memcpy(&tv0, &tv1, sizeof(struct timeval));
+#endif
     } else {
         len = ((m3dhdr_t*)data)->length;
         data += 8;
@@ -2961,7 +2979,7 @@ asciiend:
         return NULL;
     }
     if(model->nb_s > M3D_NUMBONE) {
-        M3D_LOG("Model has more bones per vertex than what importer configured to support");
+        M3D_LOG("Model has more bones per vertex than what importer was configured to support");
         model->errcode = M3D_ERR_TRUNC;
     }
 
@@ -3295,6 +3313,9 @@ memerr:         M3D_LOG("Out of memory");
                     /* normal */
                     if(k & 2)
                         data = _m3d_getidx(data, model->vi_s, &model->face[i].normal[j]);
+#ifndef M3D_NONORMALS
+                    if(model->face[i].normal[j] == (M3D_INDEX)-1U) neednorm = 1;
+#endif
                 }
             }
             model->face = (m3df_t*)M3D_REALLOC(model->face, model->numface * sizeof(m3df_t));
@@ -3454,9 +3475,18 @@ postprocess:
 #endif
     if(model) {
         M3D_LOG("Post-process");
+#ifdef M3D_PROFILING
+        gettimeofday(&tv1, NULL);
+        tvd.tv_sec = tv1.tv_sec - tv0.tv_sec;
+        tvd.tv_usec = tv1.tv_usec - tv0.tv_usec;
+        if(tvd.tv_usec < 0) { tvd.tv_sec--; tvd.tv_usec += 1000000L; }
+        printf("  Parsing chunks  %ld.%06ld sec\n", tvd.tv_sec, tvd.tv_usec);
+#endif
 #ifndef M3D_NONORMALS
-        if(model->numface && model->face) {
+        if(model->numface && model->face && neednorm) {
             /* if they are missing, calculate triangle normals into a temporary buffer */
+            norm = (m3dv_t*)M3D_MALLOC(model->numface * sizeof(m3dv_t));
+            if(!norm) goto memerr;
             for(i = 0, n = model->numvertex; i < model->numface; i++)
                 if(model->face[i].normal[0] == -1U) {
                     v0 = &model->vertex[model->face[i].vertex[0]];
@@ -3464,10 +3494,6 @@ postprocess:
                     v2 = &model->vertex[model->face[i].vertex[2]];
                     va.x = v1->x - v0->x; va.y = v1->y - v0->y; va.z = v1->z - v0->z;
                     vb.x = v2->x - v0->x; vb.y = v2->y - v0->y; vb.z = v2->z - v0->z;
-                    if(!norm) {
-                        norm = (m3dv_t*)M3D_MALLOC(model->numface * sizeof(m3dv_t));
-                        if(!norm) goto memerr;
-                    }
                     v0 = &norm[i];
                     v0->x = (va.y * vb.z) - (va.z * vb.y);
                     v0->y = (va.z * vb.x) - (va.x * vb.z);
@@ -3479,28 +3505,26 @@ postprocess:
                     model->face[i].normal[2] = model->face[i].vertex[2] + n;
                 }
             /* this is the fast way, we don't care if a normal is repeated in model->vertex */
-            if(norm) {
-                M3D_LOG("Generating normals");
-                model->flags |= M3D_FLG_GENNORM;
-                model->numvertex <<= 1;
-                model->vertex = (m3dv_t*)M3D_REALLOC(model->vertex, model->numvertex * sizeof(m3dv_t));
-                if(!model->vertex) goto memerr;
-                memset(&model->vertex[n], 0, n * sizeof(m3dv_t));
-                for(i = 0; i < model->numface; i++)
-                    for(j = 0; j < 3; j++) {
-                        v0 = &model->vertex[model->face[i].vertex[j] + n];
-                        v0->x += norm[i].x;
-                        v0->y += norm[i].y;
-                        v0->z += norm[i].z;
-                    }
-                /* for each vertex, take the average of the temporary normals and use that */
-                for(i = 0, v0 = &model->vertex[n]; i < n; i++, v0++) {
-                    w = _m3d_rsq((v0->x * v0->x) + (v0->y * v0->y) + (v0->z * v0->z));
-                    v0->x *= w; v0->y *= w; v0->z *= w;
-                    v0->skinid = -1U;
+            M3D_LOG("Generating normals");
+            model->flags |= M3D_FLG_GENNORM;
+            model->numvertex <<= 1;
+            model->vertex = (m3dv_t*)M3D_REALLOC(model->vertex, model->numvertex * sizeof(m3dv_t));
+            if(!model->vertex) goto memerr;
+            memset(&model->vertex[n], 0, n * sizeof(m3dv_t));
+            for(i = 0; i < model->numface; i++)
+                for(j = 0; j < 3; j++) {
+                    v0 = &model->vertex[model->face[i].vertex[j] + n];
+                    v0->x += norm[i].x;
+                    v0->y += norm[i].y;
+                    v0->z += norm[i].z;
                 }
-                M3D_FREE(norm);
+            /* for each vertex, take the average of the temporary normals and use that */
+            for(i = 0, v0 = &model->vertex[n]; i < n; i++, v0++) {
+                w = _m3d_rsq((v0->x * v0->x) + (v0->y * v0->y) + (v0->z * v0->z));
+                v0->x *= w; v0->y *= w; v0->z *= w;
+                v0->skinid = -1U;
             }
+            M3D_FREE(norm);
         }
 #endif
         if(model->numbone && model->bone && model->numskin && model->skin && model->numvertex && model->vertex) {
@@ -3539,6 +3563,13 @@ postprocess:
                 _m3d_inv((M3D_FLOAT*)&model->bone[i].mat4);
 #endif
         }
+#ifdef M3D_PROFILING
+        gettimeofday(&tv0, NULL);
+        tvd.tv_sec = tv0.tv_sec - tv1.tv_sec;
+        tvd.tv_usec = tv0.tv_usec - tv1.tv_usec;
+        if(tvd.tv_usec < 0) { tvd.tv_sec--; tvd.tv_usec += 1000000L; }
+        printf("  Post-process    %ld.%06ld sec\n", tvd.tv_sec, tvd.tv_usec);
+#endif
     }
     return model;
 }

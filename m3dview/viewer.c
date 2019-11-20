@@ -32,12 +32,13 @@
 #include "font6.h"
 #define M3D_IMPLEMENTATION
 #define M3D_ASCII
+#ifdef PROFILING
+#include <sys/time.h>
+#define M3D_PROFILING
+#endif
 #include <m3d.h>
 #include <gl.h>
 #include <unistd.h>
-#ifdef PROFILING
-#include <sys/time.h>
-#endif
 
 /* variables */
 int screenw = 800, screenh = 600;
