@@ -41,6 +41,7 @@ int running = 1, px = 0, py = 0;
 #include <m3d.h>
 extern float pitch, yaw;
 extern m3d_t *model;
+
 /**
  * Save the rendered frame into a preview PNG file
  */
@@ -96,6 +97,125 @@ void set_title(char *title)
 {
     SDL_SetWindowTitle(window, title);
 }
+
+/*
+ * wrapper for Windows SDL support. This partialy came from SDL_windows_main.c
+ */
+#ifdef __WIN32__
+#include <windows.h>
+
+static void UnEscapeQuotes(char *arg)
+{
+    char *last = NULL;
+
+    while (*arg) {
+        if (*arg == '"' && (last != NULL && *last == '\\')) {
+            char *c_curr = arg;
+            char *c_last = last;
+
+            while (*c_curr) {
+                *c_last = *c_curr;
+                c_last = c_curr;
+                c_curr++;
+            }
+            *c_last = '\0';
+        }
+        last = arg;
+        arg++;
+    }
+}
+
+/* Parse a command line buffer into arguments */
+static int ParseCommandLine(char *cmdline, char **argv)
+{
+    char *bufp;
+    char *lastp = NULL;
+    int argc, last_argc;
+
+    argc = last_argc = 0;
+    for (bufp = cmdline; *bufp;) {
+        /* Skip leading whitespace */
+        while (SDL_isspace(*bufp)) {
+            ++bufp;
+        }
+        /* Skip over argument */
+        if (*bufp == '"') {
+            ++bufp;
+            if (*bufp) {
+                if (argv) {
+                    argv[argc] = bufp;
+                }
+                ++argc;
+            }
+            /* Skip over word */
+            lastp = bufp;
+            while (*bufp && (*bufp != '"' || *lastp == '\\')) {
+                lastp = bufp;
+                ++bufp;
+            }
+        } else {
+            if (*bufp) {
+                if (argv) {
+                    argv[argc] = bufp;
+                }
+                ++argc;
+            }
+            /* Skip over word */
+            while (*bufp && !SDL_isspace(*bufp)) {
+                ++bufp;
+            }
+        }
+        if (*bufp) {
+            if (argv) {
+                *bufp = '\0';
+            }
+            ++bufp;
+        }
+
+        /* Strip out \ from \" sequences */
+        if (argv && last_argc != argc) {
+            UnEscapeQuotes(argv[last_argc]);
+        }
+        last_argc = argc;
+    }
+    if (argv) {
+        argv[argc] = NULL;
+    }
+    return (argc);
+}
+
+int APIENTRY WinMain(__attribute__((unused)) HINSTANCE hInstance, __attribute__((unused)) HINSTANCE hPrevInstance,
+    __attribute__((unused)) LPSTR lpCmdLine, __attribute__((unused)) int nCmdShow)
+{
+    OPENFILENAME  ofn;
+    char *cmdline = GetCommandLine();
+    int ret, argc = ParseCommandLine(cmdline, NULL);
+    char **argv = SDL_stack_alloc(char*, argc+2);
+    char fn[1024];
+    ParseCommandLine(cmdline, argv);
+    if(!argv[1]) {
+        memset(&fn,0,sizeof(fn));
+        memset(&ofn,0,sizeof(ofn));
+        ofn.lStructSize     = sizeof(ofn);
+        ofn.hwndOwner       = NULL;
+        ofn.hInstance       = hInstance;
+        ofn.lpstrFilter     = "Model Files (*.m3d, *.a3d)\0*.m3d;*.a3d\0All Files\0*\0\0";
+        ofn.lpstrFile       = fn;
+        ofn.nMaxFile        = sizeof(fn)-1;
+        ofn.lpstrTitle      = "Please Select A File To Open";
+        ofn.Flags           = OFN_FILEMUSTEXIST;
+        if (GetOpenFileName(&ofn)) {
+            argc++;
+            argv[1] = fn;
+        }
+    }
+    SDL_SetMainReady();
+    ret = main(argc, argv);
+    SDL_stack_free(argv);
+    exit(ret);
+    return ret;
+}
+#endif
 
 /**
  * Main procedure. Set up and main loop

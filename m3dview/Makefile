@@ -24,6 +24,7 @@
 # DEALINGS IN THE SOFTWARE.
 #
 
+MINGWSDL = ../..
 CFLAGS = -I ../ -ansi -pedantic -Wall -Wextra
 LIBS =
 SRCS = viewer.c
@@ -47,6 +48,11 @@ DRIVER = MINGW_GLUT
 else
 ifneq ("$(wildcard /usr/include/SDL2/SDL.h)","")
 DRIVER = MINGW_SDL
+else
+ifneq ("$(wildcard $(MINGWSDL)/i686-w64-mingw32/include/SDL2/SDL.h)","")
+DRIVER = MINGW_SDL
+CFLAGS += -I$(MINGWSDL)/i686-w64-mingw32/include/SDL2 -L../../i686-w64-mingw32/lib
+endif
 endif
 endif
 endif
@@ -87,7 +93,11 @@ CFLAGS += -I/usr/include/GL -I/usr/include/SDL2 -DPREVIEW=1
 LIBS = -lGL -lSDL2 -lSDL2_image -lSDL2_gfx
 else
 CFLAGS += -I/usr/include/GL -I/usr/include/SDL2
+ifeq ("$(wildcard /usr/lib/libGL*)","")
+LIBS = -lopengl32 -lcomdlg32 -lSDL2
+else
 LIBS = -lGL -lSDL2
+endif
 endif
 endif
 ifneq ($(PROFILING),)
@@ -104,4 +114,4 @@ else
 endif
 
 clean:
-	rm *.o $(TARGET) 2>/dev/null || true
+	rm *.o $(TARGET) $(TARGET).exe 2>/dev/null || true

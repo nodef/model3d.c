@@ -416,7 +416,6 @@ void setupgl(void)
 {
     unsigned int i, j, k;
 
-    glEnable(GL_MULTISAMPLE);
     glEnable(GL_NORMALIZE);
     glEnableClientState(GL_VERTEX_ARRAY);
     glEnableClientState(GL_NORMAL_ARRAY);
@@ -440,9 +439,13 @@ void setupgl(void)
     glTexCoordPointer(2, GL_FLOAT, sizeof(vbo_t), &vbo[0].tex_u);
 
     /* set up GL textures */
+#ifdef GL_MAX_COMBINED_TEXTURE_IMAGE_UNITS
     glGetIntegerv(GL_MAX_COMBINED_TEXTURE_IMAGE_UNITS, (GLint*)&numtexture);
     if(numtexture > 31) numtexture = 31;
     if(numtexture < 1) return;
+#else
+    numtexture = 32;
+#endif
     memset(texture, 0, sizeof(texture));
     glGenTextures(numtexture, (GLuint*)&texture);
     for (j = k = 0; j < 128; j++)
@@ -451,7 +454,9 @@ void setupgl(void)
             checker_data[k] += ((((i>>5) & 1) ^ ((j>>5) & 1)) << 5);
         }
     glBindTexture(GL_TEXTURE_2D, texture[0]);
+#ifdef GL_GENERATE_MIPMAP
     glTexParameteri(GL_TEXTURE_2D, GL_GENERATE_MIPMAP, GL_TRUE);
+#endif
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR_MIPMAP_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
@@ -466,7 +471,9 @@ void setupgl(void)
                 continue;
             }
             glBindTexture(GL_TEXTURE_2D, texture[1 + i]);
+#ifdef GL_GENERATE_MIPMAP
             glTexParameteri(GL_TEXTURE_2D, GL_GENERATE_MIPMAP, GL_TRUE);
+#endif
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR_MIPMAP_LINEAR);
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);

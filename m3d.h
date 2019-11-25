@@ -438,7 +438,7 @@ typedef struct {
 typedef struct {
     m3dhdr_t *raw;              /* pointer to raw data */
     char flags;                 /* internal flags */
-    char errcode;               /* returned error code */
+    signed char errcode;        /* returned error code */
     char vc_s, vi_s, si_s, ci_s, ti_s, bi_s, nb_s, sk_s, fc_s, hi_s,fi_s;  /* decoded sizes for types */
     char *name;                 /* name of the model, like "Utah teapot" */
     char *license;              /* usage condition or license, like "MIT", "LGPL" or "BSD-3clause" */
@@ -2090,7 +2090,7 @@ char *_m3d_safestr(char *in, int morelines)
         }
         for(; o > out && (*(o-1) == ' ' || *(o-1) == '\t' || *(o-1) == '\r' || *(o-1) == '\n'); o--);
         *o = 0;
-        out = (char*)M3D_REALLOC(out, (uint64_t)o - (uint64_t)out + 1);
+        out = (char*)M3D_REALLOC(out, (uintptr_t)o - (uintptr_t)out + 1);
     }
     return out;
 }
@@ -2880,7 +2880,7 @@ m3d_t *m3d_load(unsigned char *data, m3dread_t readfilecb, m3dfree_t freecb, m3d
                 pe = _m3d_findarg(pe);
                 if(!*pe || *pe == '\r' || *pe == '\n') goto asciiend;
                 buff = (unsigned char*)_m3d_findnl(ptr);
-                k = ((uint32_t)((uint64_t)buff - (uint64_t)ptr) / 3) + 1;
+                k = ((uint32_t)((uintptr_t)buff - (uintptr_t)ptr) / 3) + 1;
                 i = model->numextra++;
                 model->extra = (m3dchunk_t**)M3D_REALLOC(model->extra, model->numextra * sizeof(m3dchunk_t*));
                 if(!model->extra) goto memerr;
@@ -4540,8 +4540,8 @@ memerr: if(vrtxidx) M3D_FREE(vrtxidx);
         if(model->preview.data && model->preview.length) {
             sl = _m3d_safestr(sn, 0);
             if(sl) {
-                ptr -= (uint64_t)out; len = (uint64_t)ptr + 20;
-                out = (unsigned char*)M3D_REALLOC(out, len); ptr += (uint64_t)out;
+                ptr -= (uintptr_t)out; len = (uintptr_t)ptr + 20;
+                out = (unsigned char*)M3D_REALLOC(out, len); ptr += (uintptr_t)out;
                 if(!out) { setlocale(LC_NUMERIC, ol); goto memerr; }
                 ptr += sprintf(ptr, "Preview\r\n%s.png\r\n\r\n", sl);
                 M3D_FREE(sl); sl = NULL;
@@ -4550,8 +4550,8 @@ memerr: if(vrtxidx) M3D_FREE(vrtxidx);
         M3D_FREE(sn);  sn = NULL;
         /* texture map */
         if(numtmap && tmap && !(flags & M3D_EXP_NOTXTCRD) && !(flags & M3D_EXP_NOFACE)) {
-            ptr -= (uint64_t)out; len = (uint64_t)ptr + maxtmap * 32 + 12;
-            out = (unsigned char*)M3D_REALLOC(out, len); ptr += (uint64_t)out;
+            ptr -= (uintptr_t)out; len = (uintptr_t)ptr + maxtmap * 32 + 12;
+            out = (unsigned char*)M3D_REALLOC(out, len); ptr += (uintptr_t)out;
             if(!out) { setlocale(LC_NUMERIC, ol); goto memerr; }
             ptr += sprintf(ptr, "Textmap\r\n");
             last = (M3D_INDEX)-1U;
@@ -4564,8 +4564,8 @@ memerr: if(vrtxidx) M3D_FREE(vrtxidx);
         }
         /* vertex chunk */
         if(numvrtx && vrtx && !(flags & M3D_EXP_NOFACE)) {
-            ptr -= (uint64_t)out; len = (uint64_t)ptr + maxvrtx * 128 + 10;
-            out = (unsigned char*)M3D_REALLOC(out, len); ptr += (uint64_t)out;
+            ptr -= (uintptr_t)out; len = (uintptr_t)ptr + maxvrtx * 128 + 10;
+            out = (unsigned char*)M3D_REALLOC(out, len); ptr += (uintptr_t)out;
             if(!out) { setlocale(LC_NUMERIC, ol); goto memerr; }
             ptr += sprintf(ptr, "Vertex\r\n");
             last = (M3D_INDEX)-1U;
@@ -4590,11 +4590,11 @@ memerr: if(vrtxidx) M3D_FREE(vrtxidx);
         }
         /* bones chunk */
         if(model->numbone && model->bone && !(flags & M3D_EXP_NOBONE)) {
-            ptr -= (uint64_t)out; len = (uint64_t)ptr + 9;
+            ptr -= (uintptr_t)out; len = (uintptr_t)ptr + 9;
             for(i = 0; i < model->numbone; i++) {
                 len += strlen(model->bone[i].name) + 128;
             }
-            out = (unsigned char*)M3D_REALLOC(out, len); ptr += (uint64_t)out;
+            out = (unsigned char*)M3D_REALLOC(out, len); ptr += (uintptr_t)out;
             if(!out) { setlocale(LC_NUMERIC, ol); goto memerr; }
             ptr += sprintf(ptr, "Bones\r\n");
             ptr = _m3d_prtbone(ptr, model->bone, model->numbone, (M3D_INDEX)-1U, 0, vrtxidx);
@@ -4607,14 +4607,14 @@ memerr: if(vrtxidx) M3D_FREE(vrtxidx);
                 m = &model->material[j];
                 sn = _m3d_safestr(m->name, 0);
                 if(!sn) { setlocale(LC_NUMERIC, ol); goto memerr; }
-                ptr -= (uint64_t)out; len = (uint64_t)ptr + strlen(sn) + 12;
+                ptr -= (uintptr_t)out; len = (uintptr_t)ptr + strlen(sn) + 12;
                 for(i = 0; i < m->numprop; i++) {
                     if(m->prop[i].type < 128)
                         len += 32;
                     else if(m->prop[i].value.textureid < model->numtexture && model->texture[m->prop[i].value.textureid].name)
                         len += strlen(model->texture[m->prop[i].value.textureid].name) + 16;
                 }
-                out = (unsigned char*)M3D_REALLOC(out, len); ptr += (uint64_t)out;
+                out = (unsigned char*)M3D_REALLOC(out, len); ptr += (uintptr_t)out;
                 if(!out) { setlocale(LC_NUMERIC, ol); goto memerr; }
                 ptr += sprintf(ptr, "Material %s\r\n", sn);
                 M3D_FREE(sn); sn = NULL;
@@ -4676,8 +4676,8 @@ memerr: if(vrtxidx) M3D_FREE(vrtxidx);
                 if(k) continue;
                 sn = _m3d_safestr(model->inlined[j].name, 0);
                 if(!sn) { setlocale(LC_NUMERIC, ol); goto memerr; }
-                ptr -= (uint64_t)out; len = (uint64_t)ptr + strlen(sn) + 18;
-                out = (unsigned char*)M3D_REALLOC(out, len); ptr += (uint64_t)out;
+                ptr -= (uintptr_t)out; len = (uintptr_t)ptr + strlen(sn) + 18;
+                out = (unsigned char*)M3D_REALLOC(out, len); ptr += (uintptr_t)out;
                 if(!out) { setlocale(LC_NUMERIC, ol); goto memerr; }
                 ptr += sprintf(ptr, "Procedural\r\n%s\r\n\r\n", sn);
                 M3D_FREE(sn); sn = NULL;
@@ -4685,7 +4685,7 @@ memerr: if(vrtxidx) M3D_FREE(vrtxidx);
         }
         /* mesh face */
         if(model->numface && face && !(flags & M3D_EXP_NOFACE)) {
-            ptr -= (uint64_t)out; len = (uint64_t)ptr + model->numface * 128 + 6;
+            ptr -= (uintptr_t)out; len = (uintptr_t)ptr + model->numface * 128 + 6;
             last = (M3D_INDEX)-1U;
             if(!(flags & M3D_EXP_NOMATERIAL))
                 for(i = 0; i < model->numface; i++) {
@@ -4697,7 +4697,7 @@ memerr: if(vrtxidx) M3D_FREE(vrtxidx);
                         len += 6;
                     }
                 }
-            out = (unsigned char*)M3D_REALLOC(out, len); ptr += (uint64_t)out;
+            out = (unsigned char*)M3D_REALLOC(out, len); ptr += (uintptr_t)out;
             if(!out) { setlocale(LC_NUMERIC, ol); goto memerr; }
             ptr += sprintf(ptr, "Mesh\r\n");
             last = (M3D_INDEX)-1U;
@@ -4734,8 +4734,8 @@ memerr: if(vrtxidx) M3D_FREE(vrtxidx);
             for(j = 0; j < model->numshape; j++) {
                 sn = _m3d_safestr(model->shape[j].name, 0);
                 if(!sn) { setlocale(LC_NUMERIC, ol); goto memerr; }
-                ptr -= (uint64_t)out; len = (uint64_t)ptr + strlen(sn) + 33;
-                out = (unsigned char*)M3D_REALLOC(out, len); ptr += (uint64_t)out;
+                ptr -= (uintptr_t)out; len = (uintptr_t)ptr + strlen(sn) + 33;
+                out = (unsigned char*)M3D_REALLOC(out, len); ptr += (uintptr_t)out;
                 if(!out) { setlocale(LC_NUMERIC, ol); goto memerr; }
                 ptr += sprintf(ptr, "Shape %s\r\n", sn);
                 M3D_FREE(sn); sn = NULL;
@@ -4746,14 +4746,14 @@ memerr: if(vrtxidx) M3D_FREE(vrtxidx);
                     if(cmd->type >= (unsigned int)(sizeof(m3d_commandtypes)/sizeof(m3d_commandtypes[0])) || !cmd->arg)
                         continue;
                     cd = &m3d_commandtypes[cmd->type];
-                    ptr -= (uint64_t)out; len = (uint64_t)ptr + strlen(cd->key) + 3;
+                    ptr -= (uintptr_t)out; len = (uintptr_t)ptr + strlen(cd->key) + 3;
                     for(k = 0; k < cd->p; k++)
                         switch(cd->a[k]) {
                             case m3dcp_mi_t: if(cmd->arg[k] != -1U) { len += strlen(model->material[cmd->arg[k]].name) + 1; } break;
                             case m3dcp_va_t: len += cmd->arg[k] * (cd->p - k - 1) * 16; k = cd->p; break;
                             default: len += 16; break;
                         }
-                    out = (unsigned char*)M3D_REALLOC(out, len); ptr += (uint64_t)out;
+                    out = (unsigned char*)M3D_REALLOC(out, len); ptr += (uintptr_t)out;
                     if(!out) { setlocale(LC_NUMERIC, ol); goto memerr; }
                     ptr += sprintf(ptr, "%s", cd->key);
                     for(k = n = 0, l = cd->p; k < l; k++) {
@@ -4786,8 +4786,8 @@ memerr: if(vrtxidx) M3D_FREE(vrtxidx);
                 if(model->label[i].text) j += strlen(model->label[i].text);
                 j += 40;
             }
-            ptr -= (uint64_t)out; len = (uint64_t)ptr + j;
-            out = (unsigned char*)M3D_REALLOC(out, len); ptr += (uint64_t)out;
+            ptr -= (uintptr_t)out; len = (uintptr_t)ptr + j;
+            out = (unsigned char*)M3D_REALLOC(out, len); ptr += (uintptr_t)out;
             if(!out) { setlocale(LC_NUMERIC, ol); goto memerr; }
             for(i = 0; i < model->numlabel; i++) {
                 if(!i || _m3d_strcmp(sl, model->label[i].lang) || _m3d_strcmp(sn, model->label[i].name)) {
@@ -4821,10 +4821,10 @@ memerr: if(vrtxidx) M3D_FREE(vrtxidx);
                 a = &model->action[j];
                 sn = _m3d_safestr(a->name, 0);
                 if(!sn) { setlocale(LC_NUMERIC, ol); goto memerr; }
-                ptr -= (uint64_t)out; len = (uint64_t)ptr + strlen(sn) + 48;
+                ptr -= (uintptr_t)out; len = (uintptr_t)ptr + strlen(sn) + 48;
                 for(i = 0; i < a->numframe; i++)
                     len += a->frame[i].numtransform * 128 + 8;
-                out = (unsigned char*)M3D_REALLOC(out, len); ptr += (uint64_t)out;
+                out = (unsigned char*)M3D_REALLOC(out, len); ptr += (uintptr_t)out;
                 if(!out) { setlocale(LC_NUMERIC, ol); goto memerr; }
                 ptr += sprintf(ptr, "Action %d %s\r\n", a->durationmsec, sn);
                 M3D_FREE(sn); sn = NULL;
@@ -4844,8 +4844,8 @@ memerr: if(vrtxidx) M3D_FREE(vrtxidx);
                 if(model->inlined[i].name)
                     j += strlen(model->inlined[i].name) + 6;
             if(j > 0) {
-                ptr -= (uint64_t)out; len = (uint64_t)ptr + j + 16;
-                out = (unsigned char*)M3D_REALLOC(out, len); ptr += (uint64_t)out;
+                ptr -= (uintptr_t)out; len = (uintptr_t)ptr + j + 16;
+                out = (unsigned char*)M3D_REALLOC(out, len); ptr += (uintptr_t)out;
                 if(!out) { setlocale(LC_NUMERIC, ol); goto memerr; }
                 ptr += sprintf(ptr, "Assets\r\n");
                 for(i = 0; i < model->numinlined; i++)
@@ -4858,8 +4858,8 @@ memerr: if(vrtxidx) M3D_FREE(vrtxidx);
         if(model->numextra && (flags & M3D_EXP_EXTRA)) {
             for(i = 0; i < model->numextra; i++) {
                 if(model->extra[i]->length < 9) continue;
-                ptr -= (uint64_t)out; len = (uint64_t)ptr + 17 + model->extra[i]->length * 3;
-                out = (unsigned char*)M3D_REALLOC(out, len); ptr += (uint64_t)out;
+                ptr -= (uintptr_t)out; len = (uintptr_t)ptr + 17 + model->extra[i]->length * 3;
+                out = (unsigned char*)M3D_REALLOC(out, len); ptr += (uintptr_t)out;
                 if(!out) { setlocale(LC_NUMERIC, ol); goto memerr; }
                 ptr += sprintf(ptr, "Extra %c%c%c%c\r\n",
                     model->extra[i]->magic[0] > ' ' ? model->extra[i]->magic[0] : '_',
@@ -4873,7 +4873,7 @@ memerr: if(vrtxidx) M3D_FREE(vrtxidx);
             }
         }
         setlocale(LC_NUMERIC, ol);
-        len = (uint64_t)ptr - (uint64_t)out;
+        len = (uintptr_t)ptr - (uintptr_t)out;
         out = (unsigned char*)M3D_REALLOC(out, len + 1);
         if(!out) goto memerr;
         out[len] = 0;
@@ -4974,7 +4974,7 @@ memerr: if(vrtxidx) M3D_FREE(vrtxidx);
                     case 8: *((double*)out) = tmap[i].data.u; out += 8; *((double*)out) = tmap[i].data.v; out += 8; break;
                 }
             }
-            *length = (uint64_t)out - (uint64_t)((uint8_t*)h + len);
+            *length = (uintptr_t)out - (uintptr_t)((uint8_t*)h + len);
             out = NULL;
             len += *length;
         }
@@ -5024,7 +5024,7 @@ memerr: if(vrtxidx) M3D_FREE(vrtxidx);
                 }
                 out = _m3d_addidx(out, sk_s, vrtx[i].data.skinid);
             }
-            *length = (uint64_t)out - (uint64_t)((uint8_t*)h + len);
+            *length = (uintptr_t)out - (uintptr_t)((uint8_t*)h + len);
             out = NULL;
             len += *length;
         }
@@ -5066,7 +5066,7 @@ memerr: if(vrtxidx) M3D_FREE(vrtxidx);
                     }
                 }
             }
-            *length = (uint64_t)out - (uint64_t)((uint8_t*)h + len);
+            *length = (uintptr_t)out - (uintptr_t)((uint8_t*)h + len);
             out = NULL;
             len += *length;
         }
@@ -5115,7 +5115,7 @@ memerr: if(vrtxidx) M3D_FREE(vrtxidx);
                         break;
                     }
                 }
-                *length = (uint64_t)out - (uint64_t)((uint8_t*)h + len);
+                *length = (uintptr_t)out - (uintptr_t)((uint8_t*)h + len);
                 len += *length;
                 out = NULL;
             }
@@ -5175,7 +5175,7 @@ memerr: if(vrtxidx) M3D_FREE(vrtxidx);
                         out = _m3d_addidx(out, vi_s, vrtxidx[face[i].data.normal[j]]);
                 }
             }
-            *length = (uint64_t)out - (uint64_t)((uint8_t*)h + len);
+            *length = (uintptr_t)out - (uintptr_t)((uint8_t*)h + len);
             len += *length;
             out = NULL;
         }
@@ -5226,7 +5226,7 @@ memerr: if(vrtxidx) M3D_FREE(vrtxidx);
                         }
                     }
                 }
-                *length = (uint64_t)out - (uint64_t)((uint8_t*)h + len);
+                *length = (uintptr_t)out - (uintptr_t)((uint8_t*)h + len);
                 len += *length;
                 out = NULL;
             }
@@ -5238,7 +5238,7 @@ memerr: if(vrtxidx) M3D_FREE(vrtxidx);
                     sl = model->label[i].lang;
                     sn = model->label[i].name;
                     if(length) {
-                        *length = (uint64_t)out - (uint64_t)((uint8_t*)h + len);
+                        *length = (uintptr_t)out - (uintptr_t)((uint8_t*)h + len);
                         len += *length;
                     }
                     chunklen = 8 + 2 * si_s + ci_s + model->numlabel * (vi_s + si_s);
@@ -5260,7 +5260,7 @@ memerr: if(vrtxidx) M3D_FREE(vrtxidx);
                 out = _m3d_addidx(out, si_s, _m3d_stridx(str, numstr, model->label[l].text));
             }
             if(length) {
-                *length = (uint64_t)out - (uint64_t)((uint8_t*)h + len);
+                *length = (uintptr_t)out - (uintptr_t)((uint8_t*)h + len);
                 len += *length;
             }
             out = NULL;
@@ -5288,7 +5288,7 @@ memerr: if(vrtxidx) M3D_FREE(vrtxidx);
                         out = _m3d_addidx(out, vi_s, vrtxidx[a->frame[i].transform[k].ori]);
                     }
                 }
-                *length = (uint64_t)out - (uint64_t)((uint8_t*)h + len);
+                *length = (uintptr_t)out - (uintptr_t)((uint8_t*)h + len);
                 len += *length;
                 out = NULL;
             }
