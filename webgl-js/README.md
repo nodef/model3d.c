@@ -6,7 +6,7 @@ featured loader, it can load vertices, meshes and vertex colors (same features a
 page). It is technically a polyfill which allows you to use .m3d files in `IMG` tags on HTML pages. When loaded, you can rotate
 the models by drag'n'drop. Should also work on mobile devices with touchscreens.
 
-Note: this is a rape on a Javascript. It was simply not designed to handle binary data efficiently, and WebGL itself is a hack as
+Note: this is a rape on Javascript. It was simply not designed to handle binary data efficiently, and WebGL itself is a hack as
 it needs binary input.
 
 Usage
