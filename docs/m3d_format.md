@@ -77,8 +77,9 @@ uses lowercase.
 |      0 |      4 | magic, '3DMO'                           |
 |      4 |      4 | size of file                            |
 
-This file header is followed by zlib compressed data, unless there's a "HEAD" magic at offset 8, in which case the model is
-uncompressed. After uncompression (or at file offset + 8) the buffer starts with the model header.
+This file header is followed by zlib compressed data ([RFC 1950](http://tools.ietf.org/html/rfc1950) deflate), unless there's a
+"HEAD" magic at offset 8, in which case the model is uncompressed. After uncompression (or at file offset + 8) the buffer starts
+with the model header.
 
 | Offset | Length | Description                             |
 |-------:|-------:|-----------------------------------------|
