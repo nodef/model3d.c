@@ -24,7 +24,10 @@
 # DEALINGS IN THE SOFTWARE.
 #
 
+# --- set according to your configuration ---
 MINGWSDL = ../..
+# -------------------------------------------
+
 CFLAGS = -I ../ -ansi -pedantic -Wall -Wextra
 LIBS =
 SRCS = viewer.c
@@ -63,18 +66,18 @@ endif
 
 ifeq ($(DRIVER),APPLE_GLFW)
 SRCS += glfw.c
-CFLAGS += -I/usr/include/OpenGL -I/usr/include/GLFW
-LIBS = -framework OpenGL -framework GLFW
+CFLAGS += -I/usr/include/OpenGL -I/usr/include/GLFW -I/Library/Frameworks/OpenGL.framework/Headers -I/Library/Frameworks/GLFW.framework/Headers -I/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/System/Library/Frameworks/OpenGL.framework/Versions/A/Headers -DGL_SILENCE_DEPRECATION -Wno-comment
+LIBS = -F/Library/Frameworks -F/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/System/Library/Frameworks -framework OpenGL -framework GLFW
 endif
 ifeq ($(DRIVER), APPLE_GLUT)
 SRCS += glut.c
-CFLAGS += -I/usr/include/OpenGL -I/usr/include/GLUT
-LIBS = -framework OpenGL -framework GLUT
+CFLAGS += -I/usr/include/OpenGL -I/usr/include/GLUT -I/Library/Frameworks/OpenGL.framework/Headers -I/Library/Frameworks/GLUT.framework/Headers -I/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/System/Library/Frameworks/OpenGL.framework/Versions/A/Headers -DGL_SILENCE_DEPRECATION -Wno-comment
+LIBS = -F/Library/Frameworks -F/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/System/Library/Frameworks -framework OpenGL -framework GLUT
 endif
 ifeq ($(DRIVER), APPLE_SDL)
 SRCS += sdl.c
-CFLAGS += -I/usr/include/OpenGL -I/usr/include/SDL2
-LIBS = -framework OpenGL -framework SDL
+CFLAGS += -I/usr/include/OpenGL -I/usr/include/SDL2 -I/Library/Frameworks/OpenGL.framework/Headers -I/Library/Frameworks/SDL2.framework/Headers -I/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/System/Library/Frameworks/OpenGL.framework/Versions/A/Headers -DGL_SILENCE_DEPRECATION -Wno-comment
+LIBS = -F/Library/Frameworks -F/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/System/Library/Frameworks -framework OpenGL -framework SDL2
 endif
 ifeq ($(DRIVER), MINGW_GLFW)
 SRCS += glfw.c
@@ -110,7 +113,7 @@ $(TARGET): $(SRCS) viewer.h ../m3d.h
 ifneq ("$(LIBS)","")
 	$(CC) $(CFLAGS) $(SRCS) -o $@ $(LIBS)
 else
-	@echo "Unable to detect ui framework. Install glfw, glut or sdl2 " $(LIBS)
+	@echo "Unable to detect ui framework. Install glfw, glut or sdl2"
 endif
 
 clean:

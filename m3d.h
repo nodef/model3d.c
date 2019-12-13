@@ -91,11 +91,7 @@ typedef uint16_t M3D_INDEX;
 #else
 #define _inline
 #define _pack
-#  ifdef __cplusplus /* only for c++ code */
-#    define _unused __pragma(warning(suppress:4100))
-#  else
-#    define _unused (void)
-#  endif
+#define _unused __pragma(warning(suppress:4100))
 #endif
 #ifndef  __cplusplus
 #define _register register
