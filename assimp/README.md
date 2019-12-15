@@ -5,8 +5,8 @@ The [M3D format](https://gitlab.com/bztsrc/model3d/blob/master/docs/m3d_format.m
 No need to patch Assimp with these files, they are already included.
 
 This documentation details the specifics how an [in-memory model](https://gitlab.com/bztsrc/model3d/blob/master/docs/usage.md) is
-mapped into Assimp structures. The [SDK](https://gitlab.com/bztsrc/model3d/blob/master/m3d.h)'s read file callback is implemented
-using Assimp's IOSystem.
+mapped into Assimp structures. The [SDK](https://gitlab.com/bztsrc/model3d/blob/master/m3d.h)'s read file callback was implemented
+using Assimp's IOSystem, but because Assimp core developers are unfamiliar with the C++ thread_local keyword it has been removed.
 
 Static Model
 ------------
@@ -80,7 +80,8 @@ Animated Models
 
 Most formats store the entire skeleton for each frame, therefore Assimp aiAnimation tend to have all bones. M3D only stores
 changed bones per frame. However you won't notice this, because each Assimp frame will contain the entire bone hierarchy's
-aiVectorKeys and aiRotationKeys (aiScalingKeys is always empty as M3D encodes scaling in rotation qutarnions).
+aiVectorKeys and aiRotationKeys (aiScalingKeys is always empty as M3D encodes scaling in rotation qutarnions). This requires
+much much more memory, but it is needed to be compatible with other Assimp file format importers.
 ```
 aiScene->mRootNode
  |          \->children
@@ -102,7 +103,7 @@ aiScene->mRootNode
 CAD Models (with NURBS)
 -----------------------
 
-Unfortunately not loaded, only with the native M3D SDK, as Assimp does not support parameterized surfaces, just meshes.
+Not supported by Assimp, use the native M3D SDK if you need this feature.
 
 Differences in Assimp's and M3D's Philosophy
 --------------------------------------------
@@ -110,6 +111,12 @@ Differences in Assimp's and M3D's Philosophy
 Loading Model 3D files using Assimp works perfectly, but it is not very efficient, because their data structures are conceptually
 different. A lot of conversation has to be done, and if you want to pass the model data to a shader in a VBO, you'll have
 to convert most of it from Assimp structures into something that essentially resembles what in-memory Model 3D originally had.
+
+Because Assimp core developers are afraid to use libc, the ASCII variant support had to be removed. Assimp only supports
+the binary format. There's no place for shape based models in aiScene, therefore you can only load mesh based models with Assimp,
+CAD models and annotations are only available with the native Model 3D SDK. Likewise, procedural surfces and textures are only
+supported by the native SDK, not by Assimp. Another difference is, that while the native SDK loads and decodes the textures for
+you, Assimp only returns the texture filenames, you are on your own to load and decode them.
 
 Assimp tries to mirror the various structures stored in various formats. On the other hand, Model 3D mandates exactly one
 well-defined structure, and leaves the conversion to a command line tool. Therefore parsing an aiScene is a complex task,

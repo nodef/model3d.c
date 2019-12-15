@@ -61,6 +61,12 @@ All functions operate excusively on a context passed to them, no global variable
 thread-safe, regardless to thread implementation. Just don't pass the same context to it in two different threads at the same
 time, and everything will be fine.
 
+The ASCII format relies on libc to format floating point numbers. To do that consistently, both the importer and the exporter
+temporarily sets the number format locale to C. This means you should not set locales during text-based model loads and saves,
+otherwise the result will be undefined. This limitation is very reasonable (I can't think of any valid reason why would anyone
+change the locale in a separate thread during loading or saving models in debug format), and allows much smaller code base and
+a portable and efficient implementation at the same time. The binary format is not affected by the locale.
+
 Execution Time
 --------------
 
@@ -131,10 +137,15 @@ model = new M3D::Model();
 ```
 Parse a mode into in-memory structure. The input buffer can be either a [binary](https://gitlab.com/bztsrc/model3d/blob/master/docs/m3d_format.md),
 or (if included with the `M3D_ASCII` define) a zero terminated [UTF-8 string](https://gitlab.com/bztsrc/model3d/blob/master/docs/a3d_format.md).
-It is important not to forget to terminate the string with a zero character. Don't free the input buffer `data` before an
-md3_free() call, because the returned m3d_t structure may contain pointers into that buffer. The m3d_t structure tries to be as
-memory efficient as possible, therefore it does not duplicate buffers if it's not absolutely necessary (this does not apply to
-stream compressed binary or ASCII format models, you can free those as soon as m3d_load() returned).
+It is important not to forget to terminate the string with a zero character. The code does some minimal checks on the input, but
+generally expects only valid inputs. This is to speed up model loads, you can verify the models in compilation time using the
+[m3dconv](https://gitlab.com/bztsrc/model3d/tree/master/docs/m3dconv) tool. If you pass an invalid input to the importer, expect
+undefined behaviour.
+
+Don't free the input buffer `data` before an md3_free() call, because the returned m3d_t structure may contain pointers into
+that buffer. The m3d_t structure tries to be as memory efficient as possible, therefore it does not duplicate buffers if it's
+not absolutely necessary (this does not apply to stream compressed binary or ASCII format models, you can free those as soon
+as m3d_load() returned).
 
 This function requires two optional function callbacks that you should provide. The first receives a filename and should return
 a pointer to the file's contents (or `NULL` if file was not found); the second receives that same pointer and should free it. It

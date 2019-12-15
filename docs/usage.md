@@ -42,6 +42,12 @@ std::vector<unsigned char> buffer(&ucharbuffer, &ucharbuffer + sizeof(ucharbuffe
 M3D::Model myModel = new M3D::Model(buffer, NULL, NULL, NULL);
 ```
 
+The input buffer can contain a binary raw model, or, if compiled with `M3D_ASCII`, a zero terminated string with optional UTF-8
+characters. There are some minimal checks, but in general you are expected to pass only valid input to the loader, otherwise you'll
+get undefined behaviour. You can use the [m3dconv](https://gitlab.com/bztsrc/model3d/tree/master/m3dconv) utility to validate
+and verify the raw models in compilation time (and you can include the validator into your code for run-time validation, separately
+to the loader).
+
 Some models may refer to external assets. For that the SDK requires a file read callback. It is recommended to simply use the
 same function you have used to load the model itself. But it can be different, for example you can load the models from the game
 directory, and the external assets (textures) from a modpack directory. The callback's prototype is pretty simple and minimal:
@@ -93,7 +99,7 @@ Using Material Libraries
 ------------------------
 
 With the `m3dconv -m` tool you can remove material definitions from models and collect them into a single separate file. To
-use that, you have to first load that library model, then pass it to the other object models.
+use that, you have to first load that material library model, then pass it to the other object models.
 ```c
 /* C */
 m3d_t *mtllib = m3d_load(&materialsonlymodel, NULL, NULL, NULL);
@@ -267,7 +273,7 @@ std::vector<m3dti_t> tmaps = myModel->getTextureMap();
 The SDK handles UV as (0,0) is the upper left corner of the texture. When you're rendering in OpenGL, you'll have to
 invert V (the Y coordinate) and pass it as `1.0 - myModel->tmap[i].v` to the VBO.
 
-### Getting the Materials
+### Getting the Materials (PBR-compliant)
 
 This is very simple, and goes just like the textures:
 
@@ -373,6 +379,33 @@ for(i = 0; i < mat->numprop; i++) {
 // NOTE: it is not possible to iterate through the properties with C++, you have to know
 // the property's format in advance, but that shouldn't be a problem in the first place
 ```
+To get the material properties for a Disney-like Physically Based Renderer (PBR) shader, you'll need these:
+
+| Type | Name         | Desciprition                                              |
+|-----:|--------------|-----------------------------------------------------------|
+|    0 | m3dp_Kd      | overall base diffuse color (albedo)                       |
+|  128 | m3dp_map_Kd  | base color map                                            |
+|    1 | m3dp_Ka      | overall ambient color                                     |
+|  129 | m3dp_map_Ka  | ambient occlusion color map                               |
+|    2 | m3dp_Ks      | overall specular color                                    |
+|  130 | m3dp_map_Ks  | specular color map                                        |
+|    4 | m3dp_Ke      | overall emissive color                                    |
+|  132 | m3dp_map_Ke  | emissive color map                                        |
+|  134 | m3dp_map_Km  | height map                                                |
+|  136 | m3dp_map_N   | normal map                                                |
+|   64 | m3dp_Pr      | overall roughness                                         |
+|  192 | m3dp_map_Pr  | roughness map                                             |
+|   65 | m3dp_Pm      | overall reflectivity (metalness)                          |
+|  193 | m3dp_map_Pm  | reflectivity map                                          |
+|   66 | m3dp_Ps      | overall sheen (microsurface)                              |
+|  194 | m3dp_map_Ps  | sheen map                                                 |
+|   67 | m3dp_Ni      | overall optical density (refraction, IOR, Fresnel-effect) |
+|  195 | m3dp_map_Ni  | optical density map                                       |
+
+In general, if a map exists, you should use that, and fallback to the overall property otherwise. The opacity is stored in the
+alpha-channel of the base color map. In special cases for backward-compatibility, opacity can also be stored in the dissolve
+(m3dp_d or m3dp_map_d) values as a separate alpha-channel, but this is discouraged and should be avoided.
+
 A comprehensive list of all available material property types can be found in the [file format](https://gitlab.com/bztsrc/blob/master/docs/m3d_format.md)
 specification, under section Materials. To get the C/C++ enumeration name from the "Keyword" coloumn, just add the "m3dp_" prefix.
 

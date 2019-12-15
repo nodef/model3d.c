@@ -362,10 +362,11 @@ I strongly discourage to change the default property identifiers defined here, h
 | 4        | ci_t      | "Ke"    | emissive (emitting light of this color)                            |
 | 5        | ci_t      | "Tf"    | transmission color index                                           |
 | 6        | float     | "Km"    | bump strength                                                      |
-| 7        | float     | "d"     | dissolve: 0 - fully transparent, 1.0 - fully opaque                |
+| 7        | float     | "d"     | dissolve: 0 - fully transparent, 1.0 - fully opaque (do not use)   |
 | 8        | uint8     | "il"    | illumination model                                                 |
 
-(Illumination model is just informational, has the same values as a Wavefront OBJ. It is simply ignored by PBR-shaders.)
+(Dissolve is only for backward-compatibility. You should use the diffuse color's alpha-channel instead. Illumination model is
+just informational, has the same values as a Wavefront OBJ. It is simply ignored by PBR-shaders.)
 
 | il | Description                                            |
 |----|--------------------------------------------------------|
@@ -388,7 +389,7 @@ I strongly discourage to change the default property identifiers defined here, h
 | 64       | float     | "Pr"    | roughness                                                          |
 | 65       | float     | "Pm"    | metallic                                                           |
 | 66       | float     | "Ps"    | sheen                                                              |
-| 67       | float     | "Ni"    | index of refraction (optical density)                              |
+| 67       | float     | "Ni"    | index of refraction (optical density, Fresnel-effect, IOR)         |
 | 68       | float     | "Nt"    | thickness of face (in millimeter, for printing)                    |
 
 ### Display Property Texture Maps
@@ -396,13 +397,14 @@ I strongly discourage to change the default property identifiers defined here, h
 | Magic    | Parameter | Keyword  | Description                                                       |
 |----------|-----------|----------|-------------------------------------------------------------------|
 | 128      | si_t      | "map_Kd" | diffuce color texture map name or identifier (could be a filename)|
-| 129      | si_t      | "map_Ka" | ambient color texture map name or identifier                      |
+| 129      | si_t      | "map_Ka" | ambient occulsion color texture map name or identifier            |
 | 130      | si_t      | "map_Ks" | specular texture map name or identifier                           |
 | 131      | si_t      | "map_Ns" | specular exponent texture map name or identifier                  |
 | 132      | si_t      | "map_Ke" | emissive map name or identifier                                   |
 | 133      | si_t      | "map_Tf" | transmission color texture map name or identifier                 |
 | 134      | si_t      | "map_Km" | "map_bump", bump map name or identifier                           |
 | 135      | si_t      | "map_d"  | dissolve map name or identifier                                   |
+| 136      | si_t      | "map_N"  | normal map name or identifier                                     |
 
 ### Physical Property Texture Maps
 
