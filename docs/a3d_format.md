@@ -171,6 +171,32 @@ Shapes can be grouped together. When converting from [STEP](https://gitlab.com/b
 files, shells will be saved as bones and each face will be a separate shape. Faces that belong to the same shell will get the
 same group bone id.
 
+```
+VoxTypes
+gnd (ground level Y)
+#(voxel type color) (rotation byte hex) (voxel type name)
+#(voxel type color) (rotation byte hex) (voxel type name)
+```
+
+Specifies the voxel type map for the subsequent voxel data chunks. The 'gnd' command is only valid in the first chunk.
+
+```
+Voxel[ (name)]
+uncertain (percentage)[ (alternate block group id)]
+pos (y) (z) (x)
+use[ (material name)]
+layer
+(voxel type idx) (voxel type idx) ...
+(voxel type idx) (voxel type idx) ...
+layer
+(voxel type idx) (voxel type idx) ...
+(voxel type idx) (voxel type idx) ...
+```
+
+Describes a group of voxel image face. Could be more of these chunks. This should be mutually exclusive with meshes and shapes
+chunks (but that's not a strong constraint, if both mesh or shape and voxel exists, then voxel face should be automatically
+converted to mesh). Each line must contain x ids, in z lines. Each y block is preceeded by the 'layer' command.
+
 ## Annotation Labels
 
 ```

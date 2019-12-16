@@ -119,7 +119,8 @@ typedef uint16_t M3D_INDEX;
  *      n x m3dchunk_t at least one, but maybe more face chunks
  *          PROC* procedural face, or
  *          MESH* triangle mesh (vertex index list) or
- *          SHPE* mathematical shapes like parameterized surfaces
+ *          SHPE* mathematical shapes like parameterized surfaces or
+ *          VOXT, VOXD* voxel image
  *      LBLS* annotation label chunks, can be more (optional)
  *      ACTN* action chunk(s), animation-pose skeletons, can be more (optional)
  *          n x m3dfr_t each action contains probably more, but at least one frame
@@ -129,6 +130,7 @@ typedef uint16_t M3D_INDEX;
  *
  * Typical chunks for a game engine: 3DMO, HEAD, CMAP, TMAP, VRTS, BONE, MTRL, MESH, ACTN, OMD3
  * Typical chunks for CAD software:  3DMO, HEAD, PRVW, CMAP, TMAP, VRTS, MTRL, SHPE, LBLS, OMD3
+ * Typical chunks for voxel image:   3DMO, HEAD, PRVW, CMAP, VOXT, VOXD, VOXD, VOXT, VOXD, OMD3
  */
 #ifdef _MSC_VER
 #pragma pack(push)
