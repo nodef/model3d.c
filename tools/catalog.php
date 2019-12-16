@@ -178,7 +178,7 @@ input[name="tab"], div[rel^="tab"] { display: none; }
     <div class="container" id="content" style="display:block;">
       <header class="jumbotron my-4 headerbg" id="home">
         <h1 class="display-3 text-white">Welcome to Model 3D!</h1>
-        <p class="lead text-white">Model 3D is an application and engine neutral 3D model format to store CAD models, meshes and skeletal animations. It comes with a dependency-free, single header ANSI C/C++ SDK.</p>
+        <p class="lead text-white">Model 3D is an application and engine neutral, universal 3D model format to store CAD models, meshes, skeletal animations and voxel images. It comes with a dependency-free, single header ANSI C/C++ SDK.</p>
         <div class="row text-center">
         <div class="col-lg-6"><a href="https://gitlab.com/bztsrc/model3d/blob/master/docs/m3d_format.md" class="btn btn-primary btn-lg btn-block" target="_new"><img src="images/download.png" alt="Specification">Specification</a></div>
         <div class="col-lg-6"><a href="https://gitlab.com/bztsrc/model3d/" class="btn btn-primary btn-lg btn-block" target="_new"><img src="images/gitlab.png" alt="GitLab">Browse the Source</a></div>
