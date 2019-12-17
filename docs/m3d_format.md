@@ -624,6 +624,7 @@ For each voxel type, there's a record:
 | ci_t    | color of the voxel                               |
 | si_t    | offset to the string table, name of the voxel    |
 | uint8_t | rotation info                                    |
+| uint8_t | subdivision info                                 |
 
 Each fields can be zero, but not both, except for the first record (no voxel). There ci_t must be zero, and si_t can be zero too.
 If ci_t is an index to cmap, then for the first voxel type record it must select a black color with zero alpha (meaning the
@@ -658,6 +659,14 @@ forget to set info byte type bit to 1 (OR'd 0x80).
 | 0-6    | free to be used by renderer |
 | 7      | info byte type 1            |
 
+The subdivision divides voxels 2 x 2 x 2, thus giving 8 partitions. These are numbered as: 0 = bottom Northwest, 1 = bottom
+Northeast, 2 = bottom Southwest, 3 = bottom Southeast, 4 = top Northwest, 5 = top Northeast, 6 = top Southwest, 7 = top Southeast.
+Each bit in the subdivision info byte indicates if one partition is missing (0 = exists, 1 = missing). For example a slab
+would have 0xF0 here, and a stair 0x30. When rotation info is used, then only partitions with gravity to North is used, and voxels
+are rotated. If the bottom part is entirely missing (0x0F) and rotation info byte type being 0, that subdivision is handled
+differently: here the upper bits encode a 0 - 15 gradial voxel height from the bottom. Therefore 0xFF and 0 both means the full
+voxel. To encode an upper half voxel, you can use a 180 degree rotated 0xF0, or a rotated 0x7F.
+
 This chunk must preceed voxel data chunks and must be followed by at least one voxel data chunk. Subsequent voxel data chunks
 use the last voxel type map, until a new voxel type map chunk does not override the map. The number of records in this chunk
 specifies the size of the vp_t in the subsequent voxel data chunks.
@@ -689,8 +698,8 @@ from their pY. If alternate block group is not zero, then there should be at lea
 group id. Blocks in the same group must have uncertainty values sum up to 255. When loaded, exactly one block of the same
 alternate block group is loaded.
 
-After the chunk header, comes the voxel data, describing sY \* sZ \* sX voxels. This is a compressed chunk, with a
-special use material record type. Positive record magic value means uncompressed data, negative means RLE compression.
+After the chunk header, comes the voxel data, describing sY \* sZ \* sX voxels. This is an RLE compressed chunk, with a
+special use material record type. Positive record magic value means uncompressed data, negative means compression.
 
 | Type    | Description                                      |
 |---------|--------------------------------------------------|
@@ -715,12 +724,12 @@ name to determine what textures to use and how to render the voxel.
 For the RLE compressed records, the voxel should be -N times repeated. Each voxel (vp_t) is represented either as an uint8_t
 or an uint16_t, depending how many voxel types are defined by the preceeding voxel types chunk.
 
-Voxels are stored in Y, Z, X order, in a right-handed coordinate system, meaning Y means the horizontal layer from top to
-bottom, Z is the depth and X is the width. The lowest layer (which is probably the ground level) is stored first, then the layer
-above that. -Z is towards the viewer, and +X is on the right. The voxel not set values are encoded as 0, but might have the
-force placement bit set. Without that, empty voxels should be skipped, and original voxel in the world kept. When force placement
-bit is set, then the voxel in the world must be cleared to empty. Non-empty voxels in the chunks always override world voxels
-upon load.
+Voxels are stored in Y, Z, X order, in a right-handed coordinate system, meaning Y means the horizontal layer from bottom to
+top, Z is the depth and X is the width. The lowest layer (which is probably the ground level) is stored first, then the layer
+above that. +Y is up, -Z is towards the viewer, and +X is on the right. The voxel not set values are encoded as 0, but might
+have the force placement bit set. Without that, empty voxels should be skipped, and original voxel in the world kept. When
+force placement bit is set, then the voxel in the world must be cleared to empty. Non-empty voxels in the chunks always override
+world voxels upon load.
 
 ## Annotation Labels
 
