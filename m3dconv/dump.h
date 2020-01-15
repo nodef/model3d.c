@@ -40,7 +40,7 @@ int dump_file(unsigned char *data, unsigned int size, int dump)
     static char *cn[] = { "int8_t", "int16_t", "float", "double" };
     static char *in[] = { "uint8_t", "uint16_t", "uint32_t", "(none)" };
     static char *pf[] = { "color ", "uint8 ", "uint16", "uint32", "float ", "map   " };
-    unsigned int len, vc_s, vi_s, si_s, ci_s, ti_s, bi_s, nb_s, sk_s, fc_s, hi_s, fi_s, *cmap = NULL;
+    unsigned int len, vc_s, vi_s, si_s, ci_s, ti_s, bi_s, nb_s, sk_s, fc_s, hi_s, fi_s, vd_s, *cmap = NULL;
     int i, j, k, l, m, n, d, nv = 0, nt = 0, nb = 0, nc = 0;
     m3dcd_t *cd;
 
@@ -51,6 +51,11 @@ int dump_file(unsigned char *data, unsigned int size, int dump)
             "  Length: %d\n"
             "  Data:   %scompressed", ((m3dchunk_t*)data)->length, M3D_CHUNKMAGIC(data + 8, 'H','E','A','D') ?
                 "un":"stream ");
+        if(((m3dchunk_t*)data)->length != size) {
+            printf("\n");
+            fprintf(stderr, "ERROR: Invalid 3DMO chunk length %d (should be %d)\n",((m3dchunk_t*)data)->length,size);
+            return 1;
+        }
         if(!M3D_CHUNKMAGIC(data + 8, 'H','E','A','D')) {
             zip = (unsigned char *)stbi_zlib_decode_malloc_guesssize_headerflag((const char*)data+8,
                 ((m3dchunk_t*)data)->length-8, 16384, (int*)&size, 1);
@@ -99,6 +104,7 @@ int dump_file(unsigned char *data, unsigned int size, int dump)
                 fc_s = 1 << ((i >>16) & 3);  /* frame counter size */
                 hi_s = 1 << ((i >>18) & 3);  /* shape index size */
                 fi_s = 1 << ((i >>20) & 3);  /* face index size */
+                vd_s = 1 << ((i >>22) & 3);  /* voxel dimension size */
 
                 if(dump > 1) {
                     printf("    vc_t %d %-10s (vertex coordinate)\n", i & 3, cn[i & 3]); i >>= 2;
@@ -112,6 +118,7 @@ int dump_file(unsigned char *data, unsigned int size, int dump)
                     printf("    fc_t %d %-10s (frame counter)\n", i & 3, in[i & 3]); i >>= 2;
                     printf("    hi_t %d %-10s (shape index)\n", i & 3, in[i & 3]); i >>= 2;
                     printf("    fi_t %d %-10s (face index)\n", i & 3, in[i & 3]); i >>= 2;
+                    printf("    vd_t %d %-10s (voxel dim)\n", i & 3, in[i & 3]); i >>= 2;
                 }
                 if(data[((m3dhdr_t*)data)->length - 1]) { fprintf(stderr, "ERROR: Bad chunk size\n"); return 1; }
                 out = data + sizeof(m3dhdr_t);
@@ -498,6 +505,22 @@ int dump_file(unsigned char *data, unsigned int size, int dump)
                 }
                 printf("\n");
             } else
+
+            if(M3D_CHUNKMAGIC(data, 'V','O','X','T')) {
+                chend = data + ((m3dhdr_t*)data)->length;
+                printf("Voxel Type Chunk\n  Magic:  VOXT\n"
+                    "  Length: %d\n",
+                    ((m3dhdr_t*)data)->length);
+                printf("\n");
+            }
+
+            if(M3D_CHUNKMAGIC(data, 'V','O','X','D')) {
+                chend = data + ((m3dhdr_t*)data)->length;
+                printf("Voxel Data Chunk\n  Magic:  VOXD\n"
+                    "  Length: %d\n",
+                    ((m3dhdr_t*)data)->length);
+                printf("\n");
+            }
 
             if(M3D_CHUNKMAGIC(data, 'S','H','P','E')) {
                 chend = data + ((m3dhdr_t*)data)->length;

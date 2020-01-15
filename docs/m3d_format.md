@@ -36,6 +36,7 @@ and to allow you to specify and add your own chunks; and *not* to mess up M3D co
  - bone orientation: given by a vertex, which must be interpreted as a quaternion
  - animation frame: list of modified bone positions and orientations to be applied on a specific sub-tree of the bone hierarchy
  - action: named group of animation frames
+ - voxel: a small cube aligned on a grid, voxel images are made up of voxels
  - distribution format: binary blob (.m3d) or text file (.a3d), also called on disk format
  - in-memory format: easily traversable arrays of structures
  - GPU ready format: VBO and EBO compatible lists of the model
@@ -62,7 +63,7 @@ to orientation, that cannot be detected).
 
 The file always starts with a pair of file header and model header chunks. Other chunks are optional, but in a specific order: if
 a chunk defines something that another chunk references, then the definition chunk should came first. The usual ordering is as
-follows: 3DMO, HEAD, PRVW, CMAP, TMAP, VRTS, BONE, MTRL*, PROC*/MESH*/SHPE*, LBLS*, ACTN*, ASET*, OMD3.
+follows: 3DMO, HEAD, PRVW, CMAP, TMAP, VRTS, BONE, MTRL*, PROC*/MESH*/SHPE*/VOXT/VOXT*, LBLS*, ACTN*, ASET*, OMD3.
 
 All chunks with invalid magic (that is, starts with a non-uppercase Latin letter) are reserved for application-specific purposes.
 For example one could store Blender specific data in 'blnd' chunk. Full uppecase magics mean standardized chunks.
@@ -116,6 +117,7 @@ This field encodes the different data types used in the model as follows:
 | 16 -17 | fc_t   | frame bones count          |
 | 18 -19 | hi_t   | shape index type           |
 | 20 -21 | fi_t   | face index type            |
+| 22 -23 | vd_t   | voxel dimension size       |
 
 The type definition of the vertex coordinates (vc_t):
 
@@ -133,7 +135,7 @@ of a float coordinate. Upon model import, -128 will be scaled to -1.0 and 127 to
 models as of 2019 would be more than satisfied with a 65536 x 65536 x 65536 grid, which cuts in half the
 storage requirements of binary models.
 
-For all the other index and count types the bits are:
+For all the other index, size and count types the bits are:
 
 | BitVal | Type     | Description     |
 |--------|----------|-----------------|
@@ -156,7 +158,9 @@ a skin point vertex in skeletal animation.
 | 11     | 8 bones per vertex |
 
 The voxel pixel (vp_t) type is either uint8_t or uint16_t which depends on the preceeding voxel type chunk, see the
-section "Voxel Face".
+section "Voxel Face". That describes one voxel index, while voxel dimension size (vd_t) describes the type of the dimensions
+of the voxel image (either if it's maximum size is 255 x 255 x 255 or 65535 x 65535 x 65535). Voxel dimension type just like
+vc_t is a signed value.
 
 ### String Table
 
@@ -445,6 +449,9 @@ direction, specifing the normal vector according to the right-hand rule. This ca
 normal vector information, but it is strongly recommended to keep CCW even with normals. Polygon mesh is the default
 visualization source, unless shapes are also defined (see below).
 
+If the mesh can be described by a series of cubes, then a more compact form can be used using voxels (see Voxel Face below).
+Upon load, voxels are converted into a mesh with triangles, so the application won't notice the difference.
+
 | Type     | Description                                     |
 |----------|-------------------------------------------------|
 | uint32_t | magic 'MESH'                                    |
@@ -535,6 +542,170 @@ For convenience, here are the record formats written out for triangle meshes:
 | ti_t    | texture coordinate index               |
 | vi_t    | vertex index of normal vector          |
 
+### Voxel Face
+
+If vertices are arranged on a 3D grid, and they are connected by cubes only, then a mesh can be stored in a more compact
+form using voxels. Voxel images are described by two kind of chunks. Both are optional, and the second can be repeated multiple
+times. If the second type exists, then it should be preceed by a first type chunk.
+
+With voxel face, the corresponding vertex and mesh records (in the `VRTX` and `MESH` chunks) are not stored in the file, rather
+generated on load.
+
+#### Voxel Types
+
+This is a unique chunk. If exists, it must preceed all the other Voxel Data chunks.
+
+| Type     | Description                                         |
+|----------|-----------------------------------------------------|
+| uint32_t | magic 'VOXT'                                        |
+| uint32_t | length                                              |
+| x        | variable length records, voxel type definitions     |
+
+The number of records in this chunk defines voxel data size (vp_t). It's either uint8_t or uint16_t. In theory uint32_t could
+be used as well, although that's so huge that it's unlikely to be valid.
+
+The first record is always a do skip, no voxel type. For each voxel type, there's a record:
+
+| Type    | Description                                              |
+|---------|----------------------------------------------------------|
+| ci_t    | diffuse color of the voxel                               |
+| si_t    | offset to the string table, name of the voxel / material |
+| uint8_t | rotation info                                            |
+| uint8_t | subdivision info                                         |
+| uint8_t | number of items (N)                                      |
+| sk_t    | ** skin index (only if sk_t valid) **                    |
+| x       | ** item records (only if N is greater than zero) **      |
+
+First two fields specify the voxel's look. Each fields can be zero, but not both, except for the first record (no voxel). There
+ci_t must be zero, and si_t can be zero too. If ci_t is an index to cmap, then for the first voxel type record it must select a
+black color with zero alpha (meaning the first color of the cmap must be 0). Other colors are encoded as needed. If there's a
+need for a clear-to-empty no-voxel type, then it should be referencing the same first color in the cmap, with rotation info
+being 0x40.
+
+Voxel type names are not defined, it can be any name specific to the rendering engine. The only restriction is that space ' '
+and directory separators ('/' and '\\') are not allowed in them, and those will be replaced by an underscore '\_', just as
+in every other M3D identifiers. These are usually technical names like 'minecraft:cobblestone'.
+
+If voxel name matches a material name, then that material specifies how the voxel should look like. Without a name or when the
+name does not match any material name, simply the given color is used.
+
+In the rotation info byte, when info byte type bit is 0, then bit 6 means force placement and bits 0-5 encodes rotations as
+follows:
+
+| Bits   | Description               |
+|--------|---------------------------|
+| 0-1    | rotation around Y axis    |
+| 2-3    | rotation around Z axis    |
+| 4-5    | rotation around X axis    |
+| 6      | force placement bit       |
+| 7      | info byte type 0          |
+
+Rotations are stored like 0 = normal, 1 = rotated 90 degree CW, 2 = rotated 180 degree, 3 = rotated 90 degree CCW. With X and Z
+rotations being 0, Y rotations mean: 0 = faces North, 1 = faces East, 2 = faces South, 3 = faces West.
+
+Rotations for colored full voxels are typically not used, but makes a lot more sense when the voxels are using materials with
+textures, or when the voxel type name describes textures or subdivision of the voxel.
+
+Voxel types that look the same no matter the rotation are free to reinterpret the rotation info byte, as long as they don't
+forget to set info byte type bit to 1 (OR'd 0x80).
+
+| Bits   | Description                 |
+|--------|-----------------------------|
+| 0-6    | free to be used by renderer |
+| 7      | info byte type 1            |
+
+The subdivision divides voxels 2 x 2 x 2, thus giving 8 partitions. These are numbered as: 0 = bottom Northwest, 1 = bottom
+Northeast, 2 = bottom Southwest, 3 = bottom Southeast, 4 = top Northwest, 5 = top Northeast, 6 = top Southwest, 7 = top Southeast.
+Each bit in the subdivision info byte indicates if one partition is missing (0 = exists, 1 = missing). For example a slab
+would have 0xF0 here, and a stair 0x30. When rotation info is used, then only partitions with gravity to North is used, and voxels
+are rotated. If the bottom part is entirely missing (0x0F) and rotation info byte type being 0, that subdivision is handled
+differently: here the upper bits encode a 0 - 15 gradial voxel height from the bottom. Therefore 0xFF and 0 both means the full
+voxel. To encode an upper half voxel, you can use a 0xF0 rotated around the X axis 180 degree.
+
+The number of items field is typically zero. If it's not zero, then the record contains that many sub-records:
+
+| Type     | Description                                              |
+|----------|----------------------------------------------------------|
+| uint16_t | count                                                    |
+| si_t     | offset to the string table, name of the voxel / material |
+
+This item list is used only with named voxel types, and only for voxels that may include other voxels, like a chest in a
+game for example. There every chest in the voxel data has it's unique voxel type id and with that, a unique list of contents.
+Those content voxels are normally not displayed, so it is safe for a simple viewer to simply skip this list.
+
+Assigning voxels to skin will allow you to define animated voxel models. There each animation frame will move the bone, which in
+turn moves the voxels that are associated with that bone through the skin. It works exactly as how animated skin moves vertices,
+only this time voxels are affected.
+
+This chunk must preceed voxel data chunks and must be followed by at least one voxel data chunk. The number of records in this
+chunk specifies the size of the vp_t in the subsequent voxel data chunks.
+
+#### Voxel Data
+
+This is a multiple chunk. Voxels are stored in blocks, and more blocks may exists.
+
+| Type     | Description                                         |
+|----------|-----------------------------------------------------|
+| uint32_t | magic 'VOXD'                                        |
+| uint32_t | length                                              |
+| si_t     | offset to the string table, name of the voxel block |
+| vd_t     | pX position of the block                            |
+| vd_t     | pY position of the block                            |
+| vd_t     | pZ position of the block                            |
+| vd_t     | sX size of the block                                |
+| vd_t     | sY size of the block                                |
+| vd_t     | sZ size of the block                                |
+| uint8_t  | block uncertainty                                   |
+| uint8_t  | alternate block group id                            |
+| x        | variable length records, voxel data                 |
+
+If there are more voxel data blocks in the file, their area may overlap, allowing loading of different voxel types into the
+same box.
+
+The vd_t type is a signed value. In the overall scheme (concatenated blocks) structures are always stored as centered on the
+Z and X axii. The pY value of 0 represents the ground level (the XZ plane). Positive pY values are above the ground, negative
+values are under ground.
+
+The blocks can be optional when loaded into the world if uncertainty is greater than zero. It is a reverse probability value,
+meaning uncertainty of 0 equals to 100% probability, and 255 equals to 0% probability. If alternate block group is zero, then
+the block can be optional, meaning if it's not loaded, then the above blocks must be moved down by substracting this block's sY
+from the others' pY, or adding sY if pY is negative. If alternate block group is not zero, then there should be at least one
+more block with that same alternate block group id. Blocks in the same group must have uncertainty values sum up to 255. When
+loaded, exactly one block of the same alternate block group is loaded.
+
+After the chunk header, comes the voxel data, describing sY \* sZ \* sX voxels. This is an RLE compressed chunk, with a
+special use material record type. Positive record magic value means uncompressed data, negative means compression.
+
+| Type    | Description                                      |
+|---------|--------------------------------------------------|
+| int8_t  | magic 0, use material                            |
+| si_t    | offset to the string table, name of the material |
+
+The magic 0 encodes the material. 0 offset means no material, revert to voxel colors. When material contains a texture, it
+should be divided into 3x3 parts where the first row is top side, front side, right side; second row is bottom side, back side,
+left side. This is only to override the selected voxel type. Normally rendering engines should use the color and voxel type
+name to determine what textures to use and how to render the voxel.
+
+| Type     | Description              |
+|----------|--------------------------|
+| int8_t   | N, uncompressed if N > 0 |
+| n * vp_t | N times voxel pixel      |
+
+| Type     | Description              |
+|----------|--------------------------|
+| int8_t   | N, compressed if N < 0   |
+| vp_t     | one voxel pixel          |
+
+For the RLE compressed records, the voxel should be -N times repeated. Each voxel (vp_t) is represented either as an uint8_t
+or an uint16_t, depending how many voxel types are defined by the preceeding voxel types chunk (uint32_t possible, but unlikely).
+
+Voxels are stored in Y, Z, X order, in a right-handed coordinate system, meaning Y means the horizontal layer from bottom to
+top, Z is the depth and X is the width. The lowest layer (which is probably the ground level) is stored first, then the layer
+above that. +Y is up, +Z is towards the viewer, and +X is on the right. The voxel not set values are encoded as 0, but might
+have the force placement bit set. Without that, empty voxels should be skipped, and original voxel in the world kept. When
+force placement bit is set, then the voxel in the world must be cleared to empty. Non-empty voxels in the chunks always override
+world voxels upon load.
+
 ### Mathematical Shapes
 
 This chunk describes the face by parameterized mathematical formulas of shapes. If it exists, then shapes are the primary
@@ -591,150 +762,6 @@ Other magic encode shapes with arguments:
 With two bytes magics, you have to skip the most significant bit of the first byte: type = (magic\[1] << 7) | (magic\[0] & 0x7F).
 These records describe shapes like spheres, cylinders, Bezier curves, B-Splines, NURBS etc. For a full list, consult the
 [shapes documentation](https://gitlab.com/bztsrc/model3d/blob/master/docs/shape.md).
-
-### Voxel Face
-
-Voxel images should be mutually exlcusive to meshes and shapes, meaning if voxel image chunk is present, then the other two
-shouldn't be. If both voxels and meshes face exists, then voxels must be converted to mesh (using 1m x 1m x 1m as size, scaled
-accordingly to the scale factor value in the model's header). Voxel images are described by two kind of chunks. Both are optional,
-and both can be repeated multiple times. If the second type exists, then it should be preceed by a first type chunk.
-
-#### Voxel Types
-
-| Type     | Description                                         |
-|----------|-----------------------------------------------------|
-| uint32_t | magic 'VOXT'                                        |
-| uint32_t | length                                              |
-| uint16_t | ground level Y position (only for the first chunk)  |
-| x        | fixed length records, voxel type definitions        |
-
-There can be 65535 different voxel types, higher values are not allowed. The first record is always a do skip, no voxel type.
-If there's a need to store more than 65535 types, then there should be a voxel type chunk for the first 65535 types, some
-voxel data chunks using those, then another voxel type chunk for the second 65535 types, followed by more voxel data chunks
-using the second 65535 types etc.
-
-The ground level in the chunks header should be the same for all chunks if more voxel type chunks exists, but it is only
-interpreted for the first chunk. While voxel data pY is relative to other voxel data chunks in the file, the ground level
-expresses a relative world-space Y offset, and should be substracted from the load position.
-
-For each voxel type, there's a record:
-
-| Type    | Description                                      |
-|---------|--------------------------------------------------|
-| ci_t    | color of the voxel                               |
-| si_t    | offset to the string table, name of the voxel    |
-| uint8_t | rotation info                                    |
-| uint8_t | subdivision info                                 |
-| sk_t    | ** skin index (only if sk_t valid) **            |
-
-Each fields can be zero, but not both, except for the first record (no voxel). There ci_t must be zero, and si_t can be zero too.
-If ci_t is an index to cmap, then for the first voxel type record it must select a black color with zero alpha (meaning the
-first color of the cmap must be 0). Other colors are encoded as needed. If there's a need for a clear-to-empty no-voxel type,
-then it should be referencing the same first color in the cmap, with rotation info being 0x7F.
-
-Voxel type names are not defined, it can be any name specific to the rendering engine. The only restriction is that space ' '
-and directory separators ('/' and '\\') are not allowed in them, and those will be replaced by an underscore '\_', just as
-in every other M3D identifiers. These are usually technical names like 'minecraft:cobblestone'.
-
-| Bits   | Description               |
-|--------|---------------------------|
-| 0-1    | rotation around Y axis    |
-| 2-3    | rotation around Z axis    |
-| 4-5    | rotation around X axis    |
-| 6      | force placement bit       |
-| 7      | info byte type 0          |
-
-When info byte type is 0, then bit 6 means force placement and bits 0-5 encodes rotations as follows:
-
-Rotations are stored like 0 = normal, 1 = rotated 90 degree CW, 2 = rotated 180 degree, 3 = rotated 90 degree CCW. With X and Z
-rotations being 0, Y rotations mean: 0 = faces North, 1 = faces East, 2 = faces South, 3 = faces West.
-
-Rotations for colored full voxels are typically not used, but makes a lot more sense when the voxels are using materials with
-textures, or when the voxel type name describes textures or subdivision of the voxel.
-
-Voxel types that look the same no matter the rotation are free to reinterpret the rotation info byte, as long as they don't
-forget to set info byte type bit to 1 (OR'd 0x80).
-
-| Bits   | Description                 |
-|--------|-----------------------------|
-| 0-6    | free to be used by renderer |
-| 7      | info byte type 1            |
-
-The subdivision divides voxels 2 x 2 x 2, thus giving 8 partitions. These are numbered as: 0 = bottom Northwest, 1 = bottom
-Northeast, 2 = bottom Southwest, 3 = bottom Southeast, 4 = top Northwest, 5 = top Northeast, 6 = top Southwest, 7 = top Southeast.
-Each bit in the subdivision info byte indicates if one partition is missing (0 = exists, 1 = missing). For example a slab
-would have 0xF0 here, and a stair 0x30. When rotation info is used, then only partitions with gravity to North is used, and voxels
-are rotated. If the bottom part is entirely missing (0x0F) and rotation info byte type being 0, that subdivision is handled
-differently: here the upper bits encode a 0 - 15 gradial voxel height from the bottom. Therefore 0xFF and 0 both means the full
-voxel. To encode an upper half voxel, you can use a 180 degree rotated 0xF0, or a rotated 0x7F.
-
-This chunk must preceed voxel data chunks and must be followed by at least one voxel data chunk. Subsequent voxel data chunks
-use the last voxel type map, until a new voxel type map chunk does not override the map. The number of records in this chunk
-specifies the size of the vp_t in the subsequent voxel data chunks.
-
-Assigning voxels to skin will allow you to define animated voxel models. There each animation frame will move the bone, which in
-turn moves the voxels that are associated with that bone through the skin. It works exactly as how animated skin moves vertices,
-only this time voxels are affected.
-
-#### Voxel Data
-
-| Type     | Description                                         |
-|----------|-----------------------------------------------------|
-| uint32_t | magic 'VOXD'                                        |
-| uint32_t | length                                              |
-| uint16_t | pY position of the block                            |
-| uint16_t | pZ position of the block                            |
-| uint16_t | pX position of the block                            |
-| uint16_t | sY size of the block                                |
-| uint16_t | sZ size of the block                                |
-| uint16_t | sX size of the block                                |
-| uint8_t  | block uncertainty                                   |
-| uint8_t  | alternate block group id                            |
-| si_t     | offset to the string table, name of the voxel group |
-| x        | variable length records, voxel data                 |
-
-If there are more voxel data blocks in the file, their area may overlap, allowing loading of different voxel types into the
-same box.
-
-The blocks can be optional when loaded into the world if uncertainly is greater than zero. It is a reverse probability value,
-meaning uncertainty of 0 equals to 100% probability, and 255 equals to 0% probability. If alternate block group is zero, then
-the block can be optional, meaning if it's not loaded, then the above blocks must be moved down by substracting the block's sY
-from their pY. If alternate block group is not zero, then there should be at least one more block with that same alternate block
-group id. Blocks in the same group must have uncertainty values sum up to 255. When loaded, exactly one block of the same
-alternate block group is loaded.
-
-After the chunk header, comes the voxel data, describing sY \* sZ \* sX voxels. This is an RLE compressed chunk, with a
-special use material record type. Positive record magic value means uncompressed data, negative means compression.
-
-| Type    | Description                                      |
-|---------|--------------------------------------------------|
-| int8_t  | magic 0, use material                            |
-| si_t    | offset to the string table, name of the material |
-
-The magic 0 encodes the material. 0 offset means no material, revert to voxel colors. When material contains a texture, it
-should be divided into 3x3 parts where the first row is top side, front side, right side; second row is bottom side, back side,
-left side. This is only to override the selected voxel type. Normally rendering engines should use the color and voxel type
-name to determine what textures to use and how to render the voxel.
-
-| Type     | Description              |
-|----------|--------------------------|
-| int8_t   | N, uncompressed if N > 0 |
-| n * vp_t | N times voxel pixel      |
-
-| Type     | Description              |
-|----------|--------------------------|
-| int8_t   | N, compressed if N < 0   |
-| vp_t     | one voxel pixel          |
-
-For the RLE compressed records, the voxel should be -N times repeated. Each voxel (vp_t) is represented either as an uint8_t
-or an uint16_t, depending how many voxel types are defined by the preceeding voxel types chunk.
-
-Voxels are stored in Y, Z, X order, in a right-handed coordinate system, meaning Y means the horizontal layer from bottom to
-top, Z is the depth and X is the width. The lowest layer (which is probably the ground level) is stored first, then the layer
-above that. +Y is up, -Z is towards the viewer, and +X is on the right. The voxel not set values are encoded as 0, but might
-have the force placement bit set. Without that, empty voxels should be skipped, and original voxel in the world kept. When
-force placement bit is set, then the voxel in the world must be cleared to empty. Non-empty voxels in the chunks always override
-world voxels upon load.
 
 ## Annotation Labels
 

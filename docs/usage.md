@@ -1,7 +1,7 @@
 Model 3D SDK Usage
 ==================
 
-This is the API manual. For the function reference, see the [API](https://gitlab.com/bztsrc/blob/master/docs/API.md) documentation.
+This is the API manual. For the function reference, see the [API](https://gitlab.com/bztsrc/model3d/blob/master/docs/API.md) documentation.
 
 Preface
 -------
@@ -25,6 +25,55 @@ class that could use any container class.
 All typedefs have the form `m3dX_t`. Normally `X` is one or two letters, for example `a` for action, `b` for bone, `m` for
 material etc. However there are long names defined too if you'd prefer more readable code.
 
+Usage Overview
+--------------
+
+The API uses the simpliest approach possible with minimal functions. There's only one function (m3d_load) to parse the binary
+Model 3D into an easily traversable in-memory structure.
+
+```
++===================+===========================+-----------------------+
+|                   |                           |                       |
+|               M3D::Model()                    |                       |
+| binary blob   m3d_load()                      |             shader    |
+| .m3d or   --------+----->   m3d_t       (your renderer)     buffers   |
+| .a3d              |       in-memory ----------+-----------> / OpenGL  |
+| text file <-------+------   format   (traverse or getters)  / Vulkan  |
+|               m3d_save()      |           m3d_frame()       / DirectX |
+|               M3D::Save()     |      M3D::getActionFrame()            |
+|                   |           |               |                       |
+|                   |           | m3d_free()    |                       |
+|                   |           | ~M3D::Model() |                       |
+|                   |           V               |                       |
+|                   |          NULL             |                       |
+|                   |                           |                       |
++== Distribution ===+========= CPU RAM =========+------- GPU RAM -------+
+```
+
+Thread-Safety
+-------------
+
+All functions operate excusively on a context passed to them, no global variables used at all. Therefore the API is entirely
+thread-safe, regardless to thread implementation. Just don't pass the same context to it in two different threads at the same
+time, and everything will be fine.
+
+The ASCII format relies on libc to format floating point numbers. To do that consistently, both the importer and the exporter
+temporarily sets the number format locale to C. This means you should not set locales during text-based model loads and saves,
+otherwise the result will be undefined. This limitation is very reasonable (I can't think of any valid reason why would anyone
+change the locale in a separate thread during loading or saving models in debug format), and allows much smaller code base and
+a portable and efficient implementation at the same time. The binary format is not affected by the locale.
+
+Execution Time
+--------------
+
+The importer is all about speed, even if that means more memory. The exporter is quite the contrary, speed there doesn't matter,
+the resulting memory footprint does.
+
+The format eagers to store pre-processed values to make model loading as fast as possible. There're no miracles, those
+processing has to be done somewhere. M3D SDK chooses to do those in the exporter, meaning saving into Model 3D can be slow
+(but in return, loading is always lightning fast). A game ready, low polygon count model (few thousand polygons tops) should be
+exported in no time.
+
 Loading Models
 --------------
 
@@ -47,6 +96,11 @@ characters. There are some minimal checks, but in general you are expected to pa
 get undefined behaviour. You can use the [m3dconv](https://gitlab.com/bztsrc/model3d/tree/master/m3dconv) utility to validate
 and verify the raw models in compilation time (and you can include the validator into your code for run-time validation, separately
 to the loader).
+
+Don't free the input buffer `ucharbuffer` before an md3_free() call, because the returned m3d_t structure may contain pointers
+into that buffer. The m3d_t structure tries to be as memory efficient as possible, therefore it does not duplicate buffers if it's
+not absolutely necessary (this does not apply to stream compressed binary or ASCII format models, you can free those as soon
+as m3d_load() returned).
 
 Some models may refer to external assets. For that the SDK requires a file read callback. It is recommended to simply use the
 same function you have used to load the model itself. But it can be different, for example you can load the models from the game
@@ -214,7 +268,7 @@ coordinate system to facing you.
 ### Getting the Textures
 
 Uncompressed textures can be accessed in an uniform way, regardless if they were inlined, loaded as external assets or
-[generated](https://gitlab.com/bztsrc/blob/master/docs/procedural.md) on-the-fly. The SDK also has done the favour to decode
+[generated](https://gitlab.com/bztsrc/model3d/blob/master/docs/procedural.md) on-the-fly. The SDK also has done the favour to decode
 PNGs for you without external libraries. The C++ wrapper has a getter which receives a texture id and returns the texture name
 as std::string.
 
@@ -406,17 +460,17 @@ In general, if a map exists, you should use that, and fallback to the overall pr
 alpha-channel of the base color map. In special cases for backward-compatibility, opacity can also be stored in the dissolve
 (m3dp_d or m3dp_map_d) values as a separate alpha-channel, but this is discouraged and should be avoided.
 
-A comprehensive list of all available material property types can be found in the [file format](https://gitlab.com/bztsrc/blob/master/docs/m3d_format.md)
+A comprehensive list of all available material property types can be found in the [file format](https://gitlab.com/bztsrc/model3d/blob/master/docs/m3d_format.md)
 specification, under section Materials. To get the C/C++ enumeration name from the "Keyword" coloumn, just add the "m3dp_" prefix.
 
 ### Get the Face (Triangle Mesh)
 
-Regardless if mesh is stored by data or was [generated](https://gitlab.com/bztsrc/blob/master/docs/procedural.md) on-the-fly,
-you can get the triangles in an uniform way. Note that the file format can handle different polygons, the SDK only supports
-triangles for now. In general, the index -1 (or 0xFFFFFFF) means not defined. For example if the material id is -1, then you
-should use the color in the vertex list. If texcoord\[0] is -1, then the triangle has no texture UV coordinate associated with it.
-In the table I've noted the arrays for which the specific indices are. Notes: for normals, you just simply discard the `w`, `color`
-and `skinid` fields of the vertex. By default the face is the polygon mesh (if `myModel->numshape` is zero, see below).
+Regardless if mesh is stored by data, compressed using voxels or was [generated](https://gitlab.com/bztsrc/model3d/blob/master/docs/procedural.md)
+on-the-fly, you can get the triangles in an uniform way. Note that the file format can handle different polygons, the SDK only
+supports triangles for now. In general, the index -1 (or 0xFFFFFFF) means not defined. For example if the material id is -1, then
+you should use the color in the vertex list. If texcoord\[0] is -1, then the triangle has no texture UV coordinate associated with
+it. In the table I've noted the arrays for which the specific indices are. Notes: for normals, you just simply discard the `w`,
+`color` and `skinid` fields of the vertex. By default the face is the polygon mesh (if `myModel->numshape` is zero, see below).
 
 `m3df_t` / `m3d_face_t`:
 
@@ -449,10 +503,17 @@ std::vector<m3df_t> modelface = myModel->getFace();
 
 The order of the triangle edges is always counter-clockwise, according to the right-hand rule.
 
+Voxel images are automatically converted to triangle mesh on load, unless `M3D_NOVOXELS` is defined. This default is ideal
+for simple renderers and one model viewers. To take advantage of all the options M3D offers for voxel images, in a game engine
+you should convert the voxels into cubes yourself.
+
 #### Alternative to Mesh
 
 The M3D file format can store other than triangle meshes. First, it is capable of storing other polygons than triangles, but
 the M3D SDK only handles triangles for now.
+
+Then, if the mesh can be desribed by many small cubes aligned on a grid, voxels can be used (the SDK automatically converts
+these into a mesh on load).
 
 Second, there's a completely different way to describe the model than a list of polygons. This mode uses parameterized
 mathematical formulas, called shapes. If they are given (number `myModel->numshape` greater than zero), then the primary
@@ -830,6 +891,11 @@ many elements as `myModel->numbone`.
 | uint32_t  | pos    | position index `myModel->vertex`         |
 | uint32_t  | ori    | orientation `myModel->vertex`            |
 
+If you call this function with `actionid` being -1 (or 0xffffffff), then it returns the bind-pose skeleton. For any other actionid
+values the `frameid` contains the required frame's index, and `skeleton` must be the working copy skeleton returned by the previous
+call with the previous frameid. Using non-sequential frameids will result in unexpected behaviour. Calling with any arbitrary
+frameid and NULL as skeleton will return a newly allocated working copy of the skeleton at that frameid for that action.
+
 ```c
 /* C */
 m3dtr_t *skeleton;
@@ -924,6 +990,10 @@ appropriate for skinning.
 When you are done with the pose skeleton, simply free the array. Do not free the name or the weights in the records, as they
 are still used by the bind-pose skeleton.
 
+__Do not use this function in production. It is not efficient__, its purpose is to provide a simple way to debug the model
+animation, and maybe used in simple model viewers. A game engine which operates on several synced animated models at once
+should use `m3d_frame()` and calculate the interpolation yourself in a more efficient way.
+
 #### Skinning
 
 Okay one final step remained, we have to recalculate the vertices for the interpolated skeleton. First, before you do any
@@ -1000,6 +1070,37 @@ unsigned char *ucharbuffer = m3d_save(myModel, M3D_EXP_FLOAT, M3D_EXP_INLINE | M
 std::vector<unsigned char> myModel->Save(M3D_EXP_FLOAT, M3D_EXP_INLINE | M3D_EXP_EXTRA);
 ```
 Now you can save the returned buffer into a file if you wish (or you can stream it over network etc.).
+
+Keep in mind that if you don't use double precision with the in-memory format with `M3D_DOUBLE`, then there's not much point
+in exporting into `M3D_EXP_DOUBLE` (however it will work and it will produce a valid output). If you set the `M3D_EXP_ASCII`
+flag, then the `quality` parameter doesn't matter because ASCII stores the coordinates in strings. Also the `M3D_EXP_INLINE`
+and `M3D_EXP_NOZLIB` flags make only sense with the binary format and do nothing with ASCII output.
+
+If you want to inline textures or scripts, then you'll have to fill up the `m3d_t.inlined` array with file contents, and pass
+`M3D_EXP_INLINE` in flags.
+
+To store engine specific data into the output, then you'll have to fill up the `m3d_t.extra` array with chunk pointers and
+pass `M3D_EXP_EXTRA` in flags.
+
+Usually this function is "It Just Works" (TM). However you may encounter strange models, in which case there are export flags
+to corrigate those model's coordinate systems before saving into a file.
+
+Texture coordinates are stored that +U is on the right, and -V is up. If you have UV coordinates that are in model's coordinate
+system (+V is up), then you can pass the `M3D_EXP_FLIPTXTCRD` flag to corrigate.
+
+The coordinates in the model must be normalized to -1.0 .. 1.0. If you pass model->scale == 0.0 on input, then it is assumed that
+model coordinates are in world-space, and the scale will be automatically calculated. If it's non-zero, then coordinates will be
+normalized regardless, and scale will be saved as-is. This is a simple way to resize model easily. You can avoid this normalization
+if, and only if you pass already normalized coordinates with non-zero scale value in the model, and `M3D_EXP_NORECALC` in the flags.
+
+The coordinate system saved to the Model 3D file MUST be right-handed. Normally this is not an issue, but if you happen to have a
+left-handed model in memory, then you can pass the `M3D_EXP_IDOSUCK` flag to indicate that, and the exporter will rearrange
+the triangle points from CW to CCW order. You can also use the `m3dconv -r` tool to convert model files into right-handed
+coordinate system.
+
+You must always pass coordinates so that the model's orientation is +Y upwards, +X right and +Z front (as it's normal in a
+Cartesian or Descartes coordinate systems). The exporter cannot change the orientation, however the `m3dconv -xyz` tool can, by
+rotating the model around one of more axii one or more times.
 
 ### Model Quality
 
@@ -1097,3 +1198,43 @@ the exporter will return a zero terminated, UTF-8 string instead of a binary bit
 not important, because it stores coordinates as strings. Also `M3D_EXP_NOZLIB` and `M3D_EXP_INLINE` has no effect, because
 a zero terminated string can't have binary blobs.
 
+Error Reporting
+---------------
+
+The functions may return `NULL`, which in general means memory allocation error. Otherwise the `m3d_t.errcode` field contains the
+last integer error code, and enumerates as:
+
+| Error Code         | Description                                       |
+|--------------------|---------------------------------------------------|
+| M3D_SUCCESS        | operation was successful                          |
+| M3D_ERR_ALLOC      | memory allocation error                           |
+| M3D_ERR_BADFILE    | malformed text file (ASCII import only)           |
+| M3D_ERR_UNIMPL     | unimplemented interpreter (procedural surface)    |
+| M3D_ERR_UNKPROP    | unknown material property record                  |
+| M3D_ERR_UNKMESH    | unknown mesh record (only triangles supported)    |
+| M3D_ERR_UNKIMG     | unknown image format (PNG only)                   |
+| M3D_ERR_UNKFRAME   | unknown action or frame or missing bones          |
+| M3D_ERR_UNKCMD     | unknown shape command record                      |
+| M3D_ERR_TRUNC      | either the precision or number of bones truncated |
+| M3D_ERR_CMAP       | too many or no chunk of this kind                 |
+| M3D_ERR_TMAP       | too many or no chunk of this kind                 |
+| M3D_ERR_VRTS       | too many or no chunk of this kind                 |
+| M3D_ERR_BONE       | too many or no chunk of this kind                 |
+| M3D_ERR_MTRL       | too many or no chunk of this kind                 |
+| M3D_ERR_SHPE       | too many or no chunk of this kind                 |
+| M3D_ERR_VOXT       | too many or no chunk of this kind                 |
+
+The importer tries to load as much as possible. Not all errors are fatal; for example if a material property can't be read, the
+importer will continue parsing with other chunks. Therefore `m3d_t.errcode` contains only the very last error code. Non fatal
+errors have smaller codes than -65. There's a `M3D_ERR_ISFATAL(x)` macro to tell you if an error was fatal or not.
+
+The file format can store points, lines, triangles, quads and other polygons up to 15 sides. The importer and exporter however
+only supports triangle meshes for now, and it will return `M3D_ERR_UNKMESH` for other polygons.
+
+If a model has procedural surface, then you have to bind a face script interpreter to the library. Without one, `M3D_ERR_UNIMPL`
+will be returned.
+
+If a model has procedural texture, and you haven't bound a texture script interpreter, then `M3D_ERR_UNKIMG` will be returned.
+
+If the model can't be loaded with proper precision (like it has double coordinates but the loader was compiled with floats, or
+there are more bones per vertex records in skin definition than what's configured), then `M3D_ERR_TRUNC` will be set.

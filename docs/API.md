@@ -2,7 +2,7 @@ Model 3D Importer / Exporter Application Interface
 ==================================================
 
 This is the API reference. For more explained usage instructions and source examples, see the SDK
-[usage manual](https://gitlab.com/bztsrc/blob/master/docs/usage.md).
+[usage manual](https://gitlab.com/bztsrc/model3d/blob/master/docs/usage.md).
 
 The [M3D](https://gitlab.com/bztsrc/model3d/blob/master/docs/m3d_format.md) SDK is provided as a
 [single ANSI C header file](https://gitlab.com/bztsrc/model3d/blob/master/m3d.h), with no dependencies (other than `libc`). In
@@ -29,55 +29,6 @@ By default, only the C API is used. To include the C++ wrapper class, use
 #include <m3d.h>
 ```
 
-Usage Overview
---------------
-
-The API uses the simpliest approach possible with minimal functions. There's only one function (m3d_load) to parse the binary
-Model 3D into an easily traversable in-memory structure.
-
-```
-+===================+===========================+-----------------------+
-|                   |                           |                       |
-|               M3D::Model()                    |                       |
-| binary blob   m3d_load()                      |             shader    |
-| .m3d or   --------+----->   m3d_t       (your renderer)     buffers   |
-| .a3d              |       in-memory ----------+-----------> / OpenGL  |
-| text file <-------+------   format   (traverse or getters)  / Vulkan  |
-|               m3d_save()      |           m3d_frame()       / DirectX |
-|               M3D::Save()     |      M3D::getActionFrame()            |
-|                   |           |               |                       |
-|                   |           | m3d_free()    |                       |
-|                   |           | ~M3D::Model() |                       |
-|                   |           V               |                       |
-|                   |          NULL             |                       |
-|                   |                           |                       |
-+== Distribution ===+========= CPU RAM =========+------- GPU RAM -------+
-```
-
-Thread-Safety
--------------
-
-All functions operate excusively on a context passed to them, no global variables used at all. Therefore the API is entirely
-thread-safe, regardless to thread implementation. Just don't pass the same context to it in two different threads at the same
-time, and everything will be fine.
-
-The ASCII format relies on libc to format floating point numbers. To do that consistently, both the importer and the exporter
-temporarily sets the number format locale to C. This means you should not set locales during text-based model loads and saves,
-otherwise the result will be undefined. This limitation is very reasonable (I can't think of any valid reason why would anyone
-change the locale in a separate thread during loading or saving models in debug format), and allows much smaller code base and
-a portable and efficient implementation at the same time. The binary format is not affected by the locale.
-
-Execution Time
---------------
-
-The importer is all about speed, even if that means more memory. The exporter is quite the contrary, speed there doesn't matter,
-the resulting memory footprint does.
-
-The format eagers to store pre-processed values to make model loading as fast as possible. There're no miracles, those
-processing has to be done somewhere. M3D SDK chooses to do those in the exporter, meaning saving into Model 3D can be slow
-(but in return, loading is always lightning fast). A game ready, low polygon count model (few thousand polygons tops) should be
-exported in no time.
-
 Configuration
 -------------
 
@@ -91,6 +42,7 @@ Configuration
 | `M3D_NOANIMATION`    | define this to skip animation API and pre-calculated bone matrices        |
 | `M3D_NONORMALS`      | don't calculate smooth normals if they are not loaded from file           |
 | `M3D_NOWEIGHTS`      | don't calculate weight list per bones                                     |
+| `M3D_NOVOXELS`       | don't convert voxels to vertices and mesh face                            |
 | `M3D_LOG(s)`         | specify a call to your logger function. Argument "s" is a C string        |
 | `M3D_DOUBLE`         | define to use double precision coordinates in the in-memory structures    |
 | `M3D_SMALLINDEX`     | cut in half the index size if you're fine with 65534 (see below)          |
@@ -103,6 +55,11 @@ Configuration
 The precision, index size and maximum number of bones per vertex greatly influences how much memory an in-memory model requires.
 Precision `double` is only needed by a very few special scientific application, and you also have to modify your shader's input
 accordingly for double precision.
+
+Post-processing configuration is done with `M3D_NOANIMATION` (don't calculate bone matrices), `M3D_NONORMALS` (don't calculate
+smooth normals if they are not loaded from the model), `M3D_NOWEIGHTS` (don't calculate weight lists) and `M3D_NOVOXELS` (don't
+convert voxels into vertices and mesh). With all the `M3D_NOx` defines, the loading will be much faster, but you may lack some
+features.
 
 Normally indices use `uint32_t`, but with `M3D_SMALLINDEX` defined, then `uint16_t`. This means if you're sure that no list in
 the loaded models will exceed 65534 (no more vertex, no more UV pairs, no more textures, no more materials, no more bones, etc.)
@@ -124,7 +81,7 @@ Model Import
 ------------
 
 This function is only available if the header was included without `M3D_NOIMPORTER`.
-In the definitions, the first line contains the C API prototype, the second is the C++ wrapper.
+In the definitions, the first line contains the C API prototype, the second (and subsequent) is the C++ wrapper.
 
 ### Create In-Memory Representation from Distribution Format
 
@@ -135,23 +92,7 @@ model = new M3D::Model(std::vector<unsigned char> data, m3dread_t *readfilecb, m
 model = new M3D::Model(unsigned char *data, m3dread_t *readfilecb, m3dfree_t *freecb, M3D::Model mtllib);
 model = new M3D::Model();
 ```
-Parse a mode into in-memory structure. The input buffer can be either a [binary](https://gitlab.com/bztsrc/model3d/blob/master/docs/m3d_format.md),
-or (if included with the `M3D_ASCII` define) a zero terminated [UTF-8 string](https://gitlab.com/bztsrc/model3d/blob/master/docs/a3d_format.md).
-It is important not to forget to terminate the string with a zero character. The code does some minimal checks on the input, but
-generally expects only valid inputs. This is to speed up model loads, you can verify the models in compilation time using the
-[m3dconv](https://gitlab.com/bztsrc/model3d/tree/master/docs/m3dconv) tool. If you pass an invalid input to the importer, expect
-undefined behaviour.
-
-Don't free the input buffer `data` before an md3_free() call, because the returned m3d_t structure may contain pointers into
-that buffer. The m3d_t structure tries to be as memory efficient as possible, therefore it does not duplicate buffers if it's
-not absolutely necessary (this does not apply to stream compressed binary or ASCII format models, you can free those as soon
-as m3d_load() returned).
-
-This function requires two optional function callbacks that you should provide. The first receives a filename and should return
-a pointer to the file's contents (or `NULL` if file was not found); the second receives that same pointer and should free it. It
-is possible to implement these callbacks in a way that they return a pointer to a static buffer, therefore free can be omitted.
-If both omited, then external assets will not be used. Without an external asset (no callbacks or file not found) the model will
-still be looked up for inlined assets, providing a default texture. For C++, you must declare the callbacks with `extern "C"`.
+Parse a mode into in-memory structure.
 
 #### Parameters
 
@@ -160,12 +101,11 @@ still be looked up for inlined assets, providing a default texture. For C++, you
 | data       | pointer to a memory buffer                                                                         |
 | readfilecb | `unsigned char *(*m3dread_t)(char *filename, unsigned int *size)` a callback to load assets        |
 | freecb     | `void (*m3dfree_t)(void *buffer)` a callback to free the buffer returned by readfilecb             |
-| mtllib     | pointer to another model if you want shared material libraries (see [manual](https://gitlab.com/bztsrc/blob/master/docs/usage.md) for details) |
+| mtllib     | pointer to another model if you want shared material libraries (see [manual](https://gitlab.com/bztsrc/model3d/blob/master/docs/usage.md) for details) |
 
 #### Return Value
 
-A pointer to a newly allocated `m3d_t` struct. On error returns a `NULL`. The C++ version returns a `M3D::Model` wrapper object. If
-included without the `M3D_NOANIMATION` define, then bone transformation matrices are calculated.
+A pointer to a newly allocated `m3d_t` struct. On error returns a `NULL`. The C++ version returns a `M3D::Model` wrapper object.
 
 ### Free an In-Memory Representation
 
@@ -195,37 +135,7 @@ This function is only available if the header was included with `M3D_EXPORTER`.
 unsigned char *m3d_save(m3d_t *model, int quality, int flags, unsigned int *size);
 std::vector<unsigned char> M3D::Model.Save(int quality, int flags);
 ```
-This function allocates a new buffer and encodes the in-memory model into a distributable format. Keep in mind that if you don't
-use double precision with the in-memory format with `M3D_DOUBLE`, then there's not much point in exporting into `M3D_EXP_DOUBLE`
-(however it will work and it will produce a valid output). If you set the `M3D_EXP_ASCII` flag, then the `quality` parameter
-doesn't matter because ASCII stores the coordinates in strings. Also the `M3D_EXP_INLINE` and `M3D_EXP_NOZLIB` flags make only
-sense with the binary format and do nothing with ASCII output.
-
-If you want to inline textures or scripts, then you'll have to fill up the `m3d_t.inlined` array with file contents, and pass
-`M3D_EXP_INLINE` in flags.
-
-To store engine specific data into the output, then you'll have to fill up the `m3d_t.extra` array with chunk pointers and
-pass `M3D_EXP_EXTRA` in flags.
-
-Usually this function is "It Just Works" (TM). However you may encounter strange models, in which case there are export flags
-to corrigate those model's coordinate systems before saving into a file.
-
-Texture coordinates are stored that +U is on the right, and -V is up. If you have UV coordinates that are in model's coordinate
-system (+V is up), then you can pass the `M3D_EXP_FLIPTXTCRD` flag to corrigate.
-
-The coordinates in the model must be normalized to -1.0 .. 1.0. If you pass model->scale == 0.0 on input, then it is assumed that
-model coordinates are in world-space, and the scale will be automatically calculated. If it's non-zero, then coordinates will be
-normalized regardless, and scale will be saved as-is. This is a simple way to resize model easily. You can avoid this normalization
-if, and only if you pass already normalized coordinates with non-zero scale value in the model, and `M3D_EXP_NORECALC` in the flags.
-
-The coordinate system saved to the Model 3D file MUST be right-handed. Normally this is not an issue, but if you happen to have a
-left-handed model in memory, then you can pass the `M3D_EXP_IDOSUCK` flag to indicate that, and the exporter will rearrange
-the triangle points from CW to CCW order. You can also use the `m3dconv -r` tool to convert model files into right-handed
-coordinate system.
-
-You must always pass coordinates so that the model's orientation is +Y upwards, +X right and +Z front (as it's normal in a
-Cartesian or Descartes coordinate systems). The exporter cannot change the orientation, however the `m3dconv -xyz` tool can, by
-rotating the model around one of more axii one or more times.
+This function allocates a new buffer and encodes the in-memory model into a distributable format.
 
 #### Parameters
 
@@ -279,14 +189,7 @@ m3dtr_t *m3d_frame(m3d_t *model, uint32_t actionid, uint32_t frameid, m3dtr_t *s
 std::vector<m3dtr_t> M3D::Model.getActionFrame(int actionid, int frameid, std::vector<m3dtr_t> skeleton);
 ```
 It may be a bit difficult to understand how to get the animation-pose skeleton from the bones for a particular action's certain
-frame. This function helps you with that, and returns a working copy of the skeleton. You pass that on subsequent calls, which must
-have frameid incremented. See the [SDK manual](https://gitlab.com/bztsrc/model3d/blob/master/docs/usage.md) for a more detailed
-explanation and examples.
-
-If you call this function with `actionid` being -1 (or 0xffffffff), then it returns the bind-pose skeleton. For any other actionid
-values the `frameid` contains the required frame's index, and `skeleton` must be the working copy skeleton returned by the previous
-call with the previous frameid. Using non-sequential frameids will result in unexpected behaviour. Calling with any arbitrary
-frameid and NULL as skeleton will return a newly allocated working copy of the skeleton at that frameid for that action.
+frame. This function helps you with that, and returns a working copy of the skeleton.
 
 #### Parameters
 
@@ -313,14 +216,9 @@ std::vector<m3db_t> M3D::Model.getActionPose(int actionid, uint32_t msec);
 ```
 
 Returns the interpolated animation-pose skeleton (the bind-pose or rest-pose skeleton can be simply accessed in the `bone` array).
-Similar to that, it has model->numbone elements, but it's `mat4` fields are bone-space to model-space transformations.
 
-If you call this function with `actionid` being -1 (or 0xffffffff), then it returns the bind-pose skeleton with bone-space to
-model-space matrices (model->bone contains matrices for the opposite direction).
-
-Do not use this function in production. It is not efficient, its purpose is to provide a simple way to debug the model animation,
-and maybe used in simple model viewers. A game engine which operates on several synced animated models at once should use
-`m3d_frame()` and calculate the interpolation itself in a more effective way.
+In a game engine, where you have to animate several models at once, you should not use this function, as its primary goal is
+simplicity not effectiveness.
 
 #### Parameters
 
@@ -334,46 +232,6 @@ and maybe used in simple model viewers. A game engine which operates on several 
 
 A newly allocated `m3db_t` array (same structure as model->bone), or `NULL` on error. If called with invalid `actionid` parameter,
 returns the bind-pose skeleton. The length of the array is model->numbone.
-
-Error Reporting
----------------
-
-The functions may return `NULL`, which in general means memory allocation error. Otherwise the `m3d_t.errcode` field contains the
-last integer error code, and enumerates as:
-
-| Error Code         | Description                                       |
-|--------------------|---------------------------------------------------|
-| M3D_SUCCESS        | operation was successful                          |
-| M3D_ERR_ALLOC      | memory allocation error                           |
-| M3D_ERR_BADFILE    | malformed text file (ASCII import only)           |
-| M3D_ERR_UNIMPL     | unimplemented interpreter (procedural surface)    |
-| M3D_ERR_UNKPROP    | unknown material property record                  |
-| M3D_ERR_UNKMESH    | unknown mesh record (only triangles supported)    |
-| M3D_ERR_UNKIMG     | unknown image format (PNG only)                   |
-| M3D_ERR_UNKFRAME   | unknown action or frame or missing bones          |
-| M3D_ERR_UNKCMD     | unknown shape command record                      |
-| M3D_ERR_TRUNC      | either the precision or number of bones truncated |
-| M3D_ERR_CMAP       | too many or no chunk of this kind                 |
-| M3D_ERR_TMAP       | too many or no chunk of this kind                 |
-| M3D_ERR_VRTS       | too many or no chunk of this kind                 |
-| M3D_ERR_BONE       | too many or no chunk of this kind                 |
-| M3D_ERR_MTRL       | too many or no chunk of this kind                 |
-| M3D_ERR_SHPE       | too many or no chunk of this kind                 |
-
-The importer tries to load as much as possible. Not all errors are fatal; for example if a material property can't be read, the
-importer will continue parsing with other chunks. Therefore `m3d_t.errcode` contains only the very last error code. Non fatal
-errors have smaller codes than -65. There's a `M3D_ERR_ISFATAL(x)` macro to tell you if an error was fatal or not.
-
-The file format can store points, lines, triangles, quads and other polygons up to 15 sides. The importer and exporter however
-only supports triangle meshes for now, and it will return `M3D_ERR_UNKMESH` for other polygons.
-
-If a model has procedural surface, then you have to bind a face script interpreter to the library. Without one, `M3D_ERR_UNIMPL`
-will be returned.
-
-If a model has procedural texture, and you haven't bound a texture script interpreter, then `M3D_ERR_UNKIMG` will be returned.
-
-If the model can't be loaded with proper precision (like it has double coordinates but the loader was compiled with floats, or
-there are more bones per vertex records in skin definition than what's configured), then `M3D_ERR_TRUNC` will be set.
 
 Traversing the In-Memory Model Struct
 -------------------------------------
@@ -681,9 +539,6 @@ The m3d_frame() / getActionFrame() method receives a working copy of the skeleto
 calculates the animation-pose skeleton for that action's given frame. The m3d_pose() / getActionPose() method returns the same
 bone list as bone / getBones(), but in an animated pose and with opposite direction matricies. For both functions you must free
 the returned arrays (simple free() or delete, no special threatment needed.)
-
-NOTE the difference between getActionFrameTransforms() and getActionFrame(). They both return std::vector<m3dtr_t>, however the
-former returns a list of bones that were changed on the frame, while the latter returns the entire skeleton updated for that frame.
 
 ### Get Application / Engine Specific Data Chunks
 

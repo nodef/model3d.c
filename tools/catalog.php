@@ -127,6 +127,7 @@ body { padding-top: 64px; }
 .nav-tabs li { position: relative; bottom: -1px; }
 .nav-tabs li label { margin-bottom: 0px !important; cursor: inherit; }
 .tabcol { border-bottom: 1px solid #888; }
+.webdemo img { margin: 10px; }
 #results .row { padding: 10px; border: 1px solid #dee2e6; border-radius: .25rem; margin: 10px; }
 #results .row div > img { width: 320px; height: 240px; cursor:pointer; background:url(images/bg.png) 0px 0px no-repeat; }
 #results .row small { cursor:pointer; }
@@ -239,6 +240,21 @@ input[name="tab"], div[rel^="tab"] { display: none; }
           </div>
         </div>
       </div>
+    <hr>
+      <div class="row">
+        <div class="col-lg-12">
+          <h2>Embeddable on webpages</h2>
+          <p>With the <a href="https://gitlab.com/bztsrc/model3d/tree/master/webgl-js/" target="_new">WebGL polyfill</a>, you can include 3D models in webpages just like normal 2D images!</p>
+        </div>
+      </div>
+      <div class="row">
+        <div class="col-lg-6 webdemo">
+          <img src="https://gitlab.com/bztsrc/model3d/raw/master/models/cube_with_vertexcolors.m3d" width="300" height="300">
+        </div>
+        <div class="col-lg-6 webdemo">
+          <img src="https://gitlab.com/bztsrc/model3d/raw/master/models/suzanne.m3d" width="300" height="300">
+        </div>
+      </div>
     <hr id="sdk">
       <div class="row">
         <div class="col-lg-12">
@@ -264,6 +280,7 @@ input[name="tab"], div[rel^="tab"] { display: none; }
             <li>The <a href="https://gitlab.com/bztsrc/model3d/tree/master/blender/" target="_new">Blender Import/Export</a> plugin makes it possible to directly save models into Model 3D format.</li>
             <li>With the <a href="https://gitlab.com/bztsrc/model3d/tree/master/m3dconv" target="_new">m3dconv</a> command line tool you can convert almost any existing model into Model 3D easily:</li>
             <li>Fully supports Wavefront OBJ (including negative indices, Bezier curves / surfaces, B-spline and NURBS), and a STEP (ISO-10303-21-4 / ISO-10303-24-2) file importer is on the way.</li>
+            <li>Voxel images, like Minecraft Schematic files, Magicavoxel VOX files and Qubicle QB files can be converted too efficiently.</li>
             <li>Other supported formats via <a href="http://assimp.org" target="_new">Assimp</a>: 3DS, 3DS MAX, X, ASE, BLEND, COLLADA (DAE), FBX, B3D, MS3D, MD5, MESH, STL, PLY and many many more...</li>
           </ul>
         </div>
@@ -378,6 +395,7 @@ fwrite($f, '      </div>
         dosearch(document.getElementById("tab0").value);
     });
   </script>
+  <script type="application/javascript" src="https://gitlab.com/bztsrc/model3d/raw/master/webgl-js/m3d.min.js"></script>
 </html>
 ');
 fclose($f);

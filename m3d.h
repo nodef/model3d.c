@@ -119,8 +119,8 @@ typedef uint16_t M3D_INDEX;
  *      n x m3dchunk_t at least one, but maybe more face chunks
  *          PROC* procedural face, or
  *          MESH* triangle mesh (vertex index list) or
- *          SHPE* mathematical shapes like parameterized surfaces or
- *          VOXT, VOXD* voxel image
+ *          VOXT, VOXD* voxel image (converted to mesh) or
+ *          SHPE* mathematical shapes like parameterized surfaces
  *      LBLS* annotation label chunks, can be more (optional)
  *      ACTN* action chunk(s), animation-pose skeletons, can be more (optional)
  *          n x m3dfr_t each action contains probably more, but at least one frame
@@ -129,8 +129,9 @@ typedef uint16_t M3D_INDEX;
  *  OMD3 end chunk
  *
  * Typical chunks for a game engine: 3DMO, HEAD, CMAP, TMAP, VRTS, BONE, MTRL, MESH, ACTN, OMD3
+ * Typical chunks for distibution:   3DMO, HEAD, PRVW, CMAP, TMAP, VRTS, BONE, MTRL, MESH, ACTN, ASET, OMD3
+ * Typical chunks for voxel image:   3DMO, HEAD, CMAP, VOXT, VOXD, VOXD, VOXD, OMD3
  * Typical chunks for CAD software:  3DMO, HEAD, PRVW, CMAP, TMAP, VRTS, MTRL, SHPE, LBLS, OMD3
- * Typical chunks for voxel image:   3DMO, HEAD, PRVW, CMAP, VOXT, VOXD, VOXD, VOXT, VOXD, OMD3
  */
 #ifdef _MSC_VER
 #pragma pack(push)
@@ -301,6 +302,36 @@ typedef struct {
 } m3df_t;
 #define m3d_face_t m3df_t
 
+typedef struct {
+    uint16_t count;
+    char *name;
+} m3dvi_t;
+#define m3d_voxelitem_t m3dvi_t
+
+/* voxel types */
+typedef struct {
+    char *name;                 /* technical name of the voxel */
+    uint8_t rotation;           /* rotation info */
+    uint8_t subdivision;        /* voxel subdivision info */
+    uint8_t numitem;            /* number of sub-voxels */
+    M3D_INDEX materialid;       /* material index */
+    uint32_t color;             /* default vertex color */
+    M3D_INDEX skinid;           /* skin index */
+    m3dvi_t *item;              /* list of sub-voxels */
+} m3dvt_t;
+#define m3d_voxeltype_t m3dvt_t
+
+/* voxel data blocks */
+typedef struct {
+    char *name;                 /* name of the block */
+    int x, y, z;                /* position */
+    int w, h, d;                /* dimension */
+    uint8_t uncertain;          /* probability */
+    uint8_t groupid;            /* block group id */
+    M3D_INDEX *data;            /* voxel data, indices to voxel type */
+} m3dvx_t;
+#define m3d_voxel_t m3dvx_t
+
 /* shape command types. must match the row in m3d_commandtypes */
 enum {
     /* special commands */
@@ -445,7 +476,7 @@ typedef struct {
     m3dhdr_t *raw;              /* pointer to raw data */
     char flags;                 /* internal flags */
     signed char errcode;        /* returned error code */
-    char vc_s, vi_s, si_s, ci_s, ti_s, bi_s, nb_s, sk_s, fc_s, hi_s,fi_s;  /* decoded sizes for types */
+    char vc_s, vi_s, si_s, ci_s, ti_s, bi_s, nb_s, sk_s, fc_s, hi_s, fi_s, vd_s;  /* decoded sizes for types */
     char *name;                 /* name of the model, like "Utah teapot" */
     char *license;              /* usage condition or license, like "MIT", "LGPL" or "BSD-3clause" */
     char *author;               /* nickname, email, homepage or github URL etc. */
@@ -467,6 +498,10 @@ typedef struct {
     m3dm_t *material;           /* material list */
     M3D_INDEX numface;
     m3df_t *face;               /* model face, polygon (triangle) mesh */
+    M3D_INDEX numvoxtype;
+    m3dvt_t *voxtype;           /* model face, voxel types */
+    M3D_INDEX numvoxel;
+    m3dvx_t *voxel;             /* model face, cubes compressed into voxels */
     M3D_INDEX numshape;
     m3dh_t *shape;              /* model face, shape commands */
     M3D_INDEX numlabel;
@@ -518,6 +553,7 @@ typedef struct {
 #define M3D_ERR_BONE        -75
 #define M3D_ERR_MTRL        -76
 #define M3D_ERR_SHPE        -77
+#define M3D_ERR_VOXT        -78
 
 #define M3D_ERR_ISFATAL(x)  ((x) < 0 && (x) > -65)
 
@@ -2968,6 +3004,7 @@ asciiend:
     model->fc_s = 1 << ((model->raw->types >>16) & 3);  /* frame counter size */
     model->hi_s = 1 << ((model->raw->types >>18) & 3);  /* shape index size */
     model->fi_s = 1 << ((model->raw->types >>20) & 3);  /* face index size */
+    model->vd_s = 1 << ((model->raw->types >>22) & 3);  /* voxel dimension size */
     if(model->ci_s == 8) model->ci_s = 0;               /* optional indices */
     if(model->ti_s == 8) model->ti_s = 0;
     if(model->bi_s == 8) model->bi_s = 0;
@@ -3496,6 +3533,11 @@ postprocess:
         tvd.tv_usec = tv1.tv_usec - tv0.tv_usec;
         if(tvd.tv_usec < 0) { tvd.tv_sec--; tvd.tv_usec += 1000000L; }
         printf("  Parsing chunks  %ld.%06ld sec\n", tvd.tv_sec, tvd.tv_usec);
+#endif
+#ifndef M3D_NOVOXELS
+        if(model->numvoxel) {
+            M3D_LOG("Converting voxels into vertices and mesh");
+        }
 #endif
 #ifndef M3D_NONORMALS
         if(model->numface && model->face && neednorm) {

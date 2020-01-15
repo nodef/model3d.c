@@ -25,14 +25,14 @@ and model designer's minds, consistently parsed by all software while being easy
 
 ### Features
 
- - it is freely usable, MIT licensed (unlike .PBX, .MAX or .C4D)
+ - the format is freely usable, MIT licensed (unlike .PBX, .MAX or .C4D)
  - stores exactly one model with all its aspects, but nothing else (unlike .FBX, .X3D, .BLEND)
  - has the biggest information density of all the formats (a cube can be stored in as little as 87 bytes)
  - can store huge number of vertices in magnitude of billions (unlike .3DS)
  - can store color maps as well as texture maps and materials
  - can store inlined textures (ideal for model distribution)
  - can store precise normal vectors, not just smoothing groups (unlike .3DS)
- - can store polygon mesh, procedural surfaces and procedural textures*
+ - can store voxel images, polygon mesh, procedural surfaces and procedural textures*
  - can store parameterized mathematical surfaces, like [NURBS](https://gitlab.com/bztsrc/model3d/blob/master/docs/shape.md) (and other [CAD](https://gitlab.com/bztsrc/model3d/blob/master/docs/CAD.md) information)
  - can store skeleton based animations (unlike .MD3, which uses vertex morph only, or .MD5 which has separate files for anims)
  - can store actions, several named animation frames within the same file
@@ -43,7 +43,7 @@ and model designer's minds, consistently parsed by all software while being easy
  - flexible data types (similar to .PLY, but much simpler, coordinate precision from 8 bits to 64 bits (*int8_t* to *double*))
  - compact file size, damn easy to interpret without third-party libraries** (~80 SLoC see below, unlike .FBX, .X3D, .glTF or .X)
  - also has an [ASCII](https://gitlab.com/bztsrc/model3d/blob/master/docs/a3d_format.md) representation for easy debugging (unlike .BLEND or .B3D, similar to .OBJ)
- - the SDK follows the K.I.S.S. principle, MIT licensed, easy to integrate into any project
+ - the SDK follows the K.I.S.S. principle, MIT licensed just as the format itself, easy to integrate into any project
 
 (* - you provide a script interpreter callback for the SDK, so you can [use any scripting language](https://gitlab.com/bztsrc/model3d/blob/master/docs/procedural.md) you like, eg. Lua, Python, whatever)
 
@@ -55,7 +55,7 @@ need any third-party libraries to use the SDK, like JSON or XML libraries, libpn
  - [assimp](https://gitlab.com/bztsrc/model3d/tree/master/assimp) - extension for Open Asset Import Library (used by Godot, Unity, Urho3D and many others, even Unreal can use it)
  - [blender](https://gitlab.com/bztsrc/model3d/tree/master/blender) - an .M3D import / export plugin for Blender written in Python
  - [webgl-js](https://gitlab.com/bztsrc/model3d/tree/master/webgl-js) - an .M3D image polyfill written in vanilla Javascript with WebGL
- - [m3d.h](https://gitlab.com/bztsrc/model3d/blob/master/m3d.h) - a standalone, MIT licensed, single header ANSI C/C++ M3D SDK for the format (see the [API](https://gitlab.com/bztsrc/model3d/blob/master/docs/API.md) reference and the [manual](https://gitlab.com/bztsrc/model3d/blob/master/docs/usage.md))
+ - [m3d.h](https://gitlab.com/bztsrc/model3d/blob/master/m3d.h) - a standalone, single header ANSI C/C++ M3D SDK for the format (see the [API](https://gitlab.com/bztsrc/model3d/blob/master/docs/API.md) reference and the [manual](https://gitlab.com/bztsrc/model3d/blob/master/docs/usage.md))
 
 ### Utilities
 
@@ -83,8 +83,8 @@ specific information of the model without corrupting the file or breaking compat
 | 7. Animated Textured Mesh | vertex, bones, face, texture map, materials, action frames, inlined textures                |
 
 There's no reason really not to use the official [M3D SDK](https://gitlab.com/bztsrc/model3d/blob/master/docs/usage.md) (which can
-parse all chunks, decodes PNGs, dependency-free and provided as a single header file), but if you insist, then reading a static
-colored mesh on your own is allowed by the license, and still pretty easy, __less than 80 SloC__ in C/C++:
+parse all chunks, decodes PNGs, dependency-free and provided as a single header file), but if you insist, then parsing the format
+on your own is allowed by the license, and reading a colored mesh is pretty easy, __less than 80 SloC__ in C/C++:
 ```c
 #include <stdint.h>             /* int8_t, int16_t, int32_t, uint16_t, uint32_t */
 #include <stdlib.h>             /* realloc */
