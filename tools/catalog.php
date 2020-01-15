@@ -244,10 +244,10 @@ input[name="tab"], div[rel^="tab"] { display: none; }
       <div class="row">
         <div class="col-lg-12">
           <h2>Embeddable on webpages</h2>
-          <p>With the <a href="https://gitlab.com/bztsrc/model3d/tree/master/webgl-js/" target="_new">WebGL polyfill</a>, you can include 3D models in webpages just like normal 2D images!</p>
+          <p>With the <a href="https://gitlab.com/bztsrc/model3d/tree/master/webgl-js/" target="_new">WebGL polyfill</a>, you can include Model 3D files in webpages just like normal 2D images!</p>
         </div>
       </div>
-      <div class="row">
+      <div class="row text-center">
         <div class="col-lg-6 webdemo">
           <img src="https://gitlab.com/bztsrc/model3d/raw/master/models/cube_with_vertexcolors.m3d" width="300" height="300">
         </div>
