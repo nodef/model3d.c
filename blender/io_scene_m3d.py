@@ -147,6 +147,11 @@ def read_m3d(context,
             report({"ERROR"}, filepath + " is not a valid Model 3D file!")
             return {'FINISHED'}
 
+        # skip over preview image chunk
+        if data[8:12] == b'PRVW':
+            length = unpack("<I", data[4:8])[0]
+            data = data[length:]
+
         if data[8:12] != b'HEAD':
             import zlib
             data = zlib.decompress(data[8:])

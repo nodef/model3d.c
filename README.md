@@ -117,6 +117,8 @@ After this little preface, without any further ado, here comes the loader:
 ```c
 if(ISMAG(data, '3','D','M','O')) {                                      /* check file magic */
     uint32_t len = *((uint32_t*)(data + 4)) - 8;                        /* helper variable for buffer and chunk length */
+    if(ISMAG(data + 8, 'P','R','V','W')) {                              /* skip over optional preview image chunk */
+        len -= *((uint32_t*)(data + 12)); data += *((uint32_t*)(data + 12)); }
 #if defined(STBI_INCLUDE_STB_IMAGE_H) && !defined(STBI_NO_ZLIB)
     unsigned char *ptr = ISMAG(data + 8, 'H','E','A','D') ? data + 8 :  /* get a pointer to the first uncompressed chunk */
         stbi_zlib_decode_malloc_guesssize_headerflag((const char*)data + 8, len, 16384, &len, 1);

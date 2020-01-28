@@ -193,11 +193,12 @@ void step_placement(unsigned int id, struct aiMatrix4x4 *m)
 /**
  * Recursively parse face geometry into a shape
  */
-m3d_t *step_geom(unsigned int id, unsigned int type, struct aiMatrix4x4 *m, m3dh_t *shape, m3d_t *m3d, unsigned int lvl)
+m3d_t *step_geom(unsigned int id, unsigned int type, _unused struct aiMatrix4x4 *m, _unused m3dh_t *shape, m3d_t *m3d, unsigned int lvl)
 {
 /*
     unsigned int i, ok = 0;
 */
+    if(lvl > 64) return m3d;
     if(lines[id] && lines[id][0] > 5) {
         step_dump(type, 0, 0);
         step_dump(id, 0, 6);

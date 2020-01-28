@@ -72,6 +72,8 @@ inlined assets.
 Furthermore, Wavefront OBJ is supported via a native importer, which can interpret negative indices and imports polylines,
 Bezier and B-spline curves, Bezier surfaces and NURBS too from OBJ files.
 
+Voxel images (like BINVOX, Magicavoxel, Qubicle and Minecraft Schematic files) are also imported via a native importer.
+
 By default, the .m3d file will store coordinates with the smallest 8 bit precision. If that is not enough for you (model loses
 details, or becames "squarey"), then
 ```

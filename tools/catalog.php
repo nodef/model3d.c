@@ -56,7 +56,7 @@ function convertmodel($line, $in, $dir) {
     if($d[0] > 65535 && !in_array("highres", $t)) $t[] = "highres";
     return ["n"=>$n,"p"=>$path['filename'],"s"=>filesize($dir."/models/".$path['filename'].".m3d"),
         "l"=>$l==","?"Public Domain":$l,"f"=>$d[0],"u"=>$d[1],"o"=>$d[2],"h"=>$d[3],"U"=>$d[4],"O"=>$d[5],"v"=>$d[6],
-        "m"=>$d[7],"t"=>$d[8],"b"=>$d[9],"a"=>$d[10],"L"=>$d[11],"c"=>$t];
+        "m"=>$d[7],"t"=>$d[8],"b"=>$d[9],"a"=>$d[10],"L"=>$d[11],"V"=>$d[12],"c"=>$t];
 }
 function safename($n)
 {
@@ -244,7 +244,7 @@ input[name="tab"], div[rel^="tab"] { display: none; }
       <div class="row">
         <div class="col-lg-12">
           <h2>Embeddable on webpages</h2>
-          <p>With the <a href="https://gitlab.com/bztsrc/model3d/tree/master/webgl-js/" target="_new">WebGL polyfill</a>, you can include Model 3D files in webpages just like normal 2D images!</p>
+          <p>With the <a href="https://gitlab.com/bztsrc/model3d/tree/master/webgl-js/" target="_new">WebGL polyfill</a>, you can include Model 3D files in webpages just like normal 2D images! Hint: drag the images below!</p>
         </div>
       </div>
       <div class="row text-center">
@@ -279,8 +279,8 @@ input[name="tab"], div[rel^="tab"] { display: none; }
           <ul>
             <li>The <a href="https://gitlab.com/bztsrc/model3d/tree/master/blender/" target="_new">Blender Import/Export</a> plugin makes it possible to directly save models into Model 3D format.</li>
             <li>With the <a href="https://gitlab.com/bztsrc/model3d/tree/master/m3dconv" target="_new">m3dconv</a> command line tool you can convert almost any existing model into Model 3D easily:</li>
-            <li>Fully supports Wavefront OBJ (including negative indices, Bezier curves / surfaces, B-spline and NURBS), and a STEP (ISO-10303-21-4 / ISO-10303-24-2) file importer is on the way.</li>
-            <li>Voxel images, like Minecraft Schematic files, Magicavoxel VOX files and Qubicle QB files can be converted too efficiently.</li>
+            <li>Fully supports <a href="http://www.cs.utah.edu/~boulos/cs3505/obj_spec.pdf" target="_new">Wavefront OBJ</a> (including negative indices, Bezier curves / surfaces, B-spline and NURBS), and a <a href="https://webstore.ansi.org/Standards/ISO/ISO10303212016" target="_new>"STEP</a> (ISO-10303-21-4 / ISO-10303-24-2) file importer is on the way.</li>
+            <li>Voxel images, like <a href="http://www.patrickmin.com/binvox/binvox.html" target="_new">BINVOX</a> files, <a href="https://minecraft.gamepedia.com/Schematic_file_format" target="_new">Minecraft Schematic</a> files, <a href="htts://github.com/ephtracy/voxel-model/blob/master/MagicaVoxel-file-format-vox.txt" target="_new">Magicavoxel VOX</a> files and <a href="https://getqubicle.com/learn/article.php?id=22" target="_new">Qubicle QB</a> files can be converted too efficiently.</li>
             <li>Other supported formats via <a href="http://assimp.org" target="_new">Assimp</a>: 3DS, 3DS MAX, X, ASE, BLEND, COLLADA (DAE), FBX, B3D, MS3D, MD5, MESH, STL, PLY and many many more...</li>
           </ul>
         </div>
@@ -333,6 +333,7 @@ for($i = 0; $i < count($models); $i++) {
             <tr><th>Polygons'.($models[$i]["u"]?' <span class="badge badge-dark">UV</span>':'').($models[$i]["o"]?' <span class="badge badge-dark">Normals</span>':'').'</th><td>'.number_format($models[$i]["f"],0,""," ").'</td></tr>
             <tr><th>Shapes'.($models[$i]["U"]?' <span class="badge badge-dark">UV</span>':'').($models[$i]["O"]?' <span class="badge badge-dark">Normals</span>':'').'</th><td>'.number_format($models[$i]["h"],0,""," ").'</td></tr>
             <tr><th>Vertices</th><td>'.number_format($models[$i]["v"],0,""," ").'</td></tr>
+            <tr><th>Voxels</th><td>'.number_format($models[$i]["V"],0,""," ").'</td></tr>
             <tr><th>Materials</th><td><span class="badge badge-'.($models[$i]["m"]>0?'success">Yes':'danger">No').'</span></td></tr>
             <tr><th>Textures inlined</th><td><span class="badge badge-'.($models[$i]["t"]>0?'success">Yes':'danger">No').'</span></td></tr>
             <tr><th>Rigged (bones + skin)</th><td><span class="badge badge-'.($models[$i]["b"]>0?'success">Yes':'danger">No').'</span></td></tr>

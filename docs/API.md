@@ -61,9 +61,15 @@ smooth normals if they are not loaded from the model), `M3D_NOWEIGHTS` (don't ca
 convert voxels into vertices and mesh). With all the `M3D_NOx` defines, the loading will be much faster, but you may lack some
 features.
 
+Voxels are small 3D cubes aligned on a regular grid. These are loaded into a sperate structure, but if `M3D_NOVOXELS` is not
+defined, then they are also converted into a triangle mesh on-the-fly. This conversion was never designed to be effective, just
+to be correct. For a game engine you should convert and optimize voxels into cubes yourself depending on the optimizations your
+engine uses.
+
 Normally indices use `uint32_t`, but with `M3D_SMALLINDEX` defined, then `uint16_t`. This means if you're sure that no list in
 the loaded models will exceed 65534 (no more vertex, no more UV pairs, no more textures, no more materials, no more bones, etc.)
-then you can drastically shrink the in-memory model's memory requirement.
+then you can drastically shrink the in-memory model's memory requirement. Small index also shrinks the number of possible voxel
+types from `uint16_t` to `uint8_t`.
 
 `M3D_NUMBONE` defines that maximum how many bones can influence a vertex. 4 is a common industry standard.
 
@@ -232,6 +238,48 @@ simplicity not effectiveness.
 
 A newly allocated `m3db_t` array (same structure as model->bone), or `NULL` on error. If called with invalid `actionid` parameter,
 returns the bind-pose skeleton. The length of the array is model->numbone.
+
+Error Reporting
+---------------
+
+The functions may return `NULL`, which in general means memory allocation error. Otherwise the `m3d_t.errcode` field contains the
+last integer error code, and enumerates as:
+
+| Error Code         | Description                                       |
+|--------------------|---------------------------------------------------|
+| M3D_SUCCESS        | operation was successful                          |
+| M3D_ERR_ALLOC      | memory allocation error                           |
+| M3D_ERR_BADFILE    | malformed text file (ASCII import only)           |
+| M3D_ERR_UNIMPL     | unimplemented interpreter (procedural surface)    |
+| M3D_ERR_UNKPROP    | unknown material property record                  |
+| M3D_ERR_UNKMESH    | unknown mesh record (only triangles supported)    |
+| M3D_ERR_UNKIMG     | unknown image format (PNG only)                   |
+| M3D_ERR_UNKFRAME   | unknown action or frame or missing bones          |
+| M3D_ERR_UNKCMD     | unknown shape command record                      |
+| M3D_ERR_UNKVOX     | no voxel dimension or voxel size defined          |
+| M3D_ERR_TRUNC      | either the precision or number of bones truncated |
+| M3D_ERR_CMAP       | too many or no chunk of this kind                 |
+| M3D_ERR_TMAP       | too many or no chunk of this kind                 |
+| M3D_ERR_VRTS       | too many or no chunk of this kind                 |
+| M3D_ERR_BONE       | too many or no chunk of this kind                 |
+| M3D_ERR_MTRL       | too many or no chunk of this kind                 |
+| M3D_ERR_SHPE       | too many or no chunk of this kind                 |
+| M3D_ERR_VOXT       | too many or no chunk of this kind                 |
+
+The importer tries to load as much as possible. Not all errors are fatal; for example if a material property can't be read, the
+importer will continue parsing with other chunks. Therefore `m3d_t.errcode` contains only the very last error code. Non fatal
+errors have smaller codes than -65. There's a `M3D_ERR_ISFATAL(x)` macro to tell you if an error was fatal or not.
+
+The file format can store points, lines, triangles, quads and other polygons up to 15 sides. The importer and exporter however
+only supports triangle meshes for now, and it will return `M3D_ERR_UNKMESH` for other polygons.
+
+If a model has procedural surface, then you have to bind a face script interpreter to the library. Without one, `M3D_ERR_UNIMPL`
+will be returned.
+
+If a model has procedural texture, and you haven't bound a texture script interpreter, then `M3D_ERR_UNKIMG` will be returned.
+
+If the model can't be loaded with proper precision (like it has double coordinates but the loader was compiled with floats, or
+there are more bones per vertex records in skin definition than what's configured), then `M3D_ERR_TRUNC` will be set.
 
 Traversing the In-Memory Model Struct
 -------------------------------------
@@ -408,6 +456,48 @@ other values index an element from their corresponding arrays. The mesh is the p
 (`m3d_t.numshape` is zero).
 
 (Note: there's no numproc / proc because those scripts generate into numface / face.)
+
+```
+typedef struct {
+    uint16_t count;
+    char *name;
+} m3dvi_t;
+
+typedef struct {
+    char *name;                 /* technical name of the voxel */
+    uint8_t rotation;           /* rotation info */
+    uint8_t subdivision;        /* subdivision info */
+    M3D_INDEX materialid;       /* material index */
+    uint32_t color;             /* default voxel color */
+    M3D_INDEX skinid;           /* skin index */
+    uint8_t numitem;            /* number of sub-voxels */
+    m3dvi_t *item;              /* list of sub-voxels */
+} m3dvt_t;
+
+uint16_t m3d_t.numvoxtype / m3dvt_t *m3d_t.voxtype
+std::vector<m3dvt_t> getVoxelTypes()
+std::string getVoxelTypeName(int idx)
+std::vector<m3dvi_t> getVoxelTypeItems(int idx)
+```
+Returns information on voxel types, indexed by `M3D_VOXEL` in voxel block's data.
+```
+typedef struct {
+    char *name;                 /* name of the block */
+    int32_t x, y, z;            /* position */
+    uint32_t w, h, d;           /* dimension */
+    uint8_t uncertain;          /* probability */
+    uint8_t groupid;            /* block group id */
+    M3D_VOXEL *data;            /* voxel data, indices to voxel type */
+} m3dvx_t;
+
+uint32_t m3d_t.numvoxel / m3dvx_t *m3d_t.voxel
+std::vector<m3dvx_t> getVoxelBlocks()
+std::string getVoxelBlockName(int idx)
+std::vector<M3D_VOXEL> getVoxelBlockData(int idx)
+```
+When the model is made up of standard sized cubes aligned on a regular 3D grid then the model is stored more efficiently using
+voxels. These can be queried with these arrays / methods, however voxels are automatically converted to numface / face if
+`M3D_NOVOXELS` is not defined. Voxels can be mixed with mesh face.
 
 ```
 typedef struct {

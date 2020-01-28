@@ -173,18 +173,19 @@ same group bone id.
 
 ```
 VoxTypes
-gnd (ground level Y)
-#(voxel type color) (rotation byte hex) (voxel type name)
-#(voxel type color) (rotation byte hex) (voxel type name)
+#(voxel type color)[/(rotation byte hex)[/(subdivision byte hex)] (voxel type name) [(bone id)[:(weight)] [(bone id):(weight)...]] [ '{' items '}' ]
+#(voxel type color)[/(rotation byte hex)[/(subdivision byte hex)] (voxel type name) [(bone id)[:(weight)] [(bone id):(weight)...]] [ '{' items '}' ]
+#FF007F00/01/00 default:chest { 1 default:apple 3 default:spoon }
 ```
 
-Specifies the voxel type map for the subsequent voxel data chunks. The 'gnd' command is only valid in the first chunk.
+Specifies the voxel type map for the subsequent voxel data chunks. If items specified, then it's a space separated list of
+count + voxel type name pairs.
 
 ```
 Voxel[ (name)]
 uncertain (percentage)[ (alternate block group id)]
-pos (y) (z) (x)
-use[ (material name)]
+pos (x) (y) (z)
+dim (w) (h) (d)
 layer
 (voxel type idx) (voxel type idx) ...
 (voxel type idx) (voxel type idx) ...
@@ -195,7 +196,8 @@ layer
 
 Describes a group of voxel image face. Could be more of these chunks. This should be mutually exclusive with meshes and shapes
 chunks (but that's not a strong constraint, if both mesh or shape and voxel exists, then voxel face should be automatically
-converted to mesh). Each line must contain x ids, in z lines. Each y block is preceeded by the 'layer' command.
+converted to mesh). Each line must contain x ids, in z lines. Each y block is preceeded by the 'layer' command. Unset voxels
+(-1) are represented as '.' and clear to unset (-2) as '-'.
 
 ## Annotation Labels
 

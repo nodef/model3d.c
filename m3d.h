@@ -1,7 +1,7 @@
 /*
  * m3d.h
  *
- * Copyright (C) 2019 bzt (bztsrc@gitlab)
+ * Copyright (C) 2020 bzt (bztsrc@gitlab)
  *
  * Permission is hereby granted, free of charge, to any person
  * obtaining a copy of this software and associated documentation
@@ -70,12 +70,18 @@ typedef double M3D_FLOAT;
 #endif
 #if !defined(M3D_SMALLINDEX)
 typedef uint32_t M3D_INDEX;
+typedef uint16_t M3D_VOXEL;
 #define M3D_UNDEF 0xffffffff
 #define M3D_INDEXMAX 0xfffffffe
+#define M3D_VOXUNDEF 0xffff
+#define M3D_VOXCLEAR 0xfffe
 #else
 typedef uint16_t M3D_INDEX;
+typedef uint8_t M3D_VOXEL;
 #define M3D_UNDEF 0xffff
 #define M3D_INDEXMAX 0xfffe
+#define M3D_VOXUNDEF 0xff
+#define M3D_VOXCLEAR 0xfe
 #endif
 #define M3D_NOTDEFINED 0xffffffff
 #ifndef M3D_NUMBONE
@@ -129,9 +135,9 @@ typedef uint16_t M3D_INDEX;
  *  OMD3 end chunk
  *
  * Typical chunks for a game engine: 3DMO, HEAD, CMAP, TMAP, VRTS, BONE, MTRL, MESH, ACTN, OMD3
- * Typical chunks for distibution:   3DMO, HEAD, PRVW, CMAP, TMAP, VRTS, BONE, MTRL, MESH, ACTN, ASET, OMD3
- * Typical chunks for voxel image:   3DMO, HEAD, CMAP, VOXT, VOXD, VOXD, VOXD, OMD3
- * Typical chunks for CAD software:  3DMO, HEAD, PRVW, CMAP, TMAP, VRTS, MTRL, SHPE, LBLS, OMD3
+ * Typical chunks for distibution:   3DMO, PRVW, HEAD, CMAP, TMAP, VRTS, BONE, MTRL, MESH, ACTN, ASET, OMD3
+ * Typical chunks for voxel image:   3DMO, HEAD, CMAP, MTRL, VOXT, VOXD, VOXD, VOXD, OMD3
+ * Typical chunks for CAD software:  3DMO, PRVW, HEAD, CMAP, TMAP, VRTS, MTRL, SHPE, LBLS, OMD3
  */
 #ifdef _MSC_VER
 #pragma pack(push)
@@ -308,15 +314,15 @@ typedef struct {
 } m3dvi_t;
 #define m3d_voxelitem_t m3dvi_t
 
-/* voxel types */
+/* voxel types (voxel palette) */
 typedef struct {
     char *name;                 /* technical name of the voxel */
     uint8_t rotation;           /* rotation info */
-    uint8_t subdivision;        /* voxel subdivision info */
-    uint8_t numitem;            /* number of sub-voxels */
+    uint8_t subdivision;        /* subdivision info */
     M3D_INDEX materialid;       /* material index */
-    uint32_t color;             /* default vertex color */
+    uint32_t color;             /* default voxel color */
     M3D_INDEX skinid;           /* skin index */
+    uint8_t numitem;            /* number of sub-voxels */
     m3dvi_t *item;              /* list of sub-voxels */
 } m3dvt_t;
 #define m3d_voxeltype_t m3dvt_t
@@ -324,11 +330,11 @@ typedef struct {
 /* voxel data blocks */
 typedef struct {
     char *name;                 /* name of the block */
-    int x, y, z;                /* position */
-    int w, h, d;                /* dimension */
+    int32_t x, y, z;            /* position */
+    uint32_t w, h, d;           /* dimension */
     uint8_t uncertain;          /* probability */
     uint8_t groupid;            /* block group id */
-    M3D_INDEX *data;            /* voxel data, indices to voxel type */
+    M3D_VOXEL *data;            /* voxel data, indices to voxel type */
 } m3dvx_t;
 #define m3d_voxel_t m3dvx_t
 
@@ -476,7 +482,7 @@ typedef struct {
     m3dhdr_t *raw;              /* pointer to raw data */
     char flags;                 /* internal flags */
     signed char errcode;        /* returned error code */
-    char vc_s, vi_s, si_s, ci_s, ti_s, bi_s, nb_s, sk_s, fc_s, hi_s, fi_s, vd_s;  /* decoded sizes for types */
+    char vc_s, vi_s, si_s, ci_s, ti_s, bi_s, nb_s, sk_s, fc_s, hi_s, fi_s, vd_s, vp_s;  /* decoded sizes for types */
     char *name;                 /* name of the model, like "Utah teapot" */
     char *license;              /* usage condition or license, like "MIT", "LGPL" or "BSD-3clause" */
     char *author;               /* nickname, email, homepage or github URL etc. */
@@ -546,14 +552,15 @@ typedef struct {
 #define M3D_ERR_UNKIMG      -68
 #define M3D_ERR_UNKFRAME    -69
 #define M3D_ERR_UNKCMD      -70
-#define M3D_ERR_TRUNC       -71
-#define M3D_ERR_CMAP        -72
-#define M3D_ERR_TMAP        -73
-#define M3D_ERR_VRTS        -74
-#define M3D_ERR_BONE        -75
-#define M3D_ERR_MTRL        -76
-#define M3D_ERR_SHPE        -77
-#define M3D_ERR_VOXT        -78
+#define M3D_ERR_UNKVOX      -71
+#define M3D_ERR_TRUNC       -72
+#define M3D_ERR_CMAP        -73
+#define M3D_ERR_TMAP        -74
+#define M3D_ERR_VRTS        -75
+#define M3D_ERR_BONE        -76
+#define M3D_ERR_MTRL        -77
+#define M3D_ERR_SHPE        -78
+#define M3D_ERR_VOXT        -79
 
 #define M3D_ERR_ISFATAL(x)  ((x) < 0 && (x) > -65)
 
@@ -2525,6 +2532,7 @@ m3d_t *m3d_load(unsigned char *data, m3dread_t readfilecb, m3dfree_t freecb, m3d
                         if(k == M3D_NOTDEFINED) {
                             k = model->numskin++;
                             model->skin = (m3ds_t*)M3D_REALLOC(model->skin, model->numskin * sizeof(m3ds_t));
+                            if(!model->skin) goto memerr;
                             memcpy(&model->skin[k], &s, sizeof(m3ds_t));
                         }
                         model->vertex[i].skinid = (M3D_INDEX)k;
@@ -2709,6 +2717,175 @@ m3d_t *m3d_load(unsigned char *data, m3dread_t readfilecb, m3dfree_t freecb, m3d
 #endif
                             ptr = _m3d_findarg(ptr);
                         }
+                    }
+                    ptr = _m3d_findnl(ptr);
+                }
+            } else
+            /* voxel types chunk */
+            if(!memcmp(pe, "VoxTypes", 8) || !memcmp(pe, "Voxtypes", 8)) {
+                if(model->voxtype) { M3D_LOG("More voxel types chunks, should be unique"); goto asciiend; }
+                while(*ptr && *ptr != '\r' && *ptr != '\n') {
+                    i = model->numvoxtype++;
+                    model->voxtype = (m3dvt_t*)M3D_REALLOC(model->voxtype, model->numvoxtype * sizeof(m3dvt_t));
+                    if(!model->voxtype) goto memerr;
+                    memset(&model->voxtype[i], 0, sizeof(m3dvt_t));
+                    model->voxtype[i].materialid = M3D_UNDEF;
+                    model->voxtype[i].skinid = M3D_UNDEF;
+                    ptr = _m3d_gethex(ptr, &model->voxtype[i].color);
+                    if(!*ptr) goto asciiend;
+                    if(*ptr == '/') {
+                        ptr = _m3d_gethex(ptr, &k);
+                        model->voxtype[i].rotation = k;
+                        if(!*ptr) goto asciiend;
+                        if(*ptr == '/') {
+                            ptr = _m3d_gethex(ptr, &k);
+                            model->voxtype[i].subdivision = k;
+                            if(!*ptr) goto asciiend;
+                        }
+                    }
+                    while(*ptr == ' ' || *ptr == '\t') ptr++;
+                    if(*ptr == '\r' || *ptr == '\n') { ptr = _m3d_findnl(ptr); continue; }
+                    /* name */
+                    if(*ptr != '-') {
+                        pe = _m3d_safestr(ptr, 0);
+                        if(!pe || !*pe) goto asciiend;
+                        model->voxtype[i].name = pe;
+                        for(j = 0; j < model->nummaterial; j++)
+                            if(!strcmp(pe, model->material[j].name)) { model->voxtype[i].materialid = (M3D_INDEX)j; break; }
+                    }
+                    ptr = _m3d_findarg(ptr);
+                    /* parse skin */
+                    memset(&s, 0, sizeof(m3ds_t));
+                    for(j = 0, w = (M3D_FLOAT)0.0; j < M3D_NUMBONE && *ptr && *ptr != '{' && *ptr != '\r' && *ptr != '\n'; j++) {
+                        ptr = _m3d_getint(ptr, &k);
+                        s.boneid[j] = (M3D_INDEX)k;
+                        if(*ptr == ':') {
+                            ptr++;
+                            ptr = _m3d_getfloat(ptr, &s.weight[j]);
+                            w += s.weight[j];
+                        } else if(!j)
+                            s.weight[j] = (M3D_FLOAT)1.0;
+                        if(!*ptr) goto asciiend;
+                        ptr = _m3d_findarg(ptr);
+                    }
+                    if(s.boneid[0] != M3D_UNDEF && s.weight[0] > (M3D_FLOAT)0.0) {
+                        if(w != (M3D_FLOAT)1.0 && w != (M3D_FLOAT)0.0)
+                            for(j = 0; j < M3D_NUMBONE && s.weight[j] > (M3D_FLOAT)0.0; j++)
+                                s.weight[j] /= w;
+                        k = M3D_NOTDEFINED;
+                        if(model->skin) {
+                            for(j = 0; j < model->numskin; j++)
+                                if(!memcmp(&model->skin[j], &s, sizeof(m3ds_t))) { k = j; break; }
+                        }
+                        if(k == M3D_NOTDEFINED) {
+                            k = model->numskin++;
+                            model->skin = (m3ds_t*)M3D_REALLOC(model->skin, model->numskin * sizeof(m3ds_t));
+                            if(!model->skin) goto memerr;
+                            memcpy(&model->skin[k], &s, sizeof(m3ds_t));
+                        }
+                        model->voxtype[i].skinid = (M3D_INDEX)k;
+                    }
+                    /* parse item list */
+                    if(*ptr == '{') {
+                        while(*ptr == '{' || *ptr == ' ' || *ptr == '\t') ptr++;
+                        while(*ptr && *ptr != '}' && *ptr != '\r' && *ptr != '\n') {
+                            ptr = _m3d_getint(ptr, &k);
+                            ptr = _m3d_findarg(ptr);
+                            if(!*ptr || *ptr == '}' || *ptr == '\r' || *ptr == '\n') goto asciiend;
+                            pe = _m3d_safestr(ptr, 0);
+                            if(!pe || !*pe) goto asciiend;
+                            ptr = _m3d_findarg(ptr);
+                            j = model->voxtype[i].numitem++;
+                            model->voxtype[i].item = (m3dvi_t*)M3D_REALLOC(model->voxtype[i].item,
+                                model->voxtype[i].numitem * sizeof(m3dvi_t));
+                            if(!model->voxtype[i].item) goto memerr;
+                            model->voxtype[i].item[j].count = k;
+                            model->voxtype[i].item[j].name = pe;
+                        }
+                        if(*ptr != '}') goto asciiend;
+                    }
+                    ptr = _m3d_findnl(ptr);
+                }
+            } else
+            /* voxel data */
+            if(!memcmp(pe, "Voxel", 5)) {
+                if(!model->voxtype) { M3D_LOG("No voxel type chunk before voxel data"); goto asciiend; }
+                pe = _m3d_findarg(pe);
+                if(!*pe) goto asciiend;
+                if(*pe == '\r' || *pe == '\n') pe = NULL;
+                else pe = _m3d_safestr(pe, 0);
+                i = model->numvoxel++;
+                model->voxel = (m3dvx_t*)M3D_REALLOC(model->voxel, model->numvoxel * sizeof(m3dvx_t));
+                if(!model->voxel) goto memerr;
+                memset(&model->voxel[i], 0, sizeof(m3dvx_t));
+                model->voxel[i].name = pe;
+                k = l = 0;
+                while(*ptr && *ptr != '\r' && *ptr != '\n') {
+                    switch(*ptr) {
+                        case 'u':
+                            ptr = _m3d_findarg(ptr);
+                            if(!*ptr || *ptr == '\r' || *ptr == '\n') goto asciiend;
+                            ptr = _m3d_getint(ptr, &n);
+                            model->voxel[i].uncertain = ((n > 0 && n < 256 ? n : 0) * 255) / 100;
+                            ptr = _m3d_findarg(ptr);
+                            if(*ptr && *ptr != '\r' && *ptr != '\n') {
+                                ptr = _m3d_getint(ptr, &n);
+                                model->voxel[i].groupid = n > 0 && n < 256 ? n : 0;
+                            }
+                        break;
+                        case 'p':
+                            ptr = _m3d_findarg(ptr);
+                            if(!*ptr || *ptr == '\r' || *ptr == '\n') goto asciiend;
+                            ptr = _m3d_getint(ptr, &n);
+                            model->voxel[i].x = n;
+                            ptr = _m3d_findarg(ptr);
+                            if(!*ptr || *ptr == '\r' || *ptr == '\n') goto asciiend;
+                            ptr = _m3d_getint(ptr, &n);
+                            model->voxel[i].y = n;
+                            ptr = _m3d_findarg(ptr);
+                            if(!*ptr || *ptr == '\r' || *ptr == '\n') goto asciiend;
+                            ptr = _m3d_getint(ptr, &n);
+                            model->voxel[i].z = n;
+                        break;
+                        case 'd':
+                            ptr = _m3d_findarg(ptr);
+                            if(!*ptr || *ptr == '\r' || *ptr == '\n') goto asciiend;
+                            ptr = _m3d_getint(ptr, &n);
+                            model->voxel[i].w = n;
+                            ptr = _m3d_findarg(ptr);
+                            if(!*ptr || *ptr == '\r' || *ptr == '\n') goto asciiend;
+                            ptr = _m3d_getint(ptr, &n);
+                            model->voxel[i].h = n;
+                            ptr = _m3d_findarg(ptr);
+                            if(!*ptr || *ptr == '\r' || *ptr == '\n') goto asciiend;
+                            ptr = _m3d_getint(ptr, &n);
+                            model->voxel[i].d = n;
+                        break;
+                        case 'l':
+                            if(model->voxel[i].data) { l++; k = 0; }
+                            else {
+                                if(!model->voxel[i].w || !model->voxel[i].h || !model->voxel[i].d) {
+                                    M3D_LOG("No voxel dimension before layer data");
+                                    goto asciiend;
+                                }
+                                model->voxel[i].data = (M3D_VOXEL*)M3D_MALLOC(
+                                    model->voxel[i].w * model->voxel[i].h * model->voxel[i].d * sizeof(M3D_VOXEL));
+                                if(!model->voxel[i].data) goto memerr;
+                            }
+                        break;
+                        default:
+                            if(!model->voxel[i].data || l >= model->voxel[i].h || k >= model->voxel[i].d) {
+                                M3D_LOG("Missing voxel attributes or out of bound data");
+                                goto asciiend;
+                            }
+                            for(n = l * model->voxel[i].w * model->voxel[i].d + k * model->voxel[i].w;
+                                j < model->voxel[i].w && *ptr && *ptr != '\r' && *ptr != '\n'; j++) {
+                                ptr = _m3d_getint(ptr, &am);
+                                if(am >= model->numvoxtype) goto asciiend;
+                                model->voxel[i].data[n + j] = am;
+                            }
+                            k++;
+                        break;
                     }
                     ptr = _m3d_findnl(ptr);
                 }
@@ -2954,9 +3131,18 @@ asciiend:
     }
 #endif
     /* Binary variant */
-    if(!M3D_CHUNKMAGIC(data + 8, 'H','E','A','D')) {
-        buff = (unsigned char *)stbi_zlib_decode_malloc_guesssize_headerflag((const char*)data+8, ((m3dchunk_t*)data)->length-8,
-            4096, (int*)&len, 1);
+    len = ((m3dhdr_t*)data)->length;
+    data += 8;
+    len -= 8;
+    if(M3D_CHUNKMAGIC(data, 'P','R','V','W')) {
+        /* optional preview chunk */
+        model->preview.length = ((m3dchunk_t*)data)->length;
+        model->preview.data = data + sizeof(m3dchunk_t);
+        data += model->preview.length;
+        len -= model->preview.length;
+    }
+    if(!M3D_CHUNKMAGIC(data, 'H','E','A','D')) {
+        buff = (unsigned char *)stbi_zlib_decode_malloc_guesssize_headerflag((const char*)data, len, 4096, (int*)&len, 1);
         if(!buff || !len || !M3D_CHUNKMAGIC(buff, 'H','E','A','D')) {
             if(buff) M3D_FREE(buff);
             M3D_FREE(model);
@@ -2973,9 +3159,6 @@ asciiend:
         printf("  Deflate model   %ld.%06ld sec\n", tvd.tv_sec, tvd.tv_usec);
         memcpy(&tv0, &tv1, sizeof(struct timeval));
 #endif
-    } else {
-        len = ((m3dhdr_t*)data)->length;
-        data += 8;
     }
     model->raw = (m3dhdr_t*)data;
     end = data + len;
@@ -3005,6 +3188,7 @@ asciiend:
     model->hi_s = 1 << ((model->raw->types >>18) & 3);  /* shape index size */
     model->fi_s = 1 << ((model->raw->types >>20) & 3);  /* face index size */
     model->vd_s = 1 << ((model->raw->types >>22) & 3);  /* voxel dimension size */
+    model->vp_s = 1 << ((model->raw->types >>24) & 3);  /* voxel pixel size */
     if(model->ci_s == 8) model->ci_s = 0;               /* optional indices */
     if(model->ti_s == 8) model->ti_s = 0;
     if(model->bi_s == 8) model->bi_s = 0;
@@ -3026,6 +3210,11 @@ asciiend:
     }
     if(model->vi_s > 4 || model->si_s > 4) {
         M3D_LOG("Invalid index size, unable to load model");
+        M3D_FREE(model);
+        return NULL;
+    }
+    if(!M3D_CHUNKMAGIC(end - 4, 'O','M','D','3')) {
+        M3D_LOG("Missing end chunk");
         M3D_FREE(model);
         return NULL;
     }
@@ -3076,11 +3265,6 @@ memerr:         M3D_LOG("Out of memory");
         }
         len -= sizeof(m3dchunk_t);
 
-        /* preview chunk */
-        if(M3D_CHUNKMAGIC(data, 'P','R','V','W') && len > 0) {
-            model->preview.length = len;
-            model->preview.data = data + sizeof(m3dchunk_t);
-        } else
         /* color map */
         if(M3D_CHUNKMAGIC(data, 'C','M','A','P')) {
             M3D_LOG("Color map");
@@ -3187,7 +3371,7 @@ memerr:         M3D_LOG("Out of memory");
             model->numskin = 0;
             data = _m3d_getidx(data, model->sk_s, &model->numskin);
             /* read bone hierarchy */
-            for(i = 0; i < model->numbone; i++) {
+            for(i = 0; data < chunk && i < model->numbone; i++) {
                 data = _m3d_getidx(data, model->bi_s, &model->bone[i].parent);
                 M3D_GETSTR(model->bone[i].name);
                 data = _m3d_getidx(data, model->vi_s, &model->bone[i].pos);
@@ -3325,6 +3509,7 @@ memerr:         M3D_LOG("Out of memory");
         } else
         if(M3D_CHUNKMAGIC(data, 'M','E','S','H')) {
             M3D_LOG("Mesh data");
+            if(!model->vertex) { M3D_LOG("No vertex chunk before mesh"); model->errcode = M3D_ERR_VRTS; }
             /* mesh */
             data += sizeof(m3dchunk_t);
             mi = M3D_UNDEF;
@@ -3356,7 +3541,7 @@ memerr:         M3D_LOG("Out of memory");
                 }
                 memset(&model->face[i], 255, sizeof(m3df_t)); /* set all index to -1 by default */
                 model->face[i].materialid = mi;
-                for(j = 0; j < n; j++) {
+                for(j = 0; data < chunk && j < n; j++) {
                     /* vertex */
                     data = _m3d_getidx(data, model->vi_s, &model->face[i].vertex[j]);
                     /* texcoord */
@@ -3369,8 +3554,119 @@ memerr:         M3D_LOG("Out of memory");
                     if(model->face[i].normal[j] == M3D_UNDEF) neednorm = 1;
 #endif
                 }
+                if(j != n) { M3D_LOG("Invalid mesh"); model->numface = 0; model->errcode = M3D_ERR_UNKMESH; return model; }
             }
             model->face = (m3df_t*)M3D_REALLOC(model->face, model->numface * sizeof(m3df_t));
+        } else
+        if(M3D_CHUNKMAGIC(data, 'V','O','X','T')) {
+            /* voxel types */
+            M3D_LOG("Voxel types list");
+            if(model->voxtype) { M3D_LOG("More voxel type chunks, should be unique"); model->errcode = M3D_ERR_VOXT; continue; }
+            if(model->ci_s && model->ci_s < 4 && !model->cmap) model->errcode = M3D_ERR_CMAP;
+            reclen = model->ci_s + model->si_s + 3 + model->sk_s;
+            k = len / reclen;
+            model->voxtype = (m3dvt_t*)M3D_MALLOC(k * sizeof(m3dvt_t));
+            if(!model->voxtype) goto memerr;
+            memset(model->voxtype, 0, k * sizeof(m3dvt_t));
+            model->numvoxtype = 0;
+            for(i = 0, data += sizeof(m3dchunk_t); data < chunk && i < k; i++) {
+                switch(model->ci_s) {
+                    case 1: model->voxtype[i].color = model->cmap ? model->cmap[data[0]] : 0; data++; break;
+                    case 2: model->voxtype[i].color = model->cmap ? model->cmap[*((uint16_t*)data)] : 0; data += 2; break;
+                    case 4: model->voxtype[i].color = *((uint32_t*)data); data += 4; break;
+                    /* case 8: break; */
+                }
+                M3D_GETSTR(name);
+                model->voxtype[i].materialid = M3D_UNDEF;
+                if(name) {
+                    model->voxtype[i].name = name;
+                    for(j = 0; j < model->nummaterial; j++)
+                        if(!strcmp(name, model->material[j].name)) {
+                            model->voxtype[i].materialid = (M3D_INDEX)j;
+                            break;
+                        }
+                }
+                model->voxtype[i].rotation = *data++;
+                model->voxtype[i].subdivision = *data++;
+                model->voxtype[i].numitem = *data++;
+                model->voxtype[i].skinid = M3D_UNDEF;
+                data = _m3d_getidx(data, model->sk_s, &model->voxtype[i].skinid);
+                if(model->voxtype[i].numitem) {
+                    model->voxtype[i].item = (m3dvi_t*)M3D_MALLOC(model->voxtype[i].numitem * sizeof(m3dvi_t));
+                    if(!model->voxtype[i].item) goto memerr;
+                    memset(model->voxtype[i].item, 0, model->voxtype[i].numitem * sizeof(m3dvi_t));
+                    for(j = 0; j < model->voxtype[i].numitem; j++) {
+                        model->voxtype[i].item[j].count = *data++;
+                        model->voxtype[i].item[j].count |= (*data++) << 8;
+                        M3D_GETSTR(model->voxtype[i].item[j].name);
+                    }
+                }
+            }
+            model->numvoxtype = i;
+            if(k != model->numvoxtype) {
+                model->voxtype = (m3dvt_t*)M3D_REALLOC(model->voxtype, model->numvoxtype * sizeof(m3dvt_t));
+                if(!model->voxtype) goto memerr;
+            }
+        } else
+        if(M3D_CHUNKMAGIC(data, 'V','O','X','D')) {
+            /* voxel data */
+            data += sizeof(m3dchunk_t);
+            M3D_GETSTR(name);
+            M3D_LOG("Voxel Data Layer");
+            M3D_LOG(name);
+            if(model->vd_s > 4 || model->vp_s > 2) { M3D_LOG("No voxel index size"); model->errcode = M3D_ERR_UNKVOX; continue; }
+            if(!model->voxtype) { M3D_LOG("No voxel type chunk before voxel data"); model->errcode = M3D_ERR_VOXT; }
+            i = model->numvoxel++;
+            model->voxel = (m3dvx_t*)M3D_REALLOC(model->voxel, model->numvoxel * sizeof(m3dvx_t));
+            if(!model->voxel) goto memerr;
+            memset(&model->voxel[i], 0, sizeof(m3dvx_t));
+            model->voxel[i].name = name;
+            switch(model->vd_s) {
+                case 1:
+                    model->voxel[i].x = (int32_t)((int8_t)data[0]);
+                    model->voxel[i].y = (int32_t)((int8_t)data[1]);
+                    model->voxel[i].z = (int32_t)((int8_t)data[2]);
+                    model->voxel[i].w = (uint32_t)(data[3]);
+                    model->voxel[i].h = (uint32_t)(data[4]);
+                    model->voxel[i].d = (uint32_t)(data[5]);
+                    data += 6;
+                break;
+                case 2:
+                    model->voxel[i].x = (int32_t)(*((int16_t*)(data+0)));
+                    model->voxel[i].y = (int32_t)(*((int16_t*)(data+2)));
+                    model->voxel[i].z = (int32_t)(*((int16_t*)(data+4)));
+                    model->voxel[i].w = (uint32_t)(*((uint16_t*)(data+6)));
+                    model->voxel[i].h = (uint32_t)(*((uint16_t*)(data+8)));
+                    model->voxel[i].d = (uint32_t)(*((uint16_t*)(data+10)));
+                    data += 12;
+                break;
+                case 4:
+                    model->voxel[i].x = *((int32_t*)(data+0));
+                    model->voxel[i].y = *((int32_t*)(data+4));
+                    model->voxel[i].z = *((int32_t*)(data+8));
+                    model->voxel[i].w = *((uint32_t*)(data+12));
+                    model->voxel[i].h = *((uint32_t*)(data+12));
+                    model->voxel[i].d = *((uint32_t*)(data+12));
+                    data += 24;
+                break;
+            }
+            model->voxel[i].uncertain = *data++;
+            model->voxel[i].groupid = *data++;
+            k = model->voxel[i].w * model->voxel[i].h * model->voxel[i].d;
+            model->voxel[i].data = (M3D_VOXEL*)M3D_MALLOC(k * sizeof(M3D_VOXEL));
+            if(!model->voxel[i].data) goto memerr;
+            memset(model->voxel[i].data, 0xff, k * sizeof(M3D_VOXEL));
+            for(j = 0; data < chunk && j < k;) {
+                l = ((*data++) & 0x7F) + 1;
+                if(data[-1] & 0x80) {
+                    data = _m3d_getidx(data, model->vp_s, &mi);
+                    while(l--) model->voxel[i].data[j++] = (M3D_VOXEL)mi;
+                } else
+                    while(l--) {
+                        data = _m3d_getidx(data, model->vp_s, &mi);
+                        model->voxel[i].data[j++] = (M3D_VOXEL)mi;
+                    }
+            }
         } else
         if(M3D_CHUNKMAGIC(data, 'S','H','P','E')) {
             /* mathematical shape */
@@ -3816,6 +4112,18 @@ void m3d_free(m3d_t *model)
             for(i = 0; i < model->numshape; i++)
                 if(model->shape[i].name)
                     M3D_FREE(model->shape[i].name);
+        if(model->numvoxtype)
+            for(i = 0; i < model->numvoxtype; i++) {
+                if(model->voxtype[i].name)
+                    M3D_FREE(model->voxtype[i].name);
+                for(j = 0; j < model->voxtype[i].numitem; j++)
+                    if(model->voxtype[i].item[j].name)
+                        M3D_FREE(model->voxtype[i].item[j].name);
+            }
+        if(model->numvoxel)
+            for(i = 0; i < model->numvoxel; i++)
+                if(model->voxel[i].name)
+                    M3D_FREE(model->voxel[i].name);
         if(model->material)
             for(i = 0; i < model->nummaterial; i++)
                 if(model->material[i].name)
@@ -3872,6 +4180,18 @@ void m3d_free(m3d_t *model)
     if(model->skin) M3D_FREE(model->skin);
     if(model->vertex) M3D_FREE(model->vertex);
     if(model->face) M3D_FREE(model->face);
+    if(model->voxtype) {
+        for(i = 0; i < model->numvoxtype; i++)
+            if(model->voxtype[i].item)
+                M3D_FREE(model->voxtype[i].item);
+        M3D_FREE(model->voxtype);
+    }
+    if(model->voxel) {
+        for(i = 0; i < model->numvoxel; i++)
+            if(model->voxel[i].data)
+                M3D_FREE(model->voxel[i].data);
+        M3D_FREE(model->voxel);
+    }
     if(model->shape) {
         for(i = 0; i < model->numshape; i++) {
             if(model->shape[i].cmd) {
@@ -4138,10 +4458,11 @@ unsigned char *m3d_save(m3d_t *model, int quality, int flags, unsigned int *size
     const char *ol;
     char *ptr;
 #endif
-    char vc_s, vi_s, si_s, ci_s, ti_s, bi_s, nb_s, sk_s, fc_s, hi_s, fi_s;
+    char vc_s, vi_s, si_s, ci_s, ti_s, bi_s, nb_s, sk_s, fc_s, hi_s, fi_s, vd_s, vp_s;
     char *sn = NULL, *sl = NULL, *sa = NULL, *sd = NULL;
     unsigned char *out = NULL, *z = NULL, weights[M3D_NUMBONE], *norm = NULL;
-    unsigned int i, j, k, l, n, len, chunklen, *length;
+    unsigned int i, j, k, l, n, o, len, chunklen, *length;
+    int maxvox = 0, minvox = 0;
     M3D_FLOAT scale = (M3D_FLOAT)0.0, min_x, max_x, min_y, max_y, min_z, max_z;
     M3D_INDEX last, *vrtxidx = NULL, *mtrlidx = NULL, *tmapidx = NULL, *skinidx = NULL;
     uint32_t idx, numcmap = 0, *cmap = NULL, numvrtx = 0, maxvrtx = 0, numtmap = 0, maxtmap = 0, numproc = 0;
@@ -4250,12 +4571,37 @@ unsigned char *m3d_save(m3d_t *model, int quality, int flags, unsigned int *size
                 }
             }
         }
+        if((model->numvoxtype && model->voxtype) || (model->numvoxel && model->voxel)) {
+            M3D_LOG("Processing voxel face");
+            for(i = 0; i < model->numvoxtype; i++) {
+                str = _m3d_addstr(str, &numstr, model->voxtype[i].name);
+                if(model->voxtype[i].name && !str) goto memerr;
+                if(!(flags & M3D_EXP_NOCMAP)) {
+                    cmap = _m3d_addcmap(cmap, &numcmap, model->voxtype[i].color);
+                    if(!cmap) goto memerr;
+                }
+                for(j = 0; j < model->voxtype[i].numitem; j++) {
+                    str = _m3d_addstr(str, &numstr, model->voxtype[i].item[j].name);
+                    if(model->voxtype[i].item[j].name && !str) goto memerr;
+                }
+            }
+            for(i = 0; i < model->numvoxel; i++) {
+                str = _m3d_addstr(str, &numstr, model->voxel[i].name);
+                if(model->voxel[i].name && !str) goto memerr;
+                if(model->voxel[i].x < minvox) minvox = model->voxel[i].x;
+                if(model->voxel[i].x + (int)model->voxel[i].w > maxvox) maxvox = model->voxel[i].x + model->voxel[i].w;
+                if(model->voxel[i].y < minvox) minvox = model->voxel[i].y;
+                if(model->voxel[i].y + (int)model->voxel[i].h > maxvox) maxvox = model->voxel[i].y + model->voxel[i].h;
+                if(model->voxel[i].z < minvox) minvox = model->voxel[i].z;
+                if(model->voxel[i].z + (int)model->voxel[i].d > maxvox) maxvox = model->voxel[i].z + model->voxel[i].d;
+            }
+        }
         if(model->numshape && model->shape) {
             M3D_LOG("Processing shape face");
             for(i = 0; i < model->numshape; i++) {
                 if(!model->shape[i].numcmd) continue;
                 str = _m3d_addstr(str, &numstr, model->shape[i].name);
-                if(!str) goto memerr;
+                if(model->shape[i].name && !str) goto memerr;
                 for(j = 0; j < model->shape[i].numcmd; j++) {
                     cmd = &model->shape[i].cmd[j];
                     if(cmd->type >= (unsigned int)(sizeof(m3d_commandtypes)/sizeof(m3d_commandtypes[0])) || !cmd->arg)
@@ -4517,7 +4863,6 @@ unsigned char *m3d_save(m3d_t *model, int quality, int flags, unsigned int *size
             maxvrtx++;
         }
     }
-    if(skinidx) { M3D_FREE(skinidx); skinidx = NULL; }
     if(norm) { M3D_FREE(norm); norm = NULL; }
 
     /* normalize to bounding cube */
@@ -4786,6 +5131,91 @@ memerr: if(vrtxidx) M3D_FREE(vrtxidx);
             }
             ptr += sprintf(ptr, "\r\n");
         }
+        /* voxel face */
+        if(model->numvoxtype && model->voxtype && !(flags & M3D_EXP_NOFACE)) {
+            ptr -= (uintptr_t)out; len = (unsigned int)((uintptr_t)ptr + (uintptr_t)(model->numvoxtype * 128) + (uintptr_t)10);
+            for(i = 0; i < model->numvoxtype; i++) {
+                if(model->voxtype[i].name) len += (unsigned int)strlen(model->voxtype[i].name);
+                for(j = 0; j < model->voxtype[i].numitem; j++)
+                    if(model->voxtype[i].item[j].name)
+                        len += (unsigned int)strlen(model->voxtype[i].item[j].name) + 6;
+            }
+            out = (unsigned char*)M3D_REALLOC(out, len); ptr += (uintptr_t)out;
+            if(!out) { setlocale(LC_NUMERIC, ol); goto memerr; }
+            ptr += sprintf(ptr, "VoxTypes\r\n");
+            for(i = 0; i < model->numvoxtype; i++) {
+                ptr += sprintf(ptr, "#%08x", model->voxtype[i].color);
+                if(model->voxtype[i].rotation)
+                    ptr += sprintf(ptr, "/%02x", model->voxtype[i].rotation);
+                if(model->voxtype[i].subdivision)
+                    ptr += sprintf(ptr, "%s/%02x", model->voxtype[i].rotation ? "" : "/", model->voxtype[i].subdivision);
+                sn = _m3d_safestr(model->voxtype[i].name, 0);
+                if(!sn) { setlocale(LC_NUMERIC, ol); goto memerr; }
+                ptr += sprintf(ptr, " %s", sn && sn[0] ? sn : "-");
+                M3D_FREE(sn); sn = NULL;
+                if(!(flags & M3D_EXP_NOBONE) && model->numbone && maxskin && model->voxtype[i].skinid < M3D_INDEXMAX) {
+                    if(skin[skinidx[model->voxtype[i].skinid]].data.weight[0] == (M3D_FLOAT)1.0)
+                        ptr += sprintf(ptr, " %d", skin[skinidx[model->voxtype[i].skinid]].data.boneid[0]);
+                    else
+                        for(j = 0; j < M3D_NUMBONE && skin[skinidx[model->voxtype[i].skinid]].data.boneid[j] != M3D_UNDEF &&
+                            skin[skinidx[model->voxtype[i].skinid]].data.weight[j] > (M3D_FLOAT)0.0; j++)
+                            ptr += sprintf(ptr, " %d:%g", skin[skinidx[model->voxtype[i].skinid]].data.boneid[j],
+                                skin[skinidx[model->voxtype[i].skinid]].data.weight[j]);
+                }
+                if(model->voxtype[i].numitem && model->voxtype[i].item) {
+                    for(j = k = 0; j < model->voxtype[i].numitem; j++) {
+                        if(!model->voxtype[i].item[j].count || !model->voxtype[i].item[j].name ||
+                            !model->voxtype[i].item[j].name[0]) continue;
+                        if(!k) { ptr += sprintf(ptr, " {"); k = 1; }
+                        sn = _m3d_safestr(model->voxtype[i].item[j].name, 0);
+                        if(!sn) { setlocale(LC_NUMERIC, ol); goto memerr; }
+                        ptr += sprintf(ptr, " %d %s", model->voxtype[i].item[j].count, sn);
+                        M3D_FREE(sn); sn = NULL;
+                    }
+                    if(k) ptr += sprintf(ptr, " }");
+                }
+                while(ptr[-1] == '-' || ptr[-1] == ' ') ptr--;
+                ptr += sprintf(ptr, "\r\n");
+            }
+            ptr += sprintf(ptr, "\r\n");
+        }
+        if(model->numvoxel && model->voxel && !(flags & M3D_EXP_NOFACE)) {
+            for(i = 0; i < model->numvoxel; i++) {
+                ptr -= (uintptr_t)out; len = (unsigned int)((uintptr_t)ptr + (uintptr_t)128);
+                if(model->voxel[i].name) len += (unsigned int)strlen(model->voxel[i].name);
+                len += model->voxel[i].h * ((model->voxel[i].w * 6 + 2) * model->voxel[i].d + 9);
+                out = (unsigned char*)M3D_REALLOC(out, len); ptr += (uintptr_t)out;
+                if(!out) { setlocale(LC_NUMERIC, ol); goto memerr; }
+                ptr += sprintf(ptr, "Voxel");
+                sn = _m3d_safestr(model->voxel[i].name, 0);
+                if(!sn) { setlocale(LC_NUMERIC, ol); goto memerr; }
+                if(sn && sn[0])
+                    ptr += sprintf(ptr, " %s", sn);
+                M3D_FREE(sn); sn = NULL;
+                ptr += sprintf(ptr, "\r\n");
+                if(model->voxel[i].uncertain)
+                    ptr += sprintf(ptr, "uncertain %d %d\r\n", (model->voxel[i].uncertain * 100) / 255, model->voxel[i].groupid);
+                if(model->voxel[i].x || model->voxel[i].y || model->voxel[i].z)
+                    ptr += sprintf(ptr, "pos %d %d %d\r\n", model->voxel[i].x, model->voxel[i].y, model->voxel[i].z);
+                ptr += sprintf(ptr, "dim %d %d %d\r\n", model->voxel[i].w, model->voxel[i].h, model->voxel[i].d);
+                for(j = n = 0; j < model->voxel[i].h; j++) {
+                    ptr += sprintf(ptr, "layer\r\n");
+                    for(k = 0; k < model->voxel[i].d; k++) {
+                        for(l = 0; l < model->voxel[i].w; l++, n++) {
+                            switch(model->voxel[i].data[n]) {
+                                case M3D_VOXCLEAR: *ptr++ = '-'; break;
+                                case M3D_VOXUNDEF: *ptr++ = '.'; break;
+                                default: ptr += sprintf(ptr, "%d", model->voxel[i].data[n]); break;
+                            }
+                            *ptr++ = ' ';
+                        }
+                        ptr--;
+                        ptr += sprintf(ptr, "\r\n");
+                    }
+                }
+                ptr += sprintf(ptr, "\r\n");
+            }
+        }
         /* mathematical shapes face */
         if(model->numshape && model->numshape && !(flags & M3D_EXP_NOFACE)) {
             for(j = 0; j < model->numshape; j++) {
@@ -4977,6 +5407,10 @@ memerr: if(vrtxidx) M3D_FREE(vrtxidx);
             (model->numshape < 65534 ? 2 : 4));
         fi_s = !model->numface || !model->face || (flags & M3D_EXP_NOFACE)? 0 : (model->numface < 254 ? 1 :
             (model->numface < 65534 ? 2 : 4));
+        vd_s = !model->numvoxel || !model->voxel || (flags & M3D_EXP_NOFACE)? 0 : (minvox >= -128 && maxvox <= 127 ? 1 :
+            (minvox >= -32768 && maxvox <= 32767 ? 2 : 4));
+        vp_s = !model->numvoxtype || !model->voxtype || (flags & M3D_EXP_NOFACE)? 0 : (model->numvoxtype < 254 ? 1 :
+            (model->numvoxtype < 65534 ? 2 : 4));
         h->types =  (vc_s == 8 ? (3<<0) : (vc_s == 2 ? (1<<0) : (vc_s == 1 ? (0<<0) : (2<<0)))) |
                     (vi_s == 2 ? (1<<2) : (vi_s == 1 ? (0<<2) : (2<<2))) |
                     (si_s == 2 ? (1<<4) : (si_s == 1 ? (0<<4) : (2<<4))) |
@@ -4987,18 +5421,10 @@ memerr: if(vrtxidx) M3D_FREE(vrtxidx);
                     (sk_s == 2 ? (1<<14): (sk_s == 1 ? (0<<14): (sk_s == 4 ? (2<<14) : (3<<14)))) |
                     (fc_s == 2 ? (1<<16): (fc_s == 1 ? (0<<16): (2<<16))) |
                     (hi_s == 2 ? (1<<18): (hi_s == 1 ? (0<<18): (hi_s == 4 ? (2<<18) : (3<<18)))) |
-                    (fi_s == 2 ? (1<<20): (fi_s == 1 ? (0<<20): (fi_s == 4 ? (2<<20) : (3<<20))));
+                    (fi_s == 2 ? (1<<20): (fi_s == 1 ? (0<<20): (fi_s == 4 ? (2<<20) : (3<<20)))) |
+                    (vd_s == 2 ? (1<<22): (vd_s == 1 ? (0<<22): (vd_s == 4 ? (2<<22) : (3<<22)))) |
+                    (vp_s == 2 ? (1<<24): (vp_s == 1 ? (0<<24): (vp_s == 4 ? (2<<24) : (3<<24))));
         len = h->length;
-        /* preview image chunk, must be the first if exists */
-        if(model->preview.data && model->preview.length) {
-            chunklen = 8 + model->preview.length;
-            h = (m3dhdr_t*)M3D_REALLOC(h, len + chunklen);
-            if(!h) goto memerr;
-            memcpy((uint8_t*)h + len, "PRVW", 4);
-            *((uint32_t*)((uint8_t*)h + len + 4)) = chunklen;
-            memcpy((uint8_t*)h + len + 8, model->preview.data, model->preview.length);
-            len += chunklen;
-        }
         /* color map */
         if(numcmap && cmap && ci_s < 4 && !(flags & M3D_EXP_NOCMAP)) {
             chunklen = 8 + numcmap * sizeof(uint32_t);
@@ -5236,6 +5662,87 @@ memerr: if(vrtxidx) M3D_FREE(vrtxidx);
             len += *length;
             out = NULL;
         }
+        /* voxel face */
+        if(model->numvoxtype && model->voxtype && !(flags & M3D_EXP_NOFACE)) {
+            chunklen = 8 + si_s + model->numvoxtype * (ci_s + si_s + 3 + sk_s);
+            for(i = 0; i < model->numvoxtype; i++)
+                chunklen += model->voxtype[i].numitem * (2 + si_s);
+            h = (m3dhdr_t*)M3D_REALLOC(h, len + chunklen);
+            if(!h) goto memerr;
+            memcpy((uint8_t*)h + len, "VOXT", 4);
+            length = (uint32_t*)((uint8_t*)h + len + 4);
+            out = (uint8_t*)h + len + 8;
+            for(i = 0; i < model->numvoxtype; i++) {
+                if(!(flags & M3D_EXP_NOCMAP)) {
+                    idx = _m3d_cmapidx(cmap, numcmap, model->voxtype[i].color);
+                    switch(ci_s) {
+                        case 1: *out++ = (uint8_t)(idx); break;
+                        case 2: *((uint16_t*)out) = (uint16_t)(idx); out += 2; break;
+                        case 4: *((uint32_t*)out) = (uint32_t)(model->voxtype[i].color); out += 4; break;
+                    }
+                }
+                out = _m3d_addidx(out, si_s, _m3d_stridx(str, numstr, model->voxtype[i].name));
+                *out++ = model->voxtype[i].rotation;
+                *out++ = model->voxtype[i].subdivision;
+                *out++ = model->voxtype[i].numitem;
+                if(!(flags & M3D_EXP_NOBONE) && model->numbone && maxskin)
+                    out = _m3d_addidx(out, sk_s, skinidx[model->voxtype[i].skinid]);
+                for(j = 0; j < model->voxtype[i].numitem; j++) {
+                    out = _m3d_addidx(out, 2, model->voxtype[i].item[j].count);
+                    out = _m3d_addidx(out, si_s, _m3d_stridx(str, numstr, model->voxtype[i].item[j].name));
+                }
+            }
+            *length = (uint32_t)((uintptr_t)out - (uintptr_t)((uint8_t*)h + len));
+            len += *length;
+            out = NULL;
+        }
+        if(model->numvoxel && model->voxel && !(flags & M3D_EXP_NOFACE)) {
+            for(j = 0; j < model->numvoxel; j++) {
+                chunklen = 8 + si_s + 6 * vd_s + 2 + model->voxel[j].w * model->voxel[j].h * model->voxel[j].d * 3;
+                h = (m3dhdr_t*)M3D_REALLOC(h, len + chunklen);
+                if(!h) goto memerr;
+                memcpy((uint8_t*)h + len, "VOXD", 4);
+                length = (uint32_t*)((uint8_t*)h + len + 4);
+                out = (uint8_t*)h + len + 8;
+                out = _m3d_addidx(out, si_s, _m3d_stridx(str, numstr, model->voxel[j].name));
+                out = _m3d_addidx(out, vd_s, model->voxel[j].x);
+                out = _m3d_addidx(out, vd_s, model->voxel[j].y);
+                out = _m3d_addidx(out, vd_s, model->voxel[j].z);
+                out = _m3d_addidx(out, vd_s, model->voxel[j].w);
+                out = _m3d_addidx(out, vd_s, model->voxel[j].h);
+                out = _m3d_addidx(out, vd_s, model->voxel[j].d);
+                *out++ = model->voxel[j].uncertain;
+                *out++ = model->voxel[j].groupid;
+                /* RLE compress voxel data */
+                n = model->voxel[j].w * model->voxel[j].h * model->voxel[j].d;
+                k = o = 0; out[o++] = 0;
+                for(i = 0; i < n; i++) {
+                    for(l = 1; l < 128 && i + l < n && model->voxel[j].data[i] == model->voxel[j].data[i + l]; l++);
+                    if(l > 1) {
+                        l--;
+                        if(out[k]) { out[k]--; out[o++] = 0x80 | l; }
+                        else out[k] = 0x80 | l;
+                        switch(vp_s) {
+                            case 1: out[o++] = model->voxel[j].data[i]; break;
+                            default: *((uint16_t*)(out + o)) = model->voxel[j].data[i]; o += 2; break;
+                        }
+                        k = o; out[o++] = 0;
+                        i += l;
+                        continue;
+                    }
+                    out[k]++;
+                    switch(vp_s) {
+                        case 1: out[o++] = model->voxel[j].data[i]; break;
+                        default: *((uint16_t*)(out + o)) = model->voxel[j].data[i]; o += 2; break;
+                    }
+                    if(out[k] > 127) { out[k]--; k = o; out[o++] = 0; }
+                }
+                if(!(out[k] & 0x80)) { if(out[k]) out[k]--; else o--; }
+                *length = (uint32_t)((uintptr_t)out + (uintptr_t)o - (uintptr_t)((uint8_t*)h + len));
+                len += *length;
+                out = NULL;
+            }
+        }
         /* mathematical shapes face */
         if(model->numshape && model->shape && !(flags & M3D_EXP_NOFACE)) {
             for(j = 0; j < model->numshape; j++) {
@@ -5404,7 +5911,18 @@ memerr: if(vrtxidx) M3D_FREE(vrtxidx);
         if(!out) goto memerr;
         memcpy(out, "3DMO", 4);
         *((uint32_t*)(out + 4)) = len;
-        memcpy(out + 8, h, len - 8);
+        /* preview image chunk, must be the first if exists */
+        if(model->preview.data && model->preview.length) {
+            chunklen = 8 + model->preview.length;
+            out = (unsigned char*)M3D_REALLOC(out, len + chunklen);
+            if(!out) goto memerr;
+            memcpy((uint8_t*)out + 8, "PRVW", 4);
+            *((uint32_t*)((uint8_t*)out + 8 + 4)) = chunklen;
+            memcpy((uint8_t*)out + 8 + 8, model->preview.data, model->preview.length);
+            *((uint32_t*)(out + 4)) += chunklen;
+        } else
+            chunklen = 0;
+        memcpy(out + 8 + chunklen, h, len - 8);
     }
     if(size) *size = out ? len : 0;
     if(vrtxidx) M3D_FREE(vrtxidx);
@@ -5534,6 +6052,23 @@ namespace M3D {
                 this->model->vertex + this->model->numvertex) : std::vector<m3dv_t>(); }
             std::vector<m3df_t> getFace() { return this->model->face ? std::vector<m3df_t>(this->model->face, this->model->face +
                 this->model->numface) : std::vector<m3df_t>(); }
+            std::vector<m3dvt_t> getVoxelTypes() { return this->model->voxtype ? std::vector<m3dvt_t>(this->model->voxtype,
+                this->model->voxtype + this->model->numvoxtype) : std::vector<m3dvt_t>(); }
+            std::string getVoxelTypeName(int idx) { return idx >= 0 && (unsigned int)idx < this->model->numvoxtype &&
+                this->model->voxtype[idx].name && this->model->voxtype[idx].name[0] ?
+                std::string(this->model->voxtype[idx].name) : nullptr; }
+            std::vector<m3dvi_t> getVoxelTypeItems(int idx) { return idx >= 0 && (unsigned int)idx < this->model->numvoxtype &&
+                this->model->voxtype[idx].item ? std::vector<m3dvi_t>(this->model->voxtype[idx].item,
+                this->model->voxtype[idx].item + this->model->voxtype[idx].numitem) : std::vector<m3dvi_t>(); }
+            std::vector<m3dvx_t> getVoxelBlocks() { return this->model->voxel ? std::vector<m3dvx_t>(this->model->voxel,
+                this->model->voxel + this->model->numvoxel) : std::vector<m3dvx_t>(); }
+            std::string getVoxelBlockName(int idx) { return idx >= 0 && (unsigned int)idx < this->model->numvoxel &&
+                this->model->voxel[idx].name && this->model->voxel[idx].name[0] ?
+                std::string(this->model->voxel[idx].name) : nullptr; }
+            std::vector<M3D_VOXEL> getVoxelBlockData(int idx) { return idx >= 0 && (unsigned int)idx < this->model->numvoxel &&
+                this->model->voxel[idx].data ? std::vector<M3D_VOXEL>(this->model->voxel[idx].data,
+                this->model->voxel[idx].data + this->model->voxel[idx].w*this->model->voxel[idx].h*this->model->voxel[idx].d) :
+                std::vector<M3D_VOXEL>(); }
             std::vector<m3dh_t> getShape() { return this->model->shape ? std::vector<m3dh_t>(this->model->shape,
                 this->model->shape + this->model->numshape) : std::vector<m3dh_t>(); }
             std::string getShapeName(int idx) { return idx >= 0 && (unsigned int)idx < this->model->numshape &&
@@ -5591,7 +6126,7 @@ namespace M3D {
 
 #else
     class Model {
-        public:
+        private:
             m3d_t *model;
 
         public:
@@ -5628,6 +6163,12 @@ namespace M3D {
             m3dtx_t* getMaterialPropertyMap(int idx, int type);
             std::vector<m3dv_t> getVertices();
             std::vector<m3df_t> getFace();
+            std::vector<m3dvt_t> getVoxelTypes();
+            std::string getVoxelTypeName(int idx);
+            std::vector<m3dvi_t> getVoxelTypeItems(int idx);
+            std::vector<m3dvx_t> getVoxelBlocks();
+            std::string getVoxelBlockName(int idx);
+            std::vector<M3D_VOXEL> getVoxelBlockData(int idx);
             std::vector<m3dh_t> getShape();
             std::string getShapeName(int idx);
             unsigned int getShapeGroup(int idx);

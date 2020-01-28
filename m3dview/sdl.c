@@ -48,6 +48,7 @@ extern m3d_t *model;
 void save_window(char *fn)
 {
     unsigned int i, j, k = 0, *pix = (unsigned int*)malloc(screenw * 4);
+    unsigned long int l = 0;
     SDL_Surface *image = SDL_CreateRGBSurface(SDL_SWSURFACE, screenw, screenh, 32, 0xFF, 0xFF00, 0xFF0000, 0xFF000000);
     SDL_Surface *scaled;
     if(!image) return;
@@ -82,11 +83,13 @@ void save_window(char *fn)
                  case m3dc_bezn: case m3dc_nurbsn: k |= 2; break;
                  case m3dc_bezun: case m3dc_nurbsun: k = 3; break;
             }
-    printf("%s\n%s, %s\n%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d\n", model->name, model->license, model->author, model->numface,
+    for(i = 0; i < model->numvoxel; i++)
+        l += model->voxel[i].w * model->voxel[i].h * model->voxel[i].d;
+    printf("%s\n%s, %s\n%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%ld\n", model->name, model->license, model->author, model->numface,
         model->numface && model->face[0].texcoord[0] != -1U ? 1 : 0,
         model->numface && model->face[0].normal[0] != -1U && !(model->flags & M3D_FLG_GENNORM) ? 1 : 0,
         model->numshape, k & 1 ? 1 : 0, k & 2 ? 1 : 0, model->numvertex, model->nummaterial, model->numtexture,
-        model->numbone, model->numaction,model->numlabel);
+        model->numbone, model->numaction,model->numlabel,l);
 }
 #endif
 

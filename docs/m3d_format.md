@@ -36,7 +36,7 @@ and to allow you to specify and add your own chunks; and *not* to mess up M3D co
  - bone orientation: given by a vertex, which must be interpreted as a quaternion
  - animation frame: list of modified bone positions and orientations to be applied on a specific sub-tree of the bone hierarchy
  - action: named group of animation frames
- - voxel: a small cube aligned on a grid, voxel images are made up of voxels
+ - voxel: a small cube aligned on a regular 3D grid, voxel images are made up of voxels
  - distribution format: binary blob (.m3d) or text file (.a3d), also called on disk format
  - in-memory format: easily traversable arrays of structures
  - GPU ready format: VBO and EBO compatible lists of the model
@@ -68,7 +68,7 @@ follows: 3DMO, HEAD, PRVW, CMAP, TMAP, VRTS, BONE, MTRL*, PROC*/MESH*/SHPE*/VOXT
 All chunks with invalid magic (that is, starts with a non-uppercase Latin letter) are reserved for application-specific purposes.
 For example one could store Blender specific data in 'blnd' chunk. Full uppecase magics mean standardized chunks.
 
-## Header Chunks
+## File Header Chunk
 
 File starts with an 8 bytes long file header. The binary format has the magic in uppercase, in contrast to the ASCII format which
 uses lowercase.
@@ -78,9 +78,25 @@ uses lowercase.
 |      0 |      4 | magic, '3DMO'                           |
 |      4 |      4 | size of file                            |
 
-This file header is followed by zlib compressed data ([RFC 1950](http://tools.ietf.org/html/rfc1950) deflate), unless there's a
-"HEAD" magic at offset 8, in which case the model is uncompressed. After uncompression (or at file offset + 8) the buffer starts
-with the model header.
+## Preview
+
+This is an optional chunk. If exists, it must be the first chunk, before the compressed payload, so that thumbnailers can
+quickly access and load it.
+
+| Type     | Description               |
+|----------|---------------------------|
+| uint32_t | magic 'PRVW'              |
+| uint32_t | length                    |
+| x        | PNG preview image         |
+
+The preview should be a 256 x 256 wide tops, paletted PNG image. It's size should not exceed 64k. It can be used in
+thumbnailers and in file browser windows of CAD software.
+
+## Model Header Chunk
+
+The file header (or the preview if exists) is followed by zlib compressed data ([RFC 1950](http://tools.ietf.org/html/rfc1950)
+deflate), unless there's a "HEAD" magic at offset 8, in which case the model is uncompressed. After uncompression (or at file
+offset + 8) the buffer starts with the model header.
 
 | Offset | Length | Description                             |
 |-------:|-------:|-----------------------------------------|
@@ -118,6 +134,7 @@ This field encodes the different data types used in the model as follows:
 | 18 -19 | hi_t   | shape index type           |
 | 20 -21 | fi_t   | face index type            |
 | 22 -23 | vd_t   | voxel dimension size       |
+| 24 -24 | vp_t   | voxel pixel type           |
 
 The type definition of the vertex coordinates (vc_t):
 
@@ -196,19 +213,6 @@ There's no practical limit to the strings' length (4G), but some engines may hav
 
 Because the first string is not a valid identifier (but the name of the model), therefore string offset 0 encodes no string
 identifier assigned.
-
-## Preview
-
-This is an optional chunk. If exists, it must be the first chunk, so that thumbnailers can quickly load it.
-
-| Type     | Description               |
-|----------|---------------------------|
-| uint32_t | magic 'PRVW'              |
-| uint32_t | length                    |
-| x        | PNG preview image         |
-
-The preview should be a 256 x 256 wide tops, paletted PNG image. It's size should not exceed 64k. It can be used in
-thumbnailers and in file browser windows of CAD software.
 
 ## Color Map
 
@@ -549,7 +553,8 @@ form using voxels. Voxel images are described by two kind of chunks. Both are op
 times. If the second type exists, then it should be preceed by a first type chunk.
 
 With voxel face, the corresponding vertex and mesh records (in the `VRTX` and `MESH` chunks) are not stored in the file, rather
-generated on load.
+generated on load. The [M3D SDK](https://gitlab.com/bztsrc/model3d/blob/master/m3d.h) does this if `M3D_NOVOXELS` is *not*
+defined, but its algorithm is not effective, being correct is more important.
 
 #### Voxel Types
 
@@ -561,10 +566,8 @@ This is a unique chunk. If exists, it must preceed all the other Voxel Data chun
 | uint32_t | length                                              |
 | x        | variable length records, voxel type definitions     |
 
-The number of records in this chunk defines voxel data size (vp_t). It's either uint8_t or uint16_t. In theory uint32_t could
-be used as well, although that's so huge that it's unlikely to be valid.
-
-The first record is always a do skip, no voxel type. For each voxel type, there's a record:
+The number of records in this chunk defines voxel data size (vp_t). It's either uint8_t or uint16_t. There's always two implicit
+voxel types: -1 unset (or air) and -2 clear (clear to air). For each voxel type, there's a record:
 
 | Type    | Description                                              |
 |---------|----------------------------------------------------------|
@@ -576,35 +579,30 @@ The first record is always a do skip, no voxel type. For each voxel type, there'
 | sk_t    | ** skin index (only if sk_t valid) **                    |
 | x       | ** item records (only if N is greater than zero) **      |
 
-First two fields specify the voxel's look. Each fields can be zero, but not both, except for the first record (no voxel). There
-ci_t must be zero, and si_t can be zero too. If ci_t is an index to cmap, then for the first voxel type record it must select a
-black color with zero alpha (meaning the first color of the cmap must be 0). Other colors are encoded as needed. If there's a
-need for a clear-to-empty no-voxel type, then it should be referencing the same first color in the cmap, with rotation info
-being 0x40.
+First two fields specify the voxel's look. Each fields can be zero, but not both.
 
 Voxel type names are not defined, it can be any name specific to the rendering engine. The only restriction is that space ' '
 and directory separators ('/' and '\\') are not allowed in them, and those will be replaced by an underscore '\_', just as
 in every other M3D identifiers. These are usually technical names like 'minecraft:cobblestone'.
 
 If voxel name matches a material name, then that material specifies how the voxel should look like. Without a name or when the
-name does not match any material name, simply the given color is used.
+name does not match any material, simply the given color is used.
 
-In the rotation info byte, when info byte type bit is 0, then bit 6 means force placement and bits 0-5 encodes rotations as
-follows:
+In the rotation info byte, when info byte type bit is 0, then bits 0-5 encodes rotations as follows:
 
 | Bits   | Description               |
 |--------|---------------------------|
 | 0-1    | rotation around Y axis    |
 | 2-3    | rotation around Z axis    |
 | 4-5    | rotation around X axis    |
-| 6      | force placement bit       |
+| 6      | must be zero              |
 | 7      | info byte type 0          |
 
 Rotations are stored like 0 = normal, 1 = rotated 90 degree CW, 2 = rotated 180 degree, 3 = rotated 90 degree CCW. With X and Z
 rotations being 0, Y rotations mean: 0 = faces North, 1 = faces East, 2 = faces South, 3 = faces West.
 
 Rotations for colored full voxels are typically not used, but makes a lot more sense when the voxels are using materials with
-textures, or when the voxel type name describes textures or subdivision of the voxel.
+textures, or when the voxel type name describes textures or subdivision of the voxel is defined.
 
 Voxel types that look the same no matter the rotation are free to reinterpret the rotation info byte, as long as they don't
 forget to set info byte type bit to 1 (OR'd 0x80).
@@ -618,9 +616,9 @@ The subdivision divides voxels 2 x 2 x 2, thus giving 8 partitions. These are nu
 Northeast, 2 = bottom Southwest, 3 = bottom Southeast, 4 = top Northwest, 5 = top Northeast, 6 = top Southwest, 7 = top Southeast.
 Each bit in the subdivision info byte indicates if one partition is missing (0 = exists, 1 = missing). For example a slab
 would have 0xF0 here, and a stair 0x30. When rotation info is used, then only partitions with gravity to North is used, and voxels
-are rotated. If the bottom part is entirely missing (0x0F) and rotation info byte type being 0, that subdivision is handled
+are rotated. If the bottom part is entirely missing (0x0F) and rotation info byte type is set, that subdivision is handled
 differently: here the upper bits encode a 0 - 15 gradial voxel height from the bottom. Therefore 0xFF and 0 both means the full
-voxel. To encode an upper half voxel, you can use a 0xF0 rotated around the X axis 180 degree.
+voxel. To encode an upper half voxel, don't set the info byte type bit.
 
 The number of items field is typically zero. If it's not zero, then the record contains that many sub-records:
 
@@ -673,38 +671,29 @@ from the others' pY, or adding sY if pY is negative. If alternate block group is
 more block with that same alternate block group id. Blocks in the same group must have uncertainty values sum up to 255. When
 loaded, exactly one block of the same alternate block group is loaded.
 
-After the chunk header, comes the voxel data, describing sY \* sZ \* sX voxels. This is an RLE compressed chunk, with a
-special use material record type. Positive record magic value means uncompressed data, negative means compression.
+After the chunk header, comes the voxel data, describing sY \* sZ \* sX voxels. This is an RLE compressed data.
 
-| Type    | Description                                      |
-|---------|--------------------------------------------------|
-| int8_t  | magic 0, use material                            |
-| si_t    | offset to the string table, name of the material |
+| Type         | Description                    |
+|--------------|--------------------------------|
+| uint8_t      | N, uncompressed if bit 7 unset |
+| (n+1) * vp_t | N+1 times voxel pixel          |
 
-The magic 0 encodes the material. 0 offset means no material, revert to voxel colors. When material contains a texture, it
-should be divided into 3x3 parts where the first row is top side, front side, right side; second row is bottom side, back side,
-left side. This is only to override the selected voxel type. Normally rendering engines should use the color and voxel type
-name to determine what textures to use and how to render the voxel.
+| Type         | Description                    |
+|--------------|--------------------------------|
+| uint8_t      | N, compressed if bit 7 set     |
+| vp_t         | one voxel pixel                |
 
-| Type     | Description              |
-|----------|--------------------------|
-| int8_t   | N, uncompressed if N > 0 |
-| n * vp_t | N times voxel pixel      |
-
-| Type     | Description              |
-|----------|--------------------------|
-| int8_t   | N, compressed if N < 0   |
-| vp_t     | one voxel pixel          |
-
-For the RLE compressed records, the voxel should be -N times repeated. Each voxel (vp_t) is represented either as an uint8_t
-or an uint16_t, depending how many voxel types are defined by the preceeding voxel types chunk (uint32_t possible, but unlikely).
+The repeat number (N) is (record magic & 0x7F). If record magic bit 7 is not set, then N+1 vp_t follows. If bit 7 is set, then
+only one vp_t follows, which must be repeated N+1 times. Each voxel (vp_t) is represented either as an uint8_t or an uint16_t,
+depending how many voxel types are defined by the preceeding voxel types chunk. If there's less than 254, then uint8_t should
+be used and this is specified in the model header's flags.
 
 Voxels are stored in Y, Z, X order, in a right-handed coordinate system, meaning Y means the horizontal layer from bottom to
 top, Z is the depth and X is the width. The lowest layer (which is probably the ground level) is stored first, then the layer
-above that. +Y is up, +Z is towards the viewer, and +X is on the right. The voxel not set values are encoded as 0, but might
-have the force placement bit set. Without that, empty voxels should be skipped, and original voxel in the world kept. When
-force placement bit is set, then the voxel in the world must be cleared to empty. Non-empty voxels in the chunks always override
-world voxels upon load.
+above that. Within a layer, the row farest away stored first, and within a row the voxel on the left. +Y is up, +Z is towards the
+viewer, and +X is on the right. The voxel not set values are encoded as -1, and clear to empty as -2. Empty (unset) voxels
+should be skipped, and original voxel in the world kept. With clear, then the voxel in the world must be cleared to empty.
+Non-empty voxels in the chunks always override world voxels upon load.
 
 ### Mathematical Shapes
 

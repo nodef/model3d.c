@@ -111,6 +111,10 @@ m3d={
         var vc_s,vi_s,si_s,ci_s,ti_s,sk_s,i,j,n,m,nv=0,nm=false,ma,l,c,cm=[],v=[],f=[];
         if(m3d.ba2str(b,0,4)!="3DMO")return;
         b=b.slice(8);
+        if(m3d.ba2str(b,0,4)=="PRVW"){
+            l=m3d.ba2uint32(b.slice(4,8));
+            b=b.slice(l);
+        }
         if(m3d.ba2str(b,0,4)!="HEAD"){
             try{b=pako.inflate(b).buffer;}catch(e){console.log("Unable to uncompress",e);return;}
             if(m3d.ba2str(b,0,4)!="HEAD")return;

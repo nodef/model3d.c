@@ -40,12 +40,14 @@ float arg_scale = 0.0, arg_framedelay = 1.0;
 char *arg_name=NULL, *arg_license=NULL, *arg_author=NULL, *arg_comment=NULL, *errstr = NULL, arg_rot[32];
 int zip = 1, ascii = 0, doinline = 0, storeinline = 0, doextract = 0, doworld = 1, matlib = 0, quality = -1, dump = 0;
 int right = 0, norm = 1, domesh = 0, withoutnorm = 0, withoutuv = 0, verbose = 0, ground = 0, flip = 0, notourobj = 0;
+int forcevoxpal = 0;
 
 #define M3D_IMPLEMENTATION
 #define M3D_EXPORTER
 #define M3D_ASCII
 #define M3D_LOG(x) do{if(verbose>1)printf("  %s\n",x);}while(0)
 #define M3D_VERTEXTYPE
+#define M3D_NOVOXELS
 #include <m3d.h>
 
 /* vertex types */
@@ -60,6 +62,9 @@ m3dm_t *material = NULL;
 
 uint32_t numinlined = 0;
 m3di_t *inlined = NULL;
+
+/* specific voxel palette */
+m3d_t *voxpal = NULL;
 
 /*** matrix helpers ***/
 /* print an assimp matrix */
@@ -226,6 +231,8 @@ static m3dv_t *_assimp_addspace(m3dv_t *vrtx, uint32_t *numvrtx, struct aiMatrix
 #include "step.h"
 /* include OBJ with NURBS related code */
 #include "objnurbs.h"
+/* Voxel image format importers */
+#include "voxel.h"
 
 /**
  * External asset reader for the readfile callback. Also used to load the model itself
@@ -233,8 +240,9 @@ static m3dv_t *_assimp_addspace(m3dv_t *vrtx, uint32_t *numvrtx, struct aiMatrix
 unsigned char *readfile(char *fn, unsigned int *size)
 {
     FILE *f;
-    unsigned char *ret = NULL;
+    unsigned char *ret = NULL, *buff = NULL;
     char *in, *p;
+    int i, j;
 
     *size = 0;
     f = fopen(fn, "rb");
@@ -245,6 +253,19 @@ unsigned char *readfile(char *fn, unsigned int *size)
         ret = (unsigned char*)malloc(*size + 1);
         if(ret) {
             fread(ret, *size, 1, f);
+            /* if it's gzip compressed, uncompress it first */
+            if(ret[0] == 0x1f && ret[1] == 0x8b) {
+                /* skip over gzip header */
+                buff = ret + 3;
+                i = *buff++; buff += 6;
+                if(i & 4) { j = *buff++; j += (*buff++ << 8); buff += j; }
+                if(i & 8) { while(*buff++ != 0); }
+                if(i & 16) { while(*buff++ != 0); }
+                if(i & 2) buff += 2;
+                *size -= (int)(buff - ret);
+                buff = (uint8_t*)_m3dstbi_zlib_decode_malloc_guesssize_headerflag((const char*)buff, *size, 4096, &i, 0);
+                if(buff) { free(ret); ret = buff; buff = NULL; *size = (unsigned int)i; }
+            }
             ret[*size] = 0;
         } else
             *size = 0;
@@ -359,7 +380,7 @@ M3D_FLOAT bcube(m3d_t *m3d, int type, M3D_FLOAT *min_x, M3D_FLOAT *max_x, M3D_FL
     if(ma_y > scale) scale = ma_y;
     if(mi_z > scale) scale = mi_z;
     if(ma_z > scale) scale = ma_z;
-    if(scale == (M3D_FLOAT)0.0) scale = (M3D_FLOAT)1.0;
+    if(scale == (M3D_FLOAT)0.0 || !m3d->numvertex) scale = (M3D_FLOAT)1.0;
     return scale;
 }
 
@@ -377,8 +398,11 @@ void markvertices(m3d_t *m3d)
 
     if(m3d->face)
         for(k = 0; k < m3d->numface; k++) {
-            for(j = 0; j < 3; j++)
+            for(j = 0; j < 3; j++) {
+                if(m3d->face[k].vertex[j] >= m3d->numvertex) { fprintf(stderr, "m3dconv: invalid vertex index in mesh\n"); exit(1); }
+                if(m3d->face[k].texcoord[j] != M3D_UNDEF && m3d->face[k].texcoord[j] >= m3d->numvertex) { fprintf(stderr, "m3dconv: invalid UV index in mesh\n"); exit(1); }
                 m3d->vertex[m3d->face[k].vertex[j]].type = VT_WORLD;
+            }
         }
 
     if(m3d->shape)
@@ -389,8 +413,14 @@ void markvertices(m3d_t *m3d)
                 cd = &m3d_commandtypes[m3d->shape[i].cmd[j].type];
                 for(k = n = 0, l = cd->p; k < l; k++) {
                     switch(cd->a[((k - n) % (cd->p - n)) + n]) {
-                        case m3dcp_vi_t: m3d->vertex[m3d->shape[i].cmd[j].arg[k]].type = VT_WORLD; break;
-                        case m3dcp_qi_t: m3d->vertex[m3d->shape[i].cmd[j].arg[k]].type = VT_QUATERN; break;
+                        case m3dcp_vi_t:
+                            if(m3d->shape[i].cmd[j].arg[k] >= m3d->numvertex) { fprintf(stderr, "m3dconv: invalid vertex index in shape\n"); exit(1); }
+                            m3d->vertex[m3d->shape[i].cmd[j].arg[k]].type = VT_WORLD;
+                        break;
+                        case m3dcp_qi_t:
+                            if(m3d->shape[i].cmd[j].arg[k] >= m3d->numvertex) { fprintf(stderr, "m3dconv: invalid vertex index in shape\n"); exit(1); }
+                            m3d->vertex[m3d->shape[i].cmd[j].arg[k]].type = VT_QUATERN;
+                        break;
                         case m3dcp_va_t: n = k + 1; l += (m3d->shape[i].cmd[j].arg[k] - 1) * (cd->p - k - 1); break;
                     }
                 }
@@ -398,6 +428,7 @@ void markvertices(m3d_t *m3d)
 
     if(m3d->bone)
         for(k = 0; k < m3d->numbone; k++) {
+            if(m3d->bone[k].pos >= m3d->numvertex || m3d->bone[k].ori >= m3d->numvertex) { fprintf(stderr, "m3dconv: invalid vertex index in bone\n"); exit(1); }
             m3d->vertex[m3d->bone[k].pos].type = m3d->bone[k].parent != -1U ? VT_RELATIVE : VT_WORLD;
             m3d->vertex[m3d->bone[k].ori].type = VT_QUATERN;
         }
@@ -406,6 +437,9 @@ void markvertices(m3d_t *m3d)
         for(k = 0; k < m3d->numaction; k++)
             for(j = 0; j < m3d->action[k].numframe; j++)
                 for(i = 0; i < m3d->action[k].frame[j].numtransform; i++) {
+                    if(m3d->action[k].frame[j].transform[i].pos >= m3d->numvertex || m3d->action[k].frame[j].transform[i].ori >= m3d->numvertex) {
+                        fprintf(stderr, "m3dconv: invalid vertex index in bone\n"); exit(1);
+                    }
                     m3d->vertex[m3d->action[k].frame[j].transform[i].pos].type =
                         m3d->bone[m3d->action[k].frame[j].transform[i].boneid].parent != -1U ? VT_RELATIVE : VT_WORLD;
                     m3d->vertex[m3d->action[k].frame[j].transform[i].ori].type = VT_QUATERN;
@@ -413,12 +447,15 @@ void markvertices(m3d_t *m3d)
 
     if(m3d->flags & M3D_FLG_GENNORM)
         for(k = 0; k < m3d->numface; k++) {
-            for(j = 0; j < 3; j++)
+            for(j = 0; j < 3; j++) {
+                if(m3d->face[k].normal[j] >= m3d->numvertex) { fprintf(stderr, "m3dconv: invalid normal index in mesh\n"); exit(1); }
                 m3d->vertex[m3d->face[k].normal[j]].type = VT_NORMAL;
+            }
         }
     else {
         for(k = 0; k < m3d->numface; k++) {
             for(j = 0; j < 3; j++) {
+                if(m3d->face[k].normal[j] >= m3d->numvertex) { fprintf(stderr, "m3dconv: invalid normal index in mesh\n"); exit(1); }
                 if(m3d->vertex[m3d->face[k].normal[j]].type == VT_NORMAL) continue;
                 if(m3d->vertex[m3d->face[k].normal[j]].type != 127) {
                     i = m3d->numvertex++;
@@ -449,10 +486,10 @@ void usage()
            "    [-g|-G] [-w] [-C] [-N] [-U] [-M] [-F] [-f <delay>] [-s <size>] [-n <name>]\n"
            "    [-l <license>] [-a <author>] [-c <comment>] [-v|-vv] <in> <out.m3d>\n"
            "./m3dconv -m [-u|-A] [-i] [-n <name>] [-l <license>] [-a <author>]\n"
-           "    [-c <comment>] <in1.m3d> [<in2.m3d> ...] <out.m3d>\n"
-           "./m3dconv [-d|-dd|-ddd|-D] <in.m3d>\n\n"
-           " -0:    use  8 bit coordinate precision (int8_t 1/256, default)\n");
-    printf(" -1:    use 16 bit coordinate precision (int16_t 1/65536)\n"
+           "    [-c <comment>] [[-p|-P] <pal>] <in1.m3d> [<in2.m3d> ...] <out.m3d>\n"
+           "./m3dconv [-d|-dd|-ddd|-D] <in.m3d>\n\n");
+    printf(" -0:    use  8 bit coordinate precision (int8_t 1/256, default)\n"
+           " -1:    use 16 bit coordinate precision (int16_t 1/65536)\n"
            " -2:    use 32 bit coordinate precision (float, default for NURBS)\n"
            " -3:    use 64 bit coordinate precision (double)\n"
            " -u:    save uncompressed binary model\n"
@@ -486,6 +523,8 @@ void usage()
            " -v:    verbose\n"
            " -d:    dump contents of a M3D file\n"
            " -D:    dump the m3d_t in-memory structure\n"
+           " -p:    use voxel palette\n"
+           " -P:    force voxel palette\n"
            " in:    input file(s), any format that assimp can handle\n"
            " out:   output M3D filename\n\n");
     exit(0);
@@ -521,6 +560,12 @@ int main(int argc, char **argv)
                 case 'c': if(++i>=argc) { usage(); } arg_comment = argv[i]; continue;
                 case 's': if(++i>=argc) { usage(); } arg_scale = atof(argv[i]); continue;
                 case 'f': if(++i>=argc) { usage(); } arg_framedelay = atof(argv[i]); continue;
+                case 'p': case 'P':
+                    forcevoxpal = argv[i][1] == 'P';
+                    if(++i>=argc || voxpal) { usage(); }
+                    data = readfile(argv[i], &orig);
+                    if(data && orig) voxpal = m3d_load(data, NULL, NULL, NULL);
+                continue;
                 default:
                     for(j=1;argv[i][j];j++) {
                         switch(argv[i][j]) {
@@ -610,6 +655,22 @@ int main(int argc, char **argv)
                     if(verbose > 1) printf("  STEP model\n");
                     /* if it's a STEP file */
                     m3d = step_load((char*)data);
+                } else if(!memcmp(data + 3, "Schematic", 9)) {
+                    if(verbose > 1) printf("  Minecraft Schematic\n");
+                    /* Minecraft NBT file */
+                    m3d = schem_load(data, orig);
+                } else if(!memcmp(data, "VOX ", 4)) {
+                    if(verbose > 1) printf("  Magicavoxel\n");
+                    /* Magicavoxel VOX file */
+                    m3d = vox_load(data, orig);
+                } else if(!memcmp(data, "#binvox", 7)) {
+                    if(verbose > 1) printf("  binvox\n");
+                    /* BINVOX file */
+                    m3d = binvox_load(data, orig);
+                } else if(!memcmp(data, "\001\001\000\000", 4)) {
+                    if(verbose > 1) printf("  Qubicle\n");
+                    /* Qubicle QB file */
+                    m3d = qb_load(data, orig);
                 } else {
                     /* detect Wavefront OBJ */
                     for(k = 0, i = 0; *data && k < 256; k++) {
@@ -642,8 +703,8 @@ int main(int argc, char **argv)
                     printf("Imported in %ld.%06ld sec\n", tvd.tv_sec, tvd.tv_usec);
 #endif
                     /* do a lot of funcky post-processing stuff with the model */
-                    if(verbose) printf("Got model numvertex %d numface %d numshape %d\n",
-                        m3d->numvertex, m3d->numface, m3d->numshape);
+                    if(verbose) printf("Got model numvertex %d numface %d numshape %d numvoxtype %d numvoxel %d\n",
+                        m3d->numvertex, m3d->numface, m3d->numshape, m3d->numvoxtype, m3d->numvoxel);
                     /* if we have to rotate the model */
                     if(rot) {
                         if(verbose) printf("  Rotating model (%s)\n", arg_rot);
@@ -758,7 +819,7 @@ int main(int argc, char **argv)
                     scale = bcube(m3d, VT_WORLD, &min_x, &max_x, &min_y, &max_y, &min_z, &max_z);
                     if(norm) {
                         if(scale == 0.0f) scale = 1.0f;
-                        if(verbose) printf("  Normalizing model\n");
+                        if(verbose) printf("  Normalizing model %f\n", scale);
                         for(k = 0; k < m3d->numvertex; k++) {
                             if(m3d->vertex[k].type != VT_WORLD) continue;
                             m3d->vertex[k].x /= scale;
@@ -910,7 +971,12 @@ savem3d:            if(dump >= 99) {
         }
     }
     /* clean up */
-    if(m3d) m3d_free(m3d);
+    if(m3d) {
+        if(voxpal && voxpal->voxtype == m3d->voxtype)
+            voxpal->voxtype = NULL;
+        m3d_free(m3d);
+    }
+    if(voxpal) m3d_free(voxpal);
     if(data) free(data);
     if(out) free(out);
     if(inlined) free(inlined);

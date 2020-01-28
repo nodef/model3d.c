@@ -503,9 +503,72 @@ std::vector<m3df_t> modelface = myModel->getFace();
 
 The order of the triangle edges is always counter-clockwise, according to the right-hand rule.
 
-Voxel images are automatically converted to triangle mesh on load, unless `M3D_NOVOXELS` is defined. This default is ideal
-for simple renderers and one model viewers. To take advantage of all the options M3D offers for voxel images, in a game engine
-you should convert the voxels into cubes yourself.
+You can access voxel data the same way as other arrays; but this is usually not needed as voxel images are automatically
+converted to triangle mesh on load, unless `M3D_NOVOXELS` is defined. This default is ideal for simple renderers and one
+model viewers. To take advantage of all the options M3D offers for voxel images, in a game engine for example, you should
+convert the voxels into cubes yourself.
+
+For that, you can query the voxel types (or voxel palette) like this:
+
+`m3dvt_t` / `m3d_voxeltype_t`:
+
+| Type          | Name       | Desciprition                         |
+|---------------|------------|--------------------------------------|
+| char*         | name       | an optional name for the voxel type  |
+| uint32_t      | color      | diffuse color if there's no material |
+| uint32_t      | materialid | material index `myModel->material`   |
+| uint32_t      | skinid     | skin index `myModel->skin`           |
+
+```c
+/* C */
+for(i = 0; i < myModel->numvoxtype; i++) {
+    printf("%d color #%08x name '%s'", i, myModel->voxtype[i].color, myModel->voxtype[i].name);
+    if(myModel->voxtype[i].materialid != -1U)
+        printf("materialid %d ", myModel->voxtype[i].materialid);
+    if(myModel->voxtype[i].skinid != -1U)
+        printf("skinid %d ", myModel->voxtype[i].skinid);
+    printf("\n");
+}
+
+/* C++ */
+std::vector<m3dvt_t> modelvoxeltypes = myModel->getVoxelTypes();
+std::string first_voxeltype_name =     myModel->getVoxelTypeName(0);
+```
+
+Voxel data are groupped into blocks (or layers, however the name "layer" can be confusing here as that may also refer to the
+vertical levels. We'll stick to the name "block" for now). Each block has it's own 3D position and size, and an array of voxel
+type indices to fill up that area with. Index of -1 (0xFFFF or `M3D_VOXUNDEF`) means voxel is empty (air, not set etc.), and -2
+(0xFFFE or `M3D_VOXCLEAR`) means clear to empty. When blocks overlap, and the new block has a -1, then the original voxel should
+be kept. With -2 the world's voxel must be replaced by -1 (hence this called clear to empty).
+
+`m3dvx_t` / `m3d_voxel_t`:
+
+| Type          | Name       | Desciprition                          |
+|---------------|------------|---------------------------------------|
+| char*         | name       | an optional name of the block / layer |
+| int32_t       | x, y, z    | position of the block                 |
+| uint32_t      | w, h, d    | block size (width, height, depth)     |
+| uint16_t[whd] | data       | voxel type indices `myModel->voxtype` |
+
+```c
+/* C */
+for(i = 0; i < myModel->numvoxel; i++) {
+    printf("%d name '%s' x %d y %d z %d w %d h %d d %d\n", i, myModel->voxel[i].name,
+        myModel->voxel[i].x, myModel->voxel[i].y, myModel->voxel[i].z,
+        myModel->voxel[i].w, myModel->voxel[i].h, myModel->voxel[i].d);
+    j = 0;
+    for(y = 0; y < sy; y++)                                             /* from bottom to top */
+        for(z = 0; z < sz; z++)                                         /* from far to close */
+            for(x = 0; x < sx; x++)                                     /* from left to right */
+                printf(" %d", myModel->voxel[i].data[j++]);
+    printf("\n");
+}
+
+/* C++ */
+std::vector<m3dvx_t> modelvoxelblocks =       myModel->getVoxelBlocks();
+std::string first_voxelblock_name =           myModel->getVoxelBlockName(0);
+std::vector<uint16_t> first_voxelblock_data = myModel->getVoxelBlockData(0);
+```
 
 #### Alternative to Mesh
 
@@ -1198,43 +1261,3 @@ the exporter will return a zero terminated, UTF-8 string instead of a binary bit
 not important, because it stores coordinates as strings. Also `M3D_EXP_NOZLIB` and `M3D_EXP_INLINE` has no effect, because
 a zero terminated string can't have binary blobs.
 
-Error Reporting
----------------
-
-The functions may return `NULL`, which in general means memory allocation error. Otherwise the `m3d_t.errcode` field contains the
-last integer error code, and enumerates as:
-
-| Error Code         | Description                                       |
-|--------------------|---------------------------------------------------|
-| M3D_SUCCESS        | operation was successful                          |
-| M3D_ERR_ALLOC      | memory allocation error                           |
-| M3D_ERR_BADFILE    | malformed text file (ASCII import only)           |
-| M3D_ERR_UNIMPL     | unimplemented interpreter (procedural surface)    |
-| M3D_ERR_UNKPROP    | unknown material property record                  |
-| M3D_ERR_UNKMESH    | unknown mesh record (only triangles supported)    |
-| M3D_ERR_UNKIMG     | unknown image format (PNG only)                   |
-| M3D_ERR_UNKFRAME   | unknown action or frame or missing bones          |
-| M3D_ERR_UNKCMD     | unknown shape command record                      |
-| M3D_ERR_TRUNC      | either the precision or number of bones truncated |
-| M3D_ERR_CMAP       | too many or no chunk of this kind                 |
-| M3D_ERR_TMAP       | too many or no chunk of this kind                 |
-| M3D_ERR_VRTS       | too many or no chunk of this kind                 |
-| M3D_ERR_BONE       | too many or no chunk of this kind                 |
-| M3D_ERR_MTRL       | too many or no chunk of this kind                 |
-| M3D_ERR_SHPE       | too many or no chunk of this kind                 |
-| M3D_ERR_VOXT       | too many or no chunk of this kind                 |
-
-The importer tries to load as much as possible. Not all errors are fatal; for example if a material property can't be read, the
-importer will continue parsing with other chunks. Therefore `m3d_t.errcode` contains only the very last error code. Non fatal
-errors have smaller codes than -65. There's a `M3D_ERR_ISFATAL(x)` macro to tell you if an error was fatal or not.
-
-The file format can store points, lines, triangles, quads and other polygons up to 15 sides. The importer and exporter however
-only supports triangle meshes for now, and it will return `M3D_ERR_UNKMESH` for other polygons.
-
-If a model has procedural surface, then you have to bind a face script interpreter to the library. Without one, `M3D_ERR_UNIMPL`
-will be returned.
-
-If a model has procedural texture, and you haven't bound a texture script interpreter, then `M3D_ERR_UNKIMG` will be returned.
-
-If the model can't be loaded with proper precision (like it has double coordinates but the loader was compiled with floats, or
-there are more bones per vertex records in skin definition than what's configured), then `M3D_ERR_TRUNC` will be set.
