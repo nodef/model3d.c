@@ -203,6 +203,7 @@ m3d_t *step_geom(unsigned int id, unsigned int type, _unused struct aiMatrix4x4 
         step_dump(type, 0, 0);
         step_dump(id, 0, 6);
         printf("\n");
+        fprintf(stderr,"m3dconv: parsing STEP geometry is under development.\n");
 /*
         if(ST_TYPE(lines[id][1]) == ST_FUNC) {
             switch(lines[id][1]) {

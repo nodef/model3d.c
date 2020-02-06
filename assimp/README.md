@@ -6,7 +6,7 @@ No need to patch Assimp with these files, they are already included.
 
 This documentation details the specifics how an [in-memory model](https://gitlab.com/bztsrc/model3d/blob/master/docs/usage.md) is
 mapped into Assimp structures. The [SDK](https://gitlab.com/bztsrc/model3d/blob/master/m3d.h)'s read file callback was implemented
-using Assimp's IOSystem, but because Assimp core developers are unfamiliar with the C++ thread_local keyword it has been removed.
+using Assimp's IOSystem, but because Assimp core developers are unfamiliar with the C++ thread_local keyword it had to be removed.
 
 Static Model
 ------------
@@ -104,6 +104,11 @@ CAD Models (with NURBS)
 -----------------------
 
 Not supported by Assimp, use the native M3D SDK if you need this feature.
+
+Voxel Models
+------------
+
+Not supported by Assimp, however the M3D SDK post-process filter will convert voxel images into triangle meshes automatically.
 
 Differences in Assimp's and M3D's Philosophy
 --------------------------------------------

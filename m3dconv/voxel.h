@@ -231,8 +231,8 @@ m3d_t *vox_load(unsigned char *data, int size)
         } else
         if(!memcmp(s, "XYZI", 4)) {
             m3d->numvoxel++;
-            siz = *((uint32_t*)(s + 4)) / 4;
-            s += 12;
+            siz = (*((uint32_t*)(s + 4)) / 4) - 1;
+            s += 16;
             for(i = 0; i < siz; i++, s += 4) {
                 if(s[3]) {
                     if(s[0] < min_x) min_x = s[0];
@@ -275,8 +275,8 @@ m3d_t *vox_load(unsigned char *data, int size)
     /* read in the layers */
     for(j = 0, s = data + 20; s < e; s++) {
         if(!memcmp(s, "XYZI", 4)) {
-            siz = *((uint32_t*)(s + 4)) / 4;
-            s += 12; d = s;
+            siz = (*((uint32_t*)(s + 4)) / 4) - 1;
+            s += 16; d = s;
             mi_x = mi_y = mi_z = 255; ma_x = ma_y = ma_z = 0;
             for(i = 0; i < siz; i++, s += 4)
                 if(s[3]) {

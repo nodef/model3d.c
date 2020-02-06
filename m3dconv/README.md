@@ -11,11 +11,11 @@ your application you deal with a simple, truly uniform 3D model structure that h
 ```
 Model 3D Converter by bzt Copyright (C) 2019 MIT license
 
-./m3dconv [-0|-1|-2|-3] [-u|-A] [-i|-e] [-x|-X] [-y|-Y] [-z|-Y] [-R] [-r]
-    [-g|-G] [-w] [-C] [-N] [-U] [-M] [-F] [-f <delay>] [-s <size>] [-n <name>]
-    [-l <license>] [-a <author>] [-c <comment>] [-v|-vv] <in> <out.m3d>
+./m3dconv [-0|-1|-2|-3] [-u|-A] [-i|-e] [-t <n>] [-x|-X] [-y|-Y] [-z|-Y] [-R]
+    [-r] [-g|-G] [-w] [-C] [-N] [-U] [-M] [-F] [-f <delay>] [-s <size>]
+    [-n <name>] [-l <lic>] [-a <author>] [-c <comment>] [-v|-vv] <in> <out.m3d>
 ./m3dconv -m [-u|-A] [-i] [-n <name>] [-l <license>] [-a <author>]
-    [-c <comment>] <in1.m3d> [<in2.m3d> ...] <out.m3d>
+    [-c <comment>] [[-p|-P] <pal>] <in1.m3d> [<in2.m3d> ...] <out.m3d>
 ./m3dconv [-d|-dd|-ddd|-D] <in.m3d>
 
  -0:    use  8 bit coordinate precision (int8_t 1/256, default)
@@ -26,6 +26,7 @@ Model 3D Converter by bzt Copyright (C) 2019 MIT license
  -A:    save in ASCII format
  -i:    inline assets (like textures)
  -e:    extract inlined assets
+ -t:    triangulate shapes and voxels
  -x:    rotate model +90 degrees clock-wise around its X axis in place
  -X:    rotate model +90 degrees clock-wise around the X axis
  -y:    rotate model +90 degrees clock-wise around its Y axis in place
@@ -53,6 +54,8 @@ Model 3D Converter by bzt Copyright (C) 2019 MIT license
  -v:    verbose
  -d:    dump contents of a M3D file
  -D:    dump the m3d_t in-memory structure
+ -p:    use voxel palette
+ -P:    force voxel palette
  in:    input file(s), any format that assimp can handle
  out:   output M3D filename
 ```
@@ -123,6 +126,19 @@ fill up the unit cube. This is calculated automatically by the converter. If you
 the `-C` command line flag, but this is for debugging only. Never use unnormalized models. If you are not satisfied how the
 converter scales the model, scale it yourself manually before you convert it. This option also influences the quality setting,
 as only normalized coordinates can be saved storage efficiently.
+
+### Converting Parameterized Shapes and Voxel Images
+
+By default if the input format supports these, then they will be converted into M3D keeping their types (surfaces like NURBS as
+shapes and voxel images as voxels). However if there's a need, you can convert them into a mesh by triangulation. That requires
+one argument, the size of the resulting triangles. That is the sampling rate in case of surfaces:
+```
+./m3dconv -t 0.001 shapes.step onlymesh.m3d
+```
+For voxel images, the argument is the size of one voxel box:
+```
+./m3dconv -t 0.1 minecraft.schem onlymesh.m3d
+```
 
 ### Converting Animations
 
@@ -208,4 +224,10 @@ microsecond precise time measurements for importing / exporting models. The thir
 distribution format creation simple, as you don't have to manually create PNG textures for inlining, however it depends on
 two additional libraries, `libpng` and `libimagequant`.
 
+
+# TODO
+
+- convert STEP geometry to M3D shape commands (step.h, step_geom)
+- shape triangulation (tri.h, tri_shapes)
+- voxel triangulation (tri.h, tri_voxels)
 

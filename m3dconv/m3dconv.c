@@ -36,10 +36,10 @@
 #endif
 
 /* command line parameters */
-float arg_scale = 0.0, arg_framedelay = 1.0;
-char *arg_name=NULL, *arg_license=NULL, *arg_author=NULL, *arg_comment=NULL, *errstr = NULL, arg_rot[32];
+float arg_scale = 0.0, arg_framedelay = 1.0, arg_tri = 0.0;
+char *arg_name=NULL, *arg_license=NULL, *arg_author=NULL, *arg_comment=NULL, *errstr = NULL, arg_rot[64];
 int zip = 1, ascii = 0, doinline = 0, storeinline = 0, doextract = 0, doworld = 1, matlib = 0, quality = -1, dump = 0;
-int right = 0, norm = 1, domesh = 0, withoutnorm = 0, withoutuv = 0, verbose = 0, ground = 0, flip = 0, notourobj = 0;
+int right = 0, norm = 1, domesh = 0, withoutnorm = 0, withoutuv = 0, verbose = 0, flip = 0, notourobj = 0;
 int forcevoxpal = 0;
 
 #define M3D_IMPLEMENTATION
@@ -225,6 +225,8 @@ static m3dv_t *_assimp_addspace(m3dv_t *vrtx, uint32_t *numvrtx, struct aiMatrix
 
 /* include M3D dump */
 #include "dump.h"
+/* include triangulation routines */
+#include "tri.h"
 /* include assimp related code */
 #include "assimp.h"
 /* include ISO-10303 related code */
@@ -385,6 +387,27 @@ M3D_FLOAT bcube(m3d_t *m3d, int type, M3D_FLOAT *min_x, M3D_FLOAT *max_x, M3D_FL
 }
 
 /**
+ * Get the bounding cube for a voxel image
+ */
+int bvox(m3d_t *m3d, int *min_x, int *max_x, int *min_y, int *max_y, int *min_z, int *max_z)
+{
+    unsigned int i;
+
+    if(!m3d->numvoxel || !m3d->voxel) return 0;
+    *min_x = *min_y = *min_z = 2147483647L;
+    *max_x = *max_y = *max_z = -2147483648L;
+    for(i = 0; i < m3d->numvoxel; i++) {
+        if((int)m3d->voxel[i].x + (int)m3d->voxel[i].w > *max_x) *max_x = m3d->voxel[i].x + (int)m3d->voxel[i].w;
+        if((int)m3d->voxel[i].x < *min_x) *min_x = m3d->voxel[i].x;
+        if((int)m3d->voxel[i].y + (int)m3d->voxel[i].h > *max_y) *max_y = m3d->voxel[i].y + (int)m3d->voxel[i].h;
+        if((int)m3d->voxel[i].y < *min_y) *min_y = m3d->voxel[i].y;
+        if((int)m3d->voxel[i].z + (int)m3d->voxel[i].d > *max_z) *max_z = m3d->voxel[i].z + (int)m3d->voxel[i].d;
+        if((int)m3d->voxel[i].z < *min_z) *min_z = m3d->voxel[i].z;
+    }
+    return 1;
+}
+
+/**
  * Mark vertices by type, this is an extra check
  */
 void markvertices(m3d_t *m3d)
@@ -482,9 +505,9 @@ void markvertices(m3d_t *m3d)
 void usage()
 {
     printf("Model 3D Converter by bzt Copyright (C) 2019 MIT license\n\n"
-           "./m3dconv [-0|-1|-2|-3] [-u|-A] [-i|-e] [-x|-X] [-y|-Y] [-z|-Y] [-R] [-r]\n"
-           "    [-g|-G] [-w] [-C] [-N] [-U] [-M] [-F] [-f <delay>] [-s <size>] [-n <name>]\n"
-           "    [-l <license>] [-a <author>] [-c <comment>] [-v|-vv] <in> <out.m3d>\n"
+           "./m3dconv [-0|-1|-2|-3] [-u|-A] [-i|-e] [-t <n>] [-x|-X] [-y|-Y] [-z|-Y] [-R]\n"
+           "    [-r] [-g|-G] [-w] [-C] [-N] [-U] [-M] [-F] [-f <delay>] [-s <size>]\n"
+           "    [-n <name>] [-l <lic>] [-a <author>] [-c <comment>] [-v|-vv] <in> <out.m3d>\n"
            "./m3dconv -m [-u|-A] [-i] [-n <name>] [-l <license>] [-a <author>]\n"
            "    [-c <comment>] [[-p|-P] <pal>] <in1.m3d> [<in2.m3d> ...] <out.m3d>\n"
            "./m3dconv [-d|-dd|-ddd|-D] <in.m3d>\n\n");
@@ -496,17 +519,18 @@ void usage()
            " -A:    save in ASCII format\n"
            " -i:    inline assets (like textures)\n"
            " -e:    extract inlined assets\n"
-           " -x:    rotate model +90 degrees clock-wise around its X axis in place\n"
-           " -X:    rotate model +90 degrees clock-wise around the X axis\n");
-    printf(" -y:    rotate model +90 degrees clock-wise around its Y axis in place\n"
+           " -t:    triangulate shapes and voxels\n"
+           " -x:    rotate model +90 degrees clock-wise around its X axis in place\n");
+    printf(" -X:    rotate model +90 degrees clock-wise around the X axis\n"
+           " -y:    rotate model +90 degrees clock-wise around its Y axis in place\n"
            " -Y:    rotate model +90 degrees clock-wise around the Y axis\n"
            " -z:    rotate model +90 degrees clock-wise around its Z axis in place\n"
            " -Z:    rotate model +90 degrees clock-wise around the Z axis\n"
            " -R:    mirror coordinates on Z axis\n"
            " -r:    convert to right-handed coordinate system\n"
-           " -g:    move model to ground (only positive Y, and centered X, Z)\n"
-           " -G:    move model global, to absolute center\n");
-    printf(" -w:    don't use world transformation\n"
+           " -g:    move model to ground (only positive Y, and centered X, Z)\n");
+    printf(" -G:    move model global, to absolute center\n"
+           " -w:    don't use world transformation\n"
            " -C:    don't normalize coordinates (only for debug purposes)\n"
            " -N:    don't save normal vectors\n"
            " -U:    don't save texture UV coordinates\n"
@@ -515,10 +539,10 @@ void usage()
            " -M:    export mesh only, no skeleton or animation\n"
            " -s:    set model's size in SI meters (float)\n"
            " -n:    set model's name\n"
-           " -l:    set model's license string (\"MIT\", \"CC-0\", \"GPL\" etc.)\n"
-           " -a:    set author's name, contact (email address or git repo etc.)\n"
-           " -c:    set comment on model\n");
-    printf(" -m:    create material library\n"
+           " -l:    set model's license string (\"MIT\", \"CC-0\", \"GPL\" etc.)\n");
+    printf(" -a:    set author's name, contact (email address or git repo etc.)\n"
+           " -c:    set comment on model\n"
+           " -m:    create material library\n"
            " -O:    use Assimp's OBJ loader (does not support NURBS)\n"
            " -v:    verbose\n"
            " -d:    dump contents of a M3D file\n"
@@ -538,11 +562,12 @@ int main(int argc, char **argv)
     unsigned char *data = NULL, *out = NULL;
     char *infile = NULL, *outfile = NULL;
     unsigned int orig, size, k, n;
-    int i, j, rot = 0, ret = 0;
+    int i, j, l, rot = 0, ret = 0, mi_x, ma_x, mi_y, ma_y, mi_z, ma_z, x, y, z, sx, sy, sz;
     long int ratio;
     FILE *f;
     m3d_t *m3d = NULL;
     M3D_FLOAT scale, t, min_x, max_x, min_y, max_y, min_z, max_z;
+    M3D_VOXEL *vox = NULL;
     m3dv_t *normal = NULL, *v0, *v1, *v2, va, vb;
 #ifdef PROFILING
     struct timeval tv0, tv1, tvd;
@@ -559,6 +584,7 @@ int main(int argc, char **argv)
                 case 'a': if(++i>=argc) { usage(); } arg_author = argv[i]; continue;
                 case 'c': if(++i>=argc) { usage(); } arg_comment = argv[i]; continue;
                 case 's': if(++i>=argc) { usage(); } arg_scale = atof(argv[i]); continue;
+                case 't': if(++i>=argc) { usage(); } arg_tri = atof(argv[i]); continue;
                 case 'f': if(++i>=argc) { usage(); } arg_framedelay = atof(argv[i]); continue;
                 case 'p': case 'P':
                     forcevoxpal = argv[i][1] == 'P';
@@ -572,8 +598,6 @@ int main(int argc, char **argv)
                             case 'd': dump++; break;
                             case 'D': dump = 99; break;
                             case 'r': right = 1; break;
-                            case 'g': ground = 1; break;
-                            case 'G': ground = 2; break;
                             case 'C': norm = 0; break;
                             case 'u': zip = 0; break;
                             case 'm': matlib = 1; break;
@@ -587,6 +611,8 @@ int main(int argc, char **argv)
                             case 'w': doworld = 0; break;
                             case 'F': flip = 1; break;
                             case 'O': notourobj = 1; break;
+                            case 'g':
+                            case 'G':
                             case 'R':
                             case 'x':
                             case 'X':
@@ -705,16 +731,37 @@ int main(int argc, char **argv)
                     /* do a lot of funcky post-processing stuff with the model */
                     if(verbose) printf("Got model numvertex %d numface %d numshape %d numvoxtype %d numvoxel %d\n",
                         m3d->numvertex, m3d->numface, m3d->numshape, m3d->numvoxtype, m3d->numvoxel);
-                    /* if we have to rotate the model */
+                    /* if we need to triangulate the model */
+                    if(arg_tri > 0.0) {
+                        if(verbose) printf("  Triangulating model (sampling %f)\n", arg_tri);
+                        if(m3d->numshape) tri_shapes(arg_tri, m3d);
+                        if(m3d->numvoxel) tri_voxels(arg_tri, m3d);
+                    }
+                    /* if we have to rotate or move the model */
                     if(rot) {
-                        if(verbose) printf("  Rotating model (%s)\n", arg_rot);
                         for(j = 0; j < rot; j++) {
+                            if(verbose) {
+                                switch(arg_rot[j]) {
+                                    case 'g': printf("  Move model to ground\n"); break;
+                                    case 'G': printf("  Move model globally centered\n"); break;
+                                    case 'R': printf("  Make model right-handed\n"); break;
+                                    default:  printf("  Rotating model (%c)\n", arg_rot[j]); break;
+                                }
+                            }
                             bcube(m3d, 0, &min_x, &max_x, &min_y, &max_y, &min_z, &max_z);
                             max_x -= min_x; max_x /= 2; max_x += min_x;
                             max_y -= min_y; max_y /= 2; max_y += min_y;
                             max_z -= min_z; max_z /= 2; max_z += min_z;
                             for(k = 0; k < m3d->numvertex; k++) {
                                 switch(arg_rot[j]) {
+                                    case 'g':
+                                    case 'G':
+                                        if(m3d->vertex[k].type == VT_WORLD) {
+                                            m3d->vertex[k].x -= max_x;
+                                            m3d->vertex[k].y -= arg_rot[j] == 'g' ? min_y : max_y;
+                                            m3d->vertex[k].z -= max_z;
+                                        }
+                                    break;
                                     case 'R':
                                         m3d->vertex[k].z = -m3d->vertex[k].z;
                                     break;
@@ -750,21 +797,69 @@ int main(int argc, char **argv)
                                     break;
                                 }
                             }
-                        }
-                    }
-                    /* move model to ground or globally center */
-                    if(ground) {
-                        if(verbose) printf("  Move model %s\n", ground == 2 ? "global" : "to ground");
-                        bcube(m3d, 0, &min_x, &max_x, &min_y, &max_y, &min_z, &max_z);
-                        max_x -= min_x; max_x /= 2; max_x += min_x;
-                        max_y -= min_y; max_y /= 2; max_y += min_y;
-                        max_z -= min_z; max_z /= 2; max_z += min_z;
-                        if(ground > 1) min_y = max_y;
-                        for(k = 0; k < m3d->numvertex; k++) {
-                            if(m3d->vertex[k].type != VT_WORLD) continue;
-                            m3d->vertex[k].x -= max_x;
-                            m3d->vertex[k].y -= min_y;
-                            m3d->vertex[k].z -= max_z;
+                            bvox(m3d, &mi_x, &ma_x, &mi_y, &ma_y, &mi_z, &ma_z);
+                            for(k = 0; k < m3d->numvoxel; k++) {
+                                if(!m3d->voxel[k].w || !m3d->voxel[k].h || !m3d->voxel[k].d || !m3d->voxel[k].data) continue;
+                                sx = m3d->voxel[k].w; sy = m3d->voxel[k].h; sz = m3d->voxel[k].d;
+                                vox = (M3D_VOXEL*)malloc(sx * sy * sz * sizeof(M3D_VOXEL));
+                                if(!vox) { fprintf(stderr, "m3dconv: unable to allocate memory\n"); exit(1); }
+                                switch(arg_rot[j]) {
+                                    case 'g':
+                                    case 'G':
+                                        m3d->voxel[k].x -= (ma_x - mi_x)/2 + mi_x;
+                                        m3d->voxel[k].y -= arg_rot[j] == 'g' ? (mi_y > 0 ? mi_y : 0) : (ma_y-mi_y)/2 + mi_y;
+                                        m3d->voxel[k].z -= (ma_z - mi_z)/2 + mi_z;
+                                        free(vox); vox = NULL;
+                                    break;
+                                    case 'R':
+                                        for(y = l = 0; y < sy; y++)
+                                            for(z = 0; z < sz; z++)
+                                                for(x = 0; x < sx; x++)
+                                                    vox[l++] = m3d->voxel[k].data[x + (sz-z-1) * sx + y * sx * sz];
+                                        m3d->voxel[k].z = mi_z + ma_z - m3d->voxel[k].z - sz;
+                                    break;
+                                    case 'y':
+                                    case 'Y':
+                                        for(y = l = 0; y < sy; y++)
+                                            for(x = 0; x < sx; x++)
+                                                for(z = 0; z < sz; z++)
+                                                    vox[l++] = m3d->voxel[k].data[x + (sz-z-1) * sx + y * sx * sz];
+                                        m3d->voxel[k].w = sz;
+                                        m3d->voxel[k].d = sx;
+                                        l = m3d->voxel[k].z;
+                                        m3d->voxel[k].z = m3d->voxel[k].x - mi_x + mi_z;
+                                        m3d->voxel[k].x = ma_z - l - sz + mi_x;
+                                    break;
+                                    case 'z':
+                                    case 'Z':
+                                        for(x = l = 0; x < sx; x++)
+                                            for(z = 0; z < sz; z++)
+                                                for(y = 0; y < sy; y++)
+                                                    vox[l++] = m3d->voxel[k].data[(sx-x-1) + z * sx + y * sx * sz];
+                                        m3d->voxel[k].w = sy;
+                                        m3d->voxel[k].h = sx;
+                                        l = m3d->voxel[k].y;
+                                        m3d->voxel[k].y = m3d->voxel[k].x - mi_x + mi_y;
+                                        m3d->voxel[k].x = ma_y - l - sy + mi_x;
+                                    break;
+                                    case 'x':
+                                    case 'X':
+                                        for(z = l = 0; z < sz; z++)
+                                            for(y = 0; y < sy; y++)
+                                                for(x = 0; x < sx; x++)
+                                                    vox[l++] = m3d->voxel[k].data[x + z * sx + (sy-y-1) * sx * sz];
+                                        m3d->voxel[k].d = sy;
+                                        m3d->voxel[k].h = sz;
+                                        l = m3d->voxel[k].y;
+                                        m3d->voxel[k].y = m3d->voxel[k].z - mi_z + mi_y;
+                                        m3d->voxel[k].z = ma_y - l - sy + mi_z;
+                                    break;
+                                }
+                                if(vox) {
+                                    free(m3d->voxel[k].data);
+                                    m3d->voxel[k].data = vox;
+                                }
+                            }
                         }
                     }
                     /* generate smooth normals. Assimp has done this for us, but not the other importers */

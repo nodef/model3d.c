@@ -54,6 +54,7 @@ function convertmodel($line, $in, $dir) {
     for($i=0;$i<count($t);$i++) $t[$i] = trim(mb_strtolower($t[$i]));
     if($d[0] < 1024 && !in_array("lowpoly", $t)) $t[] = "lowpoly";
     if($d[0] > 65535 && !in_array("highres", $t)) $t[] = "highres";
+    if($d[12]) $d[0] = $d[2] = $d[6] = 0;
     return ["n"=>$n,"p"=>$path['filename'],"s"=>filesize($dir."/models/".$path['filename'].".m3d"),
         "l"=>$l==","?"Public Domain":$l,"f"=>$d[0],"u"=>$d[1],"o"=>$d[2],"h"=>$d[3],"U"=>$d[4],"O"=>$d[5],"v"=>$d[6],
         "m"=>$d[7],"t"=>$d[8],"b"=>$d[9],"a"=>$d[10],"L"=>$d[11],"V"=>$d[12],"c"=>$t];
@@ -129,7 +130,7 @@ body { padding-top: 64px; }
 .tabcol { border-bottom: 1px solid #888; }
 .webdemo img { margin: 10px; }
 #results .row { padding: 10px; border: 1px solid #dee2e6; border-radius: .25rem; margin: 10px; }
-#results .row div > img { width: 320px; height: 240px; cursor:pointer; background:url(images/bg.png) 0px 0px no-repeat; }
+#results .row div > img { width: 320px; height: 240px; cursor:pointer; background:url(images/bg.png) 50% 0px no-repeat; }
 #results .row small { cursor:pointer; }
 #results .row a { margin-top: 5px; width: 320px; }
 #results .row a img { margin-right:10px; }

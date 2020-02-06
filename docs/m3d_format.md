@@ -2,7 +2,7 @@ Model 3D File Format Specification
 ==================================
 
 - File extension: `.m3d`
-- Mime type: `application/x-3d-model`
+- Mime type: `model/x-3d-model`
 
 This file describes the binary format (which requires far less storage space) and uses chunks to be expandable.
 This is the primary format for storing 3D models, and the [model loader](https://gitlab.com/bztsrc/model3d/blob/master/m3d.h)
@@ -63,15 +63,16 @@ to orientation, that cannot be detected).
 
 The file always starts with a pair of file header and model header chunks. Other chunks are optional, but in a specific order: if
 a chunk defines something that another chunk references, then the definition chunk should came first. The usual ordering is as
-follows: 3DMO, HEAD, PRVW, CMAP, TMAP, VRTS, BONE, MTRL*, PROC*/MESH*/SHPE*/VOXT/VOXT*, LBLS*, ACTN*, ASET*, OMD3.
+follows: 3DMO, PRVW, HEAD, CMAP, TMAP, VRTS, BONE, MTRL*, PROC*/MESH*/SHPE*/VOXT/VOXD*, LBLS*, ACTN*, ASET*, OMD3.
 
 All chunks with invalid magic (that is, starts with a non-uppercase Latin letter) are reserved for application-specific purposes.
-For example one could store Blender specific data in 'blnd' chunk. Full uppecase magics mean standardized chunks.
+For example one could store Blender specific data in 'blnd' chunk. Full uppecase magics mean standardized, application-independent
+chunks, which must be interpreted by all applications the same way.
 
 ## File Header Chunk
 
 File starts with an 8 bytes long file header. The binary format has the magic in uppercase, in contrast to the ASCII format which
-uses lowercase.
+uses lowercase for the file magic.
 
 | Offset | Length | Description                             |
 |-------:|-------:|-----------------------------------------|
@@ -94,9 +95,9 @@ thumbnailers and in file browser windows of CAD software.
 
 ## Model Header Chunk
 
-The file header (or the preview if exists) is followed by zlib compressed data ([RFC 1950](http://tools.ietf.org/html/rfc1950)
-deflate), unless there's a "HEAD" magic at offset 8, in which case the model is uncompressed. After uncompression (or at file
-offset + 8) the buffer starts with the model header.
+The file header (or the preview if exists) is followed by either a Model Header chunk (magic "HEAD") or zlib compressed data
+([RFC 1950](http://tools.ietf.org/html/rfc1950) deflate). After uncompression (or at file offset + 8) the buffer starts with
+the model header.
 
 | Offset | Length | Description                             |
 |-------:|-------:|-----------------------------------------|
@@ -108,13 +109,13 @@ offset + 8) the buffer starts with the model header.
 
 ### Scaling Factor
 
-This is the half of the model's bounding cube's size in SI meters. Because the model is always scaled to coordinates range -1.0
-and 1.0, this actually equals to 1.0 model coordinate units. This field is optional, can be zero, only makes sense to render more
-models next to each other correctly to scale.
+This is the half of the model's bounding cube's size in __SI meters__. Because the model is always scaled to coordinates range
+-1.0 and 1.0, this actually equals to 1.0 model coordinate units. This field is optional, can be zero, only makes sense to render
+more models next to each other correctly to scale.
 
 Note that scale factor corresponds to the bounding cube, and not to the model itself. For example, if there's a human model
 with an animation in which he raises the hand above his head, then the bounding cube must be taller than the model. In this
-case the scaling factor must be adjusted accordingly, adding the distance of the raised hand and head top to it.
+case the scaling factor must be adjusted accordingly, adding the distance of the raised hand and head top in SI meters to it.
 
 ### Variable Types
 
@@ -176,8 +177,8 @@ a skin point vertex in skeletal animation.
 
 The voxel pixel (vp_t) type is either uint8_t or uint16_t which depends on the preceeding voxel type chunk, see the
 section "Voxel Face". That describes one voxel index, while voxel dimension size (vd_t) describes the type of the dimensions
-of the voxel image (either if it's maximum size is 255 x 255 x 255 or 65535 x 65535 x 65535). Voxel dimension type just like
-vc_t is a signed value.
+of the voxel image (either if it's maximum size is 255 x 255 x 255 or 65535 x 65535 x 65535 etc.). Voxel dimension type just
+like vc_t is a signed value, because it's also used to indicate block positions.
 
 ### String Table
 
@@ -196,7 +197,7 @@ or '\\t' tab for example).
 
 The authors field should be encoded as a "To" field in SMTP protocol, that is, "name \<contact\>", however using "\<\>" is
 optional, and "contact" can be a repository URL as well. When there are more authors, their names must be separated by a ", "
-comma and space, like "Me Name \<me@github\>, John Doe \<johndee@gitlab\>".
+comma and space, like "Me Name \<me@github\>, John Doe \<https://gitlab.com/johndoe\>".
 
 Lines in description are ended in a single '\\n' newline character; it is free-form, but empty lines are not allowed. If the first
 line is a special schema magic, then other lines are structured in "(keyword)=(value)" pairs. See
@@ -204,12 +205,12 @@ line is a special schema magic, then other lines are structured in "(keyword)=(v
 but the description is structured in key plus value pairs (pretty much like environment variables on UNIX). One keyword,
 "GENERATOR=(unixname)-(version)" must be available in all schema.
 
-The other strings are identifiers, should not contain ' ' space nor ':' drive separator neither '/' and '\\' directory separators
-(those must be replaced by an '\_' underscore), and for compatibility should only use latin letters and numbers (a-zA-Z0-9\_),
-although symbols and UTF-8 are allowed (as other symbols and multibytes do not interfere with file specification for sure). Those
-are the names of the bones, materials, actions etc. Generated names should begin with an identifier type byte, and followed by 3-7
-hex numbers, like "b001" (bone #1), "m0FF" (material #255), "a003" (action #3), "t080" (texture #128) or "s0005" (shape #5).
-There's no practical limit to the strings' length (4G), but some engines may have problems with longer than 255 bytes identifiers.
+The other strings are identifiers, should not contain ' ' space nor '/' and '\\' directory separators (those must be replaced by
+an '\_' underscore), and for compatibility should only use latin letters and numbers (a-zA-Z0-9\_), although symbols and UTF-8 are
+allowed (as other symbols and multibytes do not interfere with file specification for sure). Those are the names of the bones,
+materials, actions etc. Generated names should begin with an identifier type byte, and followed by 3-7 hex numbers, like "b001"
+(bone #1), "m0FF" (material #255), "a003" (action #3), "t080" (texture #128) or "s0005" (shape #5). There's no practical limit to
+the strings' length (4G), but some engines may have problems with longer than 255 bytes identifiers.
 
 Because the first string is not a valid identifier (but the name of the model), therefore string offset 0 encodes no string
 identifier assigned.
@@ -247,7 +248,8 @@ One coordinate pair is encoded as:
 The size of the record depends on the vertex coordinate type, but it's the same for each record.
 
 Texture coordinates are stored in a way that +U is on the right, and -V is up. This is what most image formats do. It is the
-opposite of +Y is up with the vertex coordinates.
+opposite of +Y is up with the vertex coordinates. Therefore when one passes V to an OpenGL VBO, (1.0 - V) must be used (no
+conversion required for DirectX).
 
 ## Vertex Chunk
 
@@ -316,10 +318,13 @@ on the number of bones per vertex (nb_t) flag in the header, bone weight type is
 | 10     | uint8_t\[4] bi_t (bi_t (bi_t (bi_t)))                             |
 | 11     | uint8_t\[8] bi_t (bi_t (bi_t (bi_t (bi_t (bi_t (bi_t (bi_t))))))) |
 
-For example if nb_t is 2, that means 4 weights are stored, and if 3 of them are non-zero, then it's followed by 3 bi_ts (bone ids
-for the non-zero weights).
+First comes the weights, then bone ids for non-zero weights. With nb_t = 00 there's no weight stored (assumed constant 1.0) and
+there's always a bone id.
 
-The skinid field of the vertex records references these.
+For example if nb_t is 2, that means 4 weights are stored (4 bytes), and if 3 of those bytes are non-zero, then it's followed by
+3 bi_ts (bone ids for the non-zero weights).
+
+The skinid field of the vertex records and voxel types references these.
 
 ## Materials
 
