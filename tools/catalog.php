@@ -250,10 +250,10 @@ input[name="tab"], div[rel^="tab"] { display: none; }
       </div>
       <div class="row text-center">
         <div class="col-lg-6 webdemo">
-          <img src="https://gitlab.com/bztsrc/model3d/raw/master/models/cube_with_vertexcolors.m3d" width="300" height="300">
+          <img src="models/cube_with_vertexcolors.m3d" width="300" height="300">
         </div>
         <div class="col-lg-6 webdemo">
-          <img src="https://gitlab.com/bztsrc/model3d/raw/master/models/suzanne.m3d" width="300" height="300">
+          <img src="models/suzanne.m3d" width="300" height="300">
         </div>
       </div>
     <hr id="sdk">
