@@ -397,7 +397,7 @@ fwrite($f, '      </div>
         dosearch(document.getElementById("tab0").value);
     });
   </script>
-  <script type="application/javascript" src="https://gitlab.com/bztsrc/model3d/raw/master/webgl-js/m3d.min.js"></script>
+  <script type="application/javascript" src="m3d.min.js"></script>
 </html>
 ');
 fclose($f);
