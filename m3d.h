@@ -110,9 +110,9 @@ typedef uint8_t M3D_VOXEL;
 /**
  * M3D file format structure
  *  3DMO m3dchunk_t file header chunk, may followed by compressed data
+ *  PRVW preview chunk (optional)
  *  HEAD m3dhdr_t model header chunk
  *  n x m3dchunk_t more chunks follow
- *      PRVW preview chunk (optional)
  *      CMAP color map chunk (optional)
  *      TMAP texture map chunk (optional)
  *      VRTS vertex data chunk (optional if it's a material library)

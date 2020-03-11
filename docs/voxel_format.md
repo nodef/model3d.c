@@ -27,7 +27,7 @@ After uncompression the buffer starts with the model header, and the buffer's la
 |      0 |      4 | magic, 'HEAD'                           |
 |      4 |      4 | size of the header chunk, must be 20    |
 |      8 |      4 | float, set to 0x3F800000                |
-|     12 |      4 | flags, set to 0x01400080                |
+|     12 |      4 | flags, set to 0x014FCF80                |
 |     16 |      4 | must be zero                            |
 
 Header is followed by the voxel types chunk.
