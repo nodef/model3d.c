@@ -32,7 +32,7 @@ and model designer's minds, consistently parsed by all software while being easy
  - can store color maps as well as texture maps and materials
  - can store inlined textures (ideal for model distribution)
  - can store precise normal vectors, not just smoothing groups (unlike .3DS)
- - can store voxel images, polygon mesh, procedural surfaces and procedural textures*
+ - can store [voxel](https://gitlab.com/bztsrc/model3d/blob/master/docs/voxel_format.md) images, polygon mesh, procedural surfaces and procedural textures*
  - can store parameterized mathematical surfaces, like [NURBS](https://gitlab.com/bztsrc/model3d/blob/master/docs/shape.md) (and other [CAD](https://gitlab.com/bztsrc/model3d/blob/master/docs/CAD.md) information)
  - can store skeleton based animations (unlike .MD3, which uses vertex morph only, or .MD5 which has separate files for anims)
  - can store actions, several named animation frames within the same file
