@@ -622,6 +622,19 @@ forget to set info byte type bit to 1 (OR'd 0x80).
 The voxel shape divides voxels 2 x 2 x 2, thus giving 8 partitions. The most significant bit is encoded in the rotation info
 byte to give the total of 512 possible voxel shapes. These are numbered as:
 
+```
+   +-----+      +-----+      +-----+       +--+
+  /     /|     /__   /|     /_____/|      /__/|                                                                           __
+ /     / |     | /  / |     |    | |      |  ||                                                                          / /+
++-----+  |     |+--+  |     |____| |      |__|/--+      +-----+      +-----+      +-----+      +--+        ______       +-+ |_
+|     |  |     /|  |  |     /    + |     /      /|     /     /|     /__   /|     /_____/|     /__/|       /     /|     /| |/ /+
+|     |  |    / |  |  |    /     / |    /      / |    /     / |     | /  / |     |    | |     | | |      +-----+ |    +-+ +-+ |
+|     |  +   +--+  |  +   +-----+  +   +------+  +   +-----+  +     |+--+  +     |____|/      |_|/       |     |/     |     |/
+|     | /    |     | /    |     | /    |      | /    |     | /       |  | /                              +-----+      +-+ +-+
+|     |/     |     |/     |     |/     |      |/     |     |/        |  |/                                              |_|/
++-----+      +-----+      +-----+      +------+      +-----+         +--+
+   0            1            2             3            4            5            6            7           8          9
+
  0 = full cube, no paritions missing
  1 = one partition missing
  2 = two partitions missing
@@ -635,19 +648,6 @@ byte to give the total of 512 possible voxel shapes. These are numbered as:
  10 = lego top
  11 = lego bottom
  12 - 511 = free to use by a renderer for any shape they want
-
-```
-   +-----+      +-----+      +-----+       +--+
-  /     /|     /__   /|     /_____/|      /__/|                                                                           __
- /     / |     | /  / |     |    | |      |  ||                                                                          / /+
-+-----+  |     |+--+  |     |____| |      |__|/--+      +-----+      +-----+      +-----+      +--+        ______       +-+ |_
-|     |  |     /|  |  |     /    + |     /      /|     /     /|     /__   /|     /_____/|     /__/|       /     /|     /| |/ /+
-|     |  |    / |  |  |    /     / |    /      / |    /     / |     | /  / |     |    | |     | | |      +-----+ |    +-+ +-+ |
-|     |  +   +--+  |  +   +-----+  +   +------+  +   +-----+  +     |+--+  +     |____|/      |_|/       |     |/     |     |/
-|     | /    |     | /    |     | /    |      | /    |     | /       |  | /                              +-----+      +-+ +-+
-|     |/     |     |/     |     |/     |      |/     |     |/        |  |/                                              |_|/
-+-----+      +-----+      +-----+      +------+      +-----+         +--+
-   0            1            2             3            4            5            6            7           8          9
 ```
 Note: the voxshape 6 and 8 are identical, except 6 is at the back bottom, while 8 is in the middle. Voxshape 10 is a half cube
 high, half cube radius cylinder at the bottom middle, while voxshape 11 is the negative of that, it's like a full cube which
