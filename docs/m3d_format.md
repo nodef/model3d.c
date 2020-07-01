@@ -647,7 +647,8 @@ byte to give the total of 512 possible voxel shapes. These are numbered as:
  9 = one partition wide cross, aligned at center (cross)
  10 = lego top
  11 = lego bottom
- 12 - 511 = free to use by a renderer for any shape they want
+ 12 - 31 = reserved
+ 32 - 511 = free to use by a renderer for any shape they want
 ```
 Note: the voxshape 6 and 8 are identical, except 6 is at the back bottom, while 8 is in the middle. Voxshape 10 is a half cube
 high, half cube radius cylinder at the bottom middle, while voxshape 11 is the negative of that, it's like a full cube which
