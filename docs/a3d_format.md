@@ -173,9 +173,9 @@ same group bone id.
 
 ```
 VoxTypes
-#(voxel type color)[/(rotation byte hex)[/(subdivision byte hex)] (voxel type name) [(bone id)[:(weight)] [(bone id):(weight)...]] [ '{' items '}' ]
-#(voxel type color)[/(rotation byte hex)[/(subdivision byte hex)] (voxel type name) [(bone id)[:(weight)] [(bone id):(weight)...]] [ '{' items '}' ]
-#FF007F00/01/00 default:chest { 1 default:apple 3 default:spoon }
+#(voxel type color)[/(rotation byte hex)[/(voxshape hex)] (voxel type name) [(bone id)[:(weight)] [(bone id):(weight)...]] [ '{' items '}' ]
+#(voxel type color)[/(rotation byte hex)[/(voxshape hex)] (voxel type name) [(bone id)[:(weight)] [(bone id):(weight)...]] [ '{' items '}' ]
+#FF007F00/01/000 default:chest { 1 default:apple 3 default:spoon }
 ```
 
 Specifies the voxel type map for the subsequent voxel data chunks. If items specified, then it's a space separated list of

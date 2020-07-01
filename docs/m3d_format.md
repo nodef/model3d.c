@@ -579,7 +579,7 @@ voxel types: -1 unset (or air) and -2 clear (clear to air). For each voxel type,
 | ci_t    | diffuse color of the voxel                               |
 | si_t    | offset to the string table, name of the voxel / material |
 | uint8_t | rotation info                                            |
-| uint8_t | subdivision info                                         |
+| uint8_t | voxel shape                                              |
 | uint8_t | number of items (N)                                      |
 | sk_t    | ** skin index (only if sk_t valid) **                    |
 | x       | ** item records (only if N is greater than zero) **      |
@@ -588,42 +588,67 @@ First two fields specify the voxel's look. Each fields can be zero, but not both
 
 Voxel type names are not defined, it can be any name specific to the rendering engine. The only restriction is that space ' '
 and directory separators ('/' and '\\') are not allowed in them, and those will be replaced by an underscore '\_', just as
-in every other M3D identifiers. These are usually technical names like 'minecraft:cobblestone'.
+in every other M3D identifiers. These are usually technical names like 'minecraft:cobblestone'. With voxel type names, all the
+other voxel type properies (rotation, shape, subitems etc.) can be overriden.
 
 If voxel name matches a material name, then that material specifies how the voxel should look like. Without a name or when the
 name does not match any material, simply the given color is used.
 
 In the rotation info byte, when info byte type bit is 0, then bits 0-5 encodes rotations as follows:
 
-| Bits   | Description               |
-|--------|---------------------------|
-| 0-1    | rotation around Y axis    |
-| 2-3    | rotation around Z axis    |
-| 4-5    | rotation around X axis    |
-| 6      | must be zero              |
-| 7      | info byte type 0          |
+| Bits   | Description                      |
+|--------|----------------------------------|
+| 0-1    | rotation around Y axis           |
+| 2-3    | rotation around Z axis           |
+| 4-5    | rotation around X axis           |
+| 6      | voxel shape most significant bit |
+| 7      | info byte type 0                 |
 
 Rotations are stored like 0 = normal, 1 = rotated 90 degree CW, 2 = rotated 180 degree, 3 = rotated 90 degree CCW. With X and Z
 rotations being 0, Y rotations mean: 0 = faces North, 1 = faces East, 2 = faces South, 3 = faces West.
 
 Rotations for colored full voxels are typically not used, but makes a lot more sense when the voxels are using materials with
-textures, or when the voxel type name describes textures or subdivision of the voxel is defined.
+textures, or when the voxel type name describes textures or voxel shape of non-cubic is defined.
 
 Voxel types that look the same no matter the rotation are free to reinterpret the rotation info byte, as long as they don't
 forget to set info byte type bit to 1 (OR'd 0x80).
 
-| Bits   | Description                 |
-|--------|-----------------------------|
-| 0-6    | free to be used by renderer |
-| 7      | info byte type 1            |
+| Bits   | Description                      |
+|--------|----------------------------------|
+| 0-5    | free to be used by renderer      |
+| 6      | voxel shape most significant bit |
+| 7      | info byte type 1                 |
 
-The subdivision divides voxels 2 x 2 x 2, thus giving 8 partitions. These are numbered as: 0 = bottom Northwest, 1 = bottom
-Northeast, 2 = bottom Southwest, 3 = bottom Southeast, 4 = top Northwest, 5 = top Northeast, 6 = top Southwest, 7 = top Southeast.
-Each bit in the subdivision info byte indicates if one partition is missing (0 = exists, 1 = missing). For example a slab
-would have 0xF0 here, and a stair 0x30. When rotation info is used, then only partitions with gravity to North is used, and voxels
-are rotated. If the bottom part is entirely missing (0x0F) and rotation info byte type is set, that subdivision is handled
-differently: here the upper bits encode a 0 - 15 gradial voxel height from the bottom. Therefore 0xFF and 0 both means the full
-voxel. To encode an upper half voxel, don't set the info byte type bit.
+The voxel shape divides voxels 2 x 2 x 2, thus giving 8 partitions. The most significant bit is encoded in the rotation info
+byte to give the total of 512 possible voxel shapes. These are numbered as:
+
+0 = full cube, no paritions missing
+1 = one partition missing
+2 = two partitions missing
+3 = three partitions missing
+4 = four partitions missing (half-cube)
+5 = five partitions missing
+6 = six partitions missing
+7 = seven partitions missing
+8 = six parittions missing, aligned at center (coloumn)
+9 = one partition wide cross, aligned at center (cross)
+10 - 511 = free to use by a renderer for any shape they want
+
+```
+   +-----+      +-----+      +-----+       +--+
+  /     /|     /__   /|     /_____/|      /__/|                                                                           __
+ /     / |     | /  / |     |    | |      |  ||                                                                          / /+
++-----+  |     |+--+  |     |____| |      |__|/--+      +-----+      +-----+      +-----+      +--+        ______       +-+ |_
+|     |  |     /|  |  |     /    + |     /      /|     /     /|     /__   /|     /_____/|     /__/|       /     /|     /| |/ /+
+|     |  |    / |  |  |    /     / |    /      / |    /     / |     | /  / |     |    | |     | | |      +-----+ |    +-+ +-+ |
+|     |  +   +--+  |  +   +-----+  +   +------+  +   +-----+  +     |+--+  +     |____|/      |_|/       |     |/     |     |/
+|     | /    |     | /    |     | /    |      | /    |     | /       |  | /                              +-----+      +-+ +-+
+|     |/     |     |/     |     |/     |      |/     |     |/        |  |/                                              |_|/
++-----+      +-----+      +-----+      +------+      +-----+         +--+
+   0            1            2             3            4            5            6            7           8          9
+```
+Note: the voxshape 6 and 8 are identical, except 6 is at the back bottom, while 8 is in the middle. With the combination of
+rotation info byte, it is possible to describe many kinds of voxel shapes.
 
 The number of items field is typically zero. If it's not zero, then the record contains that many sub-records:
 
@@ -638,7 +663,7 @@ Those content voxels are normally not displayed, so it is safe for a simple view
 
 Assigning voxels to skin will allow you to define animated voxel models. There each animation frame will move the bone, which in
 turn moves the voxels that are associated with that bone through the skin. It works exactly as how animated skin moves vertices,
-only this time voxels are affected.
+only this time voxels (8 vertices at a time) are affected.
 
 This chunk must preceed voxel data chunks and must be followed by at least one voxel data chunk. The number of records in this
 chunk specifies the size of the vp_t in the subsequent voxel data chunks.

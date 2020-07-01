@@ -318,7 +318,7 @@ typedef struct {
 typedef struct {
     char *name;                 /* technical name of the voxel */
     uint8_t rotation;           /* rotation info */
-    uint8_t subdivision;        /* subdivision info */
+    uint16_t voxshape;          /* voxel shape */
     M3D_INDEX materialid;       /* material index */
     uint32_t color;             /* default voxel color */
     M3D_INDEX skinid;           /* skin index */
@@ -2743,7 +2743,7 @@ m3d_t *m3d_load(unsigned char *data, m3dread_t readfilecb, m3dfree_t freecb, m3d
                         if(!*ptr) goto asciiend;
                         if(*ptr == '/') {
                             ptr = _m3d_gethex(ptr, &k);
-                            model->voxtype[i].subdivision = k;
+                            model->voxtype[i].voxshape = k;
                             if(!*ptr) goto asciiend;
                         }
                     }
@@ -3590,8 +3590,9 @@ memerr:         M3D_LOG("Out of memory");
                             break;
                         }
                 }
-                model->voxtype[i].rotation = *data++;
-                model->voxtype[i].subdivision = *data++;
+                j = *data++;
+                model->voxtype[i].rotation = j & 0xBF;
+                model->voxtype[i].voxshape = ((j & 0x40) << 2) | *data++;
                 model->voxtype[i].numitem = *data++;
                 model->voxtype[i].skinid = M3D_UNDEF;
                 data = _m3d_getidx(data, model->sk_s, &model->voxtype[i].skinid);
@@ -5316,8 +5317,8 @@ memerr: if(vrtxidx) M3D_FREE(vrtxidx);
                 ptr += sprintf(ptr, "#%08x", model->voxtype[i].color);
                 if(model->voxtype[i].rotation)
                     ptr += sprintf(ptr, "/%02x", model->voxtype[i].rotation);
-                if(model->voxtype[i].subdivision)
-                    ptr += sprintf(ptr, "%s/%02x", model->voxtype[i].rotation ? "" : "/", model->voxtype[i].subdivision);
+                if(model->voxtype[i].voxshape)
+                    ptr += sprintf(ptr, "%s/%03x", model->voxtype[i].rotation ? "" : "/", model->voxtype[i].voxshape);
                 sn = _m3d_safestr(model->voxtype[i].name, 0);
                 if(!sn) { setlocale(LC_NUMERIC, ol); goto memerr; }
                 ptr += sprintf(ptr, " %s", sn && sn[0] ? sn : "-");
@@ -5851,8 +5852,8 @@ memerr: if(vrtxidx) M3D_FREE(vrtxidx);
                     }
                 }
                 out = _m3d_addidx(out, si_s, _m3d_stridx(str, numstr, model->voxtype[i].name));
-                *out++ = model->voxtype[i].rotation;
-                *out++ = model->voxtype[i].subdivision;
+                *out++ = (model->voxtype[i].rotation & 0xBF) | (((model->voxtype[i].voxshape >> 8) & 1) << 6);
+                *out++ = model->voxtype[i].voxshape;
                 *out++ = model->voxtype[i].numitem;
                 if(!(flags & M3D_EXP_NOBONE) && model->numbone && maxskin)
                     out = _m3d_addidx(out, sk_s, skinidx[model->voxtype[i].skinid]);

@@ -540,21 +540,14 @@ int dump_file(unsigned char *data, unsigned int size, int dump)
                         out += si_s;
                     if(dump>1) {
                         printf("%02x (", out[0]);
-                        if(out[0] & 0x80) printf("attrib=%d", out[0] & 0x7F);
+                        if(out[0] & 0x80) printf("height=%d/64", 1+ (out[0] & 0x3F));
                         else printf("rotate y=%d z=%d x=%d deg", (out[0] & 3) * 90, ((out[0]>>2) & 3) * 90, ((out[0]>>4) & 3) * 90);
                         printf(") %02x (", out[1]);
                         if(!out[1]) printf("full cube");
-                        else if(!(out[0] & 0x80) && (out[1] & 0x0F) == 0x0F) printf("height=%d/16", out[1]>>4);
-                        else {
-                            if(!(out[1] & 1)) printf(" bnw");
-                            if(!(out[1] & 2)) printf(" bne");
-                            if(!(out[1] & 4)) printf(" bsw");
-                            if(!(out[1] & 8)) printf(" bse");
-                            if(!(out[1] & 16)) printf(" tnw");
-                            if(!(out[1] & 32)) printf(" tne");
-                            if(!(out[1] & 64)) printf(" tsw");
-                            if(!(out[1] & 128)) printf(" tse");
-                        }
+                        else if(out[1] < 8) printf("partial cube");
+                        else if(out[1] == 8) printf("coloumn");
+                        else if(out[1] == 9) printf("cross");
+                        else printf("user defined shape");
                         printf(") %02x (numitem=%d) ", out[2], out[2]);
                     }
                     l = out[2];
@@ -1056,9 +1049,9 @@ void dump_cstruct(m3d_t *model)
     if(model->numvoxtype && model->voxtype) {
         printf("m3d_t.voxtype[%d] = {", model->numvoxtype);
         for(i = 0; i < model->numvoxtype; i++) {
-            printf("%s\n  /* %d. */ { name:\"%s\", rotation:%02x, subdivision:%02x, materialid:%d, color:0x%08x, skinid:%d, "
+            printf("%s\n  /* %d. */ { name:\"%s\", rotation:%02x, voxshape:%03x, materialid:%d, color:0x%08x, skinid:%d, "
                 "item[%d] = {", i ? ", ":" ", i, model->voxtype[i].name, model->voxtype[i].rotation,
-                model->voxtype[i].subdivision, model->voxtype[i].materialid, model->voxtype[i].color, model->voxtype[i].skinid,
+                model->voxtype[i].voxshape, model->voxtype[i].materialid, model->voxtype[i].color, model->voxtype[i].skinid,
                 model->voxtype[i].numitem);
             if(model->voxtype[i].numitem && model->voxtype[i].item) {
                 for(j = 0; j < model->voxtype[i].numitem; j++)

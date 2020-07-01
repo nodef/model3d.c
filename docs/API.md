@@ -466,7 +466,7 @@ typedef struct {
 typedef struct {
     char *name;                 /* technical name of the voxel */
     uint8_t rotation;           /* rotation info */
-    uint8_t subdivision;        /* subdivision info */
+    uint16_t voxshape;          /* voxel shape */
     M3D_INDEX materialid;       /* material index */
     uint32_t color;             /* default voxel color */
     M3D_INDEX skinid;           /* skin index */
