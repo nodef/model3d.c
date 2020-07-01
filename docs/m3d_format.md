@@ -622,17 +622,19 @@ forget to set info byte type bit to 1 (OR'd 0x80).
 The voxel shape divides voxels 2 x 2 x 2, thus giving 8 partitions. The most significant bit is encoded in the rotation info
 byte to give the total of 512 possible voxel shapes. These are numbered as:
 
-0 = full cube, no paritions missing
-1 = one partition missing
-2 = two partitions missing
-3 = three partitions missing
-4 = four partitions missing (half-cube)
-5 = five partitions missing
-6 = six partitions missing
-7 = seven partitions missing
-8 = six parittions missing, aligned at center (coloumn)
-9 = one partition wide cross, aligned at center (cross)
-10 - 511 = free to use by a renderer for any shape they want
+ 0 = full cube, no paritions missing
+ 1 = one partition missing
+ 2 = two partitions missing
+ 3 = three partitions missing
+ 4 = four partitions missing (half-cube)
+ 5 = five partitions missing
+ 6 = six partitions missing
+ 7 = seven partitions missing
+ 8 = six parittions missing, aligned at center (coloumn)
+ 9 = one partition wide cross, aligned at center (cross)
+ 10 = lego top
+ 11 = lego bottom
+ 12 - 511 = free to use by a renderer for any shape they want
 
 ```
    +-----+      +-----+      +-----+       +--+
@@ -647,8 +649,10 @@ byte to give the total of 512 possible voxel shapes. These are numbered as:
 +-----+      +-----+      +-----+      +------+      +-----+         +--+
    0            1            2             3            4            5            6            7           8          9
 ```
-Note: the voxshape 6 and 8 are identical, except 6 is at the back bottom, while 8 is in the middle. With the combination of
-rotation info byte, it is possible to describe many kinds of voxel shapes.
+Note: the voxshape 6 and 8 are identical, except 6 is at the back bottom, while 8 is in the middle. Voxshape 10 is a half cube
+high, half cube radius cylinder at the bottom middle, while voxshape 11 is the negative of that, it's like a full cube which
+has a half-cube high cylinder missing from the bottom middle. With the combination of rotation info byte, it is possible to
+describe many kinds of voxel shapes.
 
 The number of items field is typically zero. If it's not zero, then the record contains that many sub-records:
 
