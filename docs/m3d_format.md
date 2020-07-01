@@ -645,15 +645,18 @@ byte to give the total of 512 possible voxel shapes. These are numbered as:
  7 = seven partitions missing
  8 = six parittions missing, aligned at center (coloumn)
  9 = one partition wide cross, aligned at center (cross)
- 10 = lego top
- 11 = lego bottom
- 12 - 31 = reserved
+ 10 = cylinder (same as 8, but round)
+ 11 = cylinder cross (same as 9, but round)
+ 12 = lego top
+ 13 = lego bottom
+ 14 - 31 = reserved
  32 - 511 = free to use by a renderer for any shape they want
 ```
-Note: the voxshape 6 and 8 are identical, except 6 is at the back bottom, while 8 is in the middle. Voxshape 10 is a half cube
-high, half cube radius cylinder at the bottom middle, while voxshape 11 is the negative of that, it's like a full cube which
-has a half-cube high cylinder missing from the bottom middle. With the combination of rotation info byte, it is possible to
-describe many kinds of voxel shapes.
+Note: the voxshape 6 and 8 are identical, except 6 is at the back bottom, while 8 is in the middle. Voxshape 10 and 11 is
+very similar to 8 and 9, except they are cylindrical, has round surface. Voxshape 12 is a one third cube high, half cube diameter
+cylinder at the bottom middle, while voxshape 13 is the negative of that, it's like a full cube which has a third-cube high
+cylinder missing from the bottom middle. With the combination of rotation info byte, it is possible to describe many kinds of
+voxel shapes.
 
 The number of items field is typically zero. If it's not zero, then the record contains that many sub-records:
 
