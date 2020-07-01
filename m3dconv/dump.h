@@ -547,6 +547,8 @@ int dump_file(unsigned char *data, unsigned int size, int dump)
                         else if(out[1] < 8) printf("partial cube");
                         else if(out[1] == 8) printf("coloumn");
                         else if(out[1] == 9) printf("cross");
+                        else if(out[1] == 10) printf("lego top");
+                        else if(out[1] == 11) printf("lego bottom");
                         else printf("user defined shape");
                         printf(") %02x (numitem=%d) ", out[2], out[2]);
                     }
