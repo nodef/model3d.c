@@ -555,7 +555,7 @@ For convenience, here are the record formats written out for triangle meshes:
 
 If vertices are arranged on a 3D grid, and they are connected by cubes only, then a mesh can be stored in a more compact
 form using voxels. Voxel images are described by two kind of chunks. Both are optional, and the second can be repeated multiple
-times. If the second type exists, then it should be preceed by a first type chunk.
+times.
 
 With voxel face, the corresponding vertex and mesh records (in the `VRTX` and `MESH` chunks) are not stored in the file, rather
 generated on load. The [M3D SDK](https://gitlab.com/bztsrc/model3d/blob/master/m3d.h) does this if `M3D_NOVOXELS` is *not*
@@ -608,7 +608,7 @@ Rotations are stored like 0 = normal, 1 = rotated 90 degree CW, 2 = rotated 180 
 rotations being 0, Y rotations mean: 0 = faces North, 1 = faces East, 2 = faces South, 3 = faces West.
 
 Rotations for colored full voxels are typically not used, but makes a lot more sense when the voxels are using materials with
-textures, or when the voxel type name describes textures or voxel shape of non-cubic is defined.
+textures, or when non-cubic voxel shape is selected.
 
 Voxel types that look the same no matter the rotation are free to reinterpret the rotation info byte, as long as they don't
 forget to set info byte type bit to 1 (OR'd 0x80).
@@ -619,21 +619,32 @@ forget to set info byte type bit to 1 (OR'd 0x80).
 | 6      | voxel shape most significant bit |
 | 7      | info byte type 1                 |
 
-The voxel shape divides voxels 2 x 2 x 2, thus giving 8 partitions. The most significant bit is encoded in the rotation info
+The voxel shape divides voxels into 2 x 2 x 2, thus giving 8 partitions. The most significant bit is encoded in the rotation info
 byte to give the total of 512 possible voxel shapes. These are numbered as:
 
 ```
    +-----+      +-----+      +-----+       +--+
-  /     /|     /__   /|     /_____/|      /__/|                                                                           __
- /     / |     | /  / |     |    | |      |  ||                                                                          / /+
-+-----+  |     |+--+  |     |____| |      |__|/--+      +-----+      +-----+      +-----+      +--+        ______       +-+ |_
-|     |  |     /|  |  |     /    + |     /      /|     /     /|     /__   /|     /_____/|     /__/|       /     /|     /| |/ /+
-|     |  |    / |  |  |    /     / |    /      / |    /     / |     | /  / |     |    | |     | | |      +-----+ |    +-+ +-+ |
-|     |  +   +--+  |  +   +-----+  +   +------+  +   +-----+  +     |+--+  +     |____|/      |_|/       |     |/     |     |/
-|     | /    |     | /    |     | /    |      | /    |     | /       |  | /                              +-----+      +-+ +-+
-|     |/     |     |/     |     |/     |      |/     |     |/        |  |/                                              |_|/
+  /     /|     /__   /|     /_____/|      /__/|
+ /     / |     | /  / |     |    | |      |  ||
++-----+  |     |+--+  |     |____| |      |__|/--+      +-----+      +-----+      +-----+      +--+
+|     |  |     /|  |  |     /    + |     /      /|     /     /|     /__   /|     /_____/|     /__/|
+|     |  |    / |  |  |    /     / |    /      / |    /     / |     | /  / |     |    | |     | | |
+|     |  +   +--+  |  +   +-----+  +   +------+  +   +-----+  +     |+--+  +     |____|/      |_|/
+|     | /    |     | /    |     | /    |      | /    |     | /       |  | /
+|     |/     |     |/     |     |/     |      |/     |     |/        |  |/
 +-----+      +-----+      +-----+      +------+      +-----+         +--+
-   0            1            2             3            4            5            6            7           8          9
+   0            1            2             3            4            5            6            7
+
+                 __
+                / /+
+  ______       +-+ |_       ______       ____
+ /     /|     /| |/ /+     /     /|     /   /|
++-----+ |    +-+ +-+ |    +-----+ |    +---+ |
+|     |/     |     |/     |     |/     |   | |
++-----+      +-+ +-+      +-+ +-+      +-+ | +
+               |_|/         |_|/         |_|/
+
+   8           9            10           11
 
  0 = full cube, no paritions missing
  1 = one partition missing
@@ -641,20 +652,24 @@ byte to give the total of 512 possible voxel shapes. These are numbered as:
  3 = three partitions missing
  4 = four partitions missing (half-cube)
  5 = five partitions missing
- 6 = six partitions missing
- 7 = seven partitions missing
- 8 = six parittions missing, aligned at center (coloumn)
- 9 = one partition wide cross, aligned at center (cross)
- 10 = cylinder (same as 8, but round)
- 11 = cylinder cross (same as 9, but round)
- 12 = lego top
- 13 = lego bottom
- 14 - 31 = reserved
- 32 - 511 = free to use by a renderer for any shape they want
+ 6 = six partitions missing, aligned at bottom back
+ 7 = seven partitions missing, aligned at bottom back left
+ 8 = six parittions missing, aligned at middle (coloumn)
+ 9 = one partition wide cross, aligned at middle (cross)
+ 10 = one partition wide T-shape, aligned at bottom middle
+ 11 = one partition wide L-shape, aligned at bottom middle left
+ 12 = cylinder (same as 8, but round)
+ 13 = cylinder crossed pipe (same as 9, but round)
+ 14 = cylinder T-shaped pipe (same as 10, but round)
+ 15 = cylinder L-shaped pipe (same as 11, but round)
+ 16 = lego top
+ 17 = lego bottom
+ 18 - 31 = reserved
+ 32 - 511 = user defined, free to use by a renderer for any shape they want
 ```
-Note: the voxshape 6 and 8 are identical, except 6 is at the back bottom, while 8 is in the middle. Voxshape 10 and 11 is
-very similar to 8 and 9, except they are cylindrical, has round surface. Voxshape 12 is a one third cube high, half cube diameter
-cylinder at the bottom middle, while voxshape 13 is the negative of that, it's like a full cube which has a third-cube high
+Note: the voxshape 6 and 8 are identical, except 6 is at the back bottom, while 8 is in the middle. Voxshape 12 to 15 are
+very similar to 8 to 11, except they are cylindrical, has round surface. Voxshape 16 is a one third cube high, half cube diameter
+cylinder at the bottom middle, while voxshape 17 is the negative of that, it's like a full cube which has a third-cube high
 cylinder missing from the bottom middle. With the combination of rotation info byte, it is possible to describe many kinds of
 voxel shapes.
 
