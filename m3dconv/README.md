@@ -11,8 +11,8 @@ your application you deal with a simple, truly uniform 3D model structure that h
 ```
 Model 3D Converter by bzt Copyright (C) 2019 MIT license
 
-./m3dconv [-0|-1|-2|-3] [-u|-A] [-i|-e] [-t <n>] [-x|-X] [-y|-Y] [-z|-Y] [-R]
-    [-r] [-g|-G] [-w] [-C] [-N] [-U] [-M] [-F] [-f <delay>] [-s <size>]
+./m3dconv [-0|-1|-2|-3] [-u|-A] [-i|-e] [-t <n>] [-V <n>] [-F] [-x|-X] [-y|-Y]
+    [-z|-Y] [-R] [-r] [-g|-G] [-w] [-C] [-N] [-U] [-M] [-f <delay>] [-s <size>]
     [-n <name>] [-l <lic>] [-a <author>] [-c <comment>] [-v|-vv] <in> <out.m3d>
 ./m3dconv -m [-u|-A] [-i] [-n <name>] [-l <license>] [-a <author>]
     [-c <comment>] [[-p|-P] <pal>] <in1.m3d> [<in2.m3d> ...] <out.m3d>
@@ -27,6 +27,7 @@ Model 3D Converter by bzt Copyright (C) 2019 MIT license
  -i:    inline assets (like textures)
  -e:    extract inlined assets
  -t:    triangulate shapes and voxels
+ -V:    voxelize mesh
  -x:    rotate model +90 degrees clock-wise around its X axis in place
  -X:    rotate model +90 degrees clock-wise around the X axis
  -y:    rotate model +90 degrees clock-wise around its Y axis in place
@@ -140,6 +141,14 @@ For voxel images, the argument is the size of one voxel box:
 ./m3dconv -t 0.1 minecraft.schem onlymesh.m3d
 ```
 
+### Voxelizing Parameterized Shapes and Triangle Meshes
+
+The other direction is also possible, converting shapes and triangle meshes into voxel volumes. The argument defines the
+volume's grid size. For example `-V 128` will voxelize the model into a 128 x 128 x 128 volume.
+```
+./m3dconv -V 128 mymodel.obj onlyvoxel.m3d
+```
+
 ### Converting Animations
 
 Some formats does not store FPS value, or files may have incorrect FPS (quite often 0). For those models it is impossible to
@@ -230,4 +239,5 @@ two additional libraries, `libpng` and `libimagequant`.
 - convert STEP geometry to M3D shape commands (step.h, step_geom)
 - shape triangulation (tri.h, tri_shapes)
 - voxel triangulation (tri.h, tri_voxels)
-
+- shape voxelization (voxel.h, voxilze_shapes)
+- mesh voxelization (voxel.h, voxelize_face)

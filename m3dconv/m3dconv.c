@@ -39,7 +39,7 @@
 float arg_scale = 0.0, arg_framedelay = 1.0, arg_tri = 0.0;
 char *arg_name=NULL, *arg_license=NULL, *arg_author=NULL, *arg_comment=NULL, *errstr = NULL, arg_rot[64];
 int zip = 1, ascii = 0, doinline = 0, storeinline = 0, doextract = 0, doworld = 1, matlib = 0, quality = -1, dump = 0;
-int right = 0, norm = 1, domesh = 0, withoutnorm = 0, withoutuv = 0, verbose = 0, flip = 0, notourobj = 0;
+int right = 0, norm = 1, domesh = 0, withoutnorm = 0, withoutuv = 0, verbose = 0, flip = 0, notourobj = 0, arg_vox = 0;
 int forcevoxpal = 0;
 
 #define M3D_IMPLEMENTATION
@@ -505,8 +505,8 @@ void markvertices(m3d_t *m3d)
 void usage()
 {
     printf("Model 3D Converter by bzt Copyright (C) 2019 MIT license\n\n"
-           "./m3dconv [-0|-1|-2|-3] [-u|-A] [-i|-e] [-t <n>] [-x|-X] [-y|-Y] [-z|-Y] [-R]\n"
-           "    [-r] [-g|-G] [-w] [-C] [-N] [-U] [-M] [-F] [-f <delay>] [-s <size>]\n"
+           "./m3dconv [-0|-1|-2|-3] [-u|-A] [-i|-e] [-t <n>] [-V <n>] [-F] [-x|-X] [-y|-Y]\n"
+           "    [-z|-Y] [-R] [-r] [-g|-G] [-w] [-C] [-N] [-U] [-M] [-f <delay>] [-s <size>]\n"
            "    [-n <name>] [-l <lic>] [-a <author>] [-c <comment>] [-v|-vv] <in> <out.m3d>\n"
            "./m3dconv -m [-u|-A] [-i] [-n <name>] [-l <license>] [-a <author>]\n"
            "    [-c <comment>] [[-p|-P] <pal>] <in1.m3d> [<in2.m3d> ...] <out.m3d>\n"
@@ -520,6 +520,7 @@ void usage()
            " -i:    inline assets (like textures)\n"
            " -e:    extract inlined assets\n"
            " -t:    triangulate shapes and voxels\n"
+           " -V:    voxelize mesh\n"
            " -x:    rotate model +90 degrees clock-wise around its X axis in place\n");
     printf(" -X:    rotate model +90 degrees clock-wise around the X axis\n"
            " -y:    rotate model +90 degrees clock-wise around its Y axis in place\n"
@@ -585,6 +586,7 @@ int main(int argc, char **argv)
                 case 'c': if(++i>=argc) { usage(); } arg_comment = argv[i]; continue;
                 case 's': if(++i>=argc) { usage(); } arg_scale = atof(argv[i]); continue;
                 case 't': if(++i>=argc) { usage(); } arg_tri = atof(argv[i]); continue;
+                case 'V': if(++i>=argc) { usage(); } arg_vox = atoi(argv[i]); continue;
                 case 'f': if(++i>=argc) { usage(); } arg_framedelay = atof(argv[i]); continue;
                 case 'p': case 'P':
                     forcevoxpal = argv[i][1] == 'P';
@@ -731,6 +733,12 @@ int main(int argc, char **argv)
                     /* do a lot of funcky post-processing stuff with the model */
                     if(verbose) printf("Got model numvertex %d numface %d numshape %d numvoxtype %d numvoxel %d\n",
                         m3d->numvertex, m3d->numface, m3d->numshape, m3d->numvoxtype, m3d->numvoxel);
+                    /* if we need to voxelize the model */
+                    if(arg_vox > 0) {
+                        if(verbose) printf("  Voxelizing model (volume %d x %d x %d)\n", arg_vox, arg_vox, arg_vox);
+                        if(m3d->numshape) voxelize_shapes(arg_vox, m3d);
+                        if(m3d->numface)  voxelize_face(arg_vox, m3d);
+                    } else
                     /* if we need to triangulate the model */
                     if(arg_tri > 0.0) {
                         if(verbose) printf("  Triangulating model (sampling %f)\n", arg_tri);

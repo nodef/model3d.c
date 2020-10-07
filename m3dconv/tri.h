@@ -39,7 +39,7 @@ void tri_shapes(float n, m3d_t *m3d)
 }
 
 /**
- * Convert voxel images into triangle mesh
+ * Convert voxel images into triangle mesh (opposite of voxelize_face() in voxel.h)
  */
 void tri_voxels(float n, m3d_t *m3d)
 {

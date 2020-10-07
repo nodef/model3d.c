@@ -441,3 +441,23 @@ m3d_t *qb_load(unsigned char *data, int size)
     }
     return m3d;
 }
+
+/**
+ * Convert surfaces and other parameterized shapes into voxel volume
+ */
+void voxelize_shapes(int n, m3d_t *m3d)
+{
+    if(n <= 0 || !m3d->numshape || !m3d->shape || !m3d->numvertex || !m3d->vertex) return;
+    /* TODO */
+    fprintf(stderr,"m3dconv: shape voxelization is under development.\n");
+}
+
+/**
+ * Voxelize a triangle mesh (opposite of tri_voxels() in tri.h)
+ */
+void voxelize_face(int n, m3d_t *m3d)
+{
+    if(n <= 0 || !m3d->numface || !m3d->face || !m3d->numvertex || !m3d->vertex) return;
+    /* TODO */
+    fprintf(stderr,"m3dconv: triangle mesh voxelization is under development.\n");
+}
