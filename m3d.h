@@ -1,5 +1,6 @@
 /*
  * m3d.h
+ * https://gitlab.com/bztsrc/model3d
  *
  * Copyright (C) 2020 bzt (bztsrc@gitlab)
  *
