@@ -61,6 +61,8 @@ Model 3D Converter by bzt Copyright (C) 2019 MIT license
  out:   output M3D filename
 ```
 
+[[_TOC_]]
+
 Usage Examples
 --------------
 
