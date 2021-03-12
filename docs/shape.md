@@ -9,6 +9,8 @@ material as string, vc_t as a floating point number, and everything else as an i
 Shapes are mainly used with [CAD models](https://gitlab.com/bztsrc/model3d/blob/master/docs/CAD.md) and provide an alternative
 to polygon meshes. They do not use skin groups, each shape explicitly belongs to one bone only.
 
+[[_TOC_]]
+
 Command Arguments
 -----------------
 

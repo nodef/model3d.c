@@ -3,6 +3,8 @@ Model 3D SDK Usage
 
 This is the API manual. For the function reference, see the [API](https://gitlab.com/bztsrc/model3d/blob/master/docs/API.md) documentation.
 
+[[_TOC_]]
+
 Preface
 -------
 

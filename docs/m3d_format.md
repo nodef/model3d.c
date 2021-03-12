@@ -16,6 +16,8 @@ __IMPORTANT NOTE__ the license is MIT. This does not mean you should change the 
 intention with the permissive license is to allow embedding M3D into any project (Open Source, proprietary, hobby and commertial),
 and to allow you to specify and add your own chunks; and *not* to mess up M3D compatibility between software. Keep this in mind!
 
+[[_TOC_]]
+
 ## Quick Glossary
 
  - texture: a 2d image, inlined or stored separately to the model

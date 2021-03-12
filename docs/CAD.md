@@ -4,6 +4,8 @@ CAD Data in Model 3D Files
 The [Model 3D](https://gitlab.com/bztsrc/model3d/blob/master/docs/m3d_format.md) format is capable of storing CAD-related
 information and basic meta information. This document summarize them and their usage.
 
+[[_TOC_]]
+
 Shapes
 ------
 

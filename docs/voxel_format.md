@@ -6,6 +6,8 @@ files. This format is very complex, so I thought it could be helpful to have a s
 
 All numbers are in little endian format.
 
+[[_TOC_]]
+
 ## File Header Chunk
 
 File starts with an 8 bytes long file header.

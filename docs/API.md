@@ -29,6 +29,8 @@ By default, only the C API is used. To include the C++ wrapper class, use
 #include <m3d.h>
 ```
 
+[[_TOC_]]
+
 Configuration
 -------------
 

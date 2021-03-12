@@ -22,6 +22,8 @@ separated libraries as well. For a linked material library, only the material's 
 should be another model with only the definitions. There it is the loader application's responsibility to link a 3D model with
 the model containing the materials.
 
+[[_TOC_]]
+
 ## Header
 
 Starts with the magic string "3dmodel" (lowercase, in contrast to the binary variant which has uppercase magic).

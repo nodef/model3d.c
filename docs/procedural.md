@@ -1,6 +1,8 @@
 Procedural Model 3D Files
 =========================
 
+[[_TOC_]]
+
 Binding with Script Interpreters
 --------------------------------
 
