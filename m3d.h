@@ -92,7 +92,9 @@ typedef uint8_t M3D_VOXEL;
 #define M3D_BONEMAXLEVEL 8
 #endif
 #ifndef _MSC_VER
+#ifndef _inline
 #define _inline __inline__
+#endif
 #define _pack __attribute__((packed))
 #define _unused __attribute__((unused))
 #else
@@ -3854,7 +3856,7 @@ postprocess:
             model->vertex[enorm+5].x = (M3D_FLOAT)1.0;
             /* this is a fast, not so memory efficient version, only basic face culling used */
             min_x = min_y = min_z = 2147483647L;
-            max_x = max_y = max_z = -2147483648L;
+            max_x = max_y = max_z = -2147483647L;
             for(i = 0; i < model->numvoxel; i++) {
                 if(model->voxel[i].x + (int32_t)model->voxel[i].w > max_x) max_x = model->voxel[i].x + (int32_t)model->voxel[i].w;
                 if(model->voxel[i].x < min_x) min_x = model->voxel[i].x;
