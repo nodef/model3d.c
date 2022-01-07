@@ -276,8 +276,8 @@ m3d={
         try{
             for(i=0;i<t.length;i++){
                 var canvas=document.createElement("CANVAS"),gl,r;
-                canvas.width=t[i].offsetWidth;
-                canvas.height=t[i].offsetHeight;
+                canvas.width=t[i].width;
+                canvas.height=t[i].height;
                 canvas.setAttribute("id",t[i].id?t[i].id:"m3d_"+i);
                 if(t[i].className)canvas.setAttribute("class",t[i].className);
                 gl=canvas.gl=canvas.getContext("experimental-webgl")||canvas.getContext("webgl");
