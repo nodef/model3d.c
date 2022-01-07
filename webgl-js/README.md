@@ -16,6 +16,6 @@ Usage
 <img src="example_model.m3d" width="320" height="240">
 <img src="another_model.m3d" width="320" height="240">
 
-<script type="application/javascript" src="https://gitlab.com/bztsrc/model3d/raw/master/webgl-js/m3d.min.js"></script>
+<script src="https://gitlab.com/bztsrc/model3d/raw/master/webgl-js/m3d.min.js"></script>
 ```
 That's all. For inflating models, it uses [pako](http://nodeca.github.io/pako/) (already included in the minified version).
