@@ -182,13 +182,13 @@ input[name="tab"], div[rel^="tab"] { display: none; }
         <h1 class="display-3 text-white">Welcome to Model 3D!</h1>
         <p class="lead text-white">Model 3D is an application and engine neutral, universal 3D model format to store CAD models, meshes, skeletal animations and voxel images. It comes with a dependency-free, single header ANSI C/C++ SDK.</p>
         <div class="row text-center">
-        <div class="col-lg-6"><a href="https://gitlab.com/bztsrc/model3d/blob/master/docs/m3d_format.md" class="btn btn-primary btn-lg btn-block" target="_new"><img src="images/download.png" alt="Specification">Specification</a></div>
-        <div class="col-lg-6"><a href="https://gitlab.com/bztsrc/model3d/" class="btn btn-primary btn-lg btn-block" target="_new"><img src="images/gitlab.png" alt="GitLab">Browse the Source</a></div>
+        <div class="col-lg-6"><a href="https://gitlab.com/bztsrc/model3d/blob/master/docs/m3d_format.md" class="btn btn-primary btn-lg btn-block" target="new"><img src="images/download.png" alt="Specification">Specification</a></div>
+        <div class="col-lg-6"><a href="https://gitlab.com/bztsrc/model3d/" class="btn btn-primary btn-lg btn-block" target="new"><img src="images/gitlab.png" alt="GitLab">Browse the Source</a></div>
         </div>
       </header>
       <div class="card text-white bg-secondary my-4" id="features">
         <div class="card-body">
-          <p class="text-white text-center m-0">The file format and the SDK is Open Source and free as in free beer! Licensed under <a href="https://gitlab.com/bztsrc/model3d/blob/master/LICENSE" class="text-white" target="_new"><b>MIT license</b></a>.</p>
+          <p class="text-white text-center m-0">The file format and the SDK is Open Source and free as in free beer! Licensed under <a href="https://gitlab.com/bztsrc/model3d/blob/master/LICENSE" class="text-white" target="new"><b>MIT license</b></a>.</p>
         </div>
       </div>
 
@@ -197,10 +197,10 @@ input[name="tab"], div[rel^="tab"] { display: none; }
           <div class="card">
             <h4 class="card-header">Compact</h4>
             <div class="card-body">
-              <small class="card-text">The format has the best data density of all the available 3D model formats (including <a href="https://gitlab.com/bztsrc/model3d/blob/master/docs/CAD.md" target="_new">CAD</a>), easy on network traffic. Parsing is painless and lightning fast.</small>
+              <small class="card-text">The format has the best data density of all the available 3D model formats (including <a href="https://gitlab.com/bztsrc/model3d/blob/master/docs/CAD.md" target="new">CAD</a>), easy on network traffic. Parsing is painless and lightning fast.</small>
             </div>
             <div class="card-footer">
-              <a href="https://gitlab.com/bztsrc/model3d/blob/master/docs/performance.md" class="btn btn-primary" target="_new">Find Out More!</a>
+              <a href="https://gitlab.com/bztsrc/model3d/blob/master/docs/performance.md" class="btn btn-primary" target="new">Find Out More!</a>
             </div>
           </div>
         </div>
@@ -212,7 +212,7 @@ input[name="tab"], div[rel^="tab"] { display: none; }
               <small class="card-text">It can store multiple skeleton-based animations in a model file (so called actions). The SDK makes it easy to get the animation-pose for each.</small>
             </div>
             <div class="card-footer">
-              <a href="https://gitlab.com/bztsrc/model3d/blob/master/docs/usage.md" class="btn btn-primary" target="_new">Find Out More!</a>
+              <a href="https://gitlab.com/bztsrc/model3d/blob/master/docs/usage.md" class="btn btn-primary" target="new">Find Out More!</a>
             </div>
           </div>
         </div>
@@ -221,10 +221,10 @@ input[name="tab"], div[rel^="tab"] { display: none; }
           <div class="card">
             <h4 class="card-header">Procedural</h4>
             <div class="card-body">
-              <small class="card-text">Model 3D is capable of storing procedural textures and faces. Any scripting language can be used, the SDK ships <a href="https://gitlab.com/bztsrc/model3d/blob/master/m3d_lua.h" target="_new">Lua binding</a> as a Proof of Concept.</small>
+              <small class="card-text">Model 3D is capable of storing procedural textures and faces. Any scripting language can be used, the SDK ships <a href="https://gitlab.com/bztsrc/model3d/blob/master/m3d_lua.h" target="new">Lua binding</a> as a Proof of Concept.</small>
             </div>
             <div class="card-footer">
-              <a href="https://gitlab.com/bztsrc/model3d/blob/master/docs/procedural.md" class="btn btn-primary" target="_new">Find Out More!</a>
+              <a href="https://gitlab.com/bztsrc/model3d/blob/master/docs/procedural.md" class="btn btn-primary" target="new">Find Out More!</a>
             </div>
           </div>
         </div>
@@ -233,10 +233,10 @@ input[name="tab"], div[rel^="tab"] { display: none; }
           <div class="card">
             <h4 class="card-header">Integration</h4>
             <div class="card-body">
-              <small class="card-text">Extremely easy to integrate into any project. A <a href="https://blender.org" target="_new">Blender</a> plugin is provided to export M3D models, which can be also loaded with the <a href="https://gitlab.com/bztsrc/model3d/tree/master/assimp/" target="_new">Assimp</a> library.</small>
+              <small class="card-text">Extremely easy to integrate into any project. A <a href="https://blender.org" target="new">Blender</a> plugin is provided to export M3D models, which can be also loaded with the <a href="https://gitlab.com/bztsrc/model3d/tree/master/assimp/" target="new">Assimp</a> library.</small>
             </div>
             <div class="card-footer">
-              <a href="https://gitlab.com/bztsrc/model3d/tree/master/blender/" class="btn btn-primary" target="_new">Find Out More!</a>
+              <a href="https://gitlab.com/bztsrc/model3d/tree/master/blender/" class="btn btn-primary" target="new">Find Out More!</a>
             </div>
           </div>
         </div>
@@ -245,15 +245,15 @@ input[name="tab"], div[rel^="tab"] { display: none; }
       <div class="row">
         <div class="col-lg-12">
           <h2>Embeddable on webpages</h2>
-          <p>With the <a href="https://gitlab.com/bztsrc/model3d/tree/master/webgl-js/" target="_new">WebGL polyfill</a>, you can include Model 3D files in webpages just like normal 2D images! Hint: drag the images below!</p>
+          <p>With the <a href="https://gitlab.com/bztsrc/model3d/tree/master/webgl-js/" target="new">WebGL polyfill</a>, you can include Model 3D files in webpages just like normal 2D images! Hint: drag the images below!</p>
         </div>
       </div>
       <div class="row text-center">
         <div class="col-lg-6 webdemo">
-          <img src="models/cube_with_vertexcolors.m3d" width="300" height="300">
+          <img src="models/cube_with_vertexcolors.m3d" width="300" height="300" alt="demo">
         </div>
         <div class="col-lg-6 webdemo">
-          <img src="models/suzanne.m3d" width="300" height="300">
+          <img src="models/suzanne.m3d" width="300" height="300" alt="demo">
         </div>
       </div>
     <hr id="sdk">
@@ -261,15 +261,15 @@ input[name="tab"], div[rel^="tab"] { display: none; }
         <div class="col-lg-12">
           <h2>Easy to use Software Development Kit</h2>
           <ul>
-            <li>The M3D SDK is an stb-style, dependency-free <a href="https://gitlab.com/bztsrc/model3d/blob/master/m3d.h" target="_new">single header</a> file written in ANSI C89, licensed under MIT.</li>
+            <li>The M3D SDK is an stb-style, dependency-free <a href="https://gitlab.com/bztsrc/model3d/blob/master/m3d.h" target="new">single header</a> file written in ANSI C89, licensed under MIT.</li>
             <li>If you prefer, the SDK can provide a C++11 wrapper class around the C API, or you can write your own.</li>
-            <li>You can configure the SDK using defines to add <a href="https://gitlab.com/bztsrc/model3d/blob/master/docs/a3d_format.md" target="_new">ASCII format</a> support or model exporting functionality.</li>
+            <li>You can configure the SDK using defines to add <a href="https://gitlab.com/bztsrc/model3d/blob/master/docs/a3d_format.md" target="new">ASCII format</a> support or model exporting functionality.</li>
             <li>You don\'t have to worry about the textures, the SDK will decompress PNG textures for you on its own (no library needed).</li>
             <li>Unlike other 3D model SDKs, the in-memory format is simple, your code that interfaces with it can be extremely simple.</li>
-            <li>Follows the K.I.S.S. principle, there\'re only <a href="https://gitlab.com/bztsrc/model3d/blob/master/docs/API.md" target="_new">5 functions in the API</a>.</li>
-            <li>The <a href="https://gitlab.com/bztsrc/model3d/blob/master/docs/usage.md" target="_new">API manual</a> provides you with detailed description and SDK usage examples.</li>
-            <li>You can integrate the <a href="https://gitlab.com/bztsrc/model3d/tree/master/m3dconv" target="_new">m3dconv</a> utility into your build environment to convert foreign models in compilation time.</li>
-            <li>There\'s a <a href="https://gitlab.com/bztsrc/model3d/tree/master/m3dview" target="_new">simple model viewer</a>, which demonstrates how to display animated models using the M3D SDK.</li>
+            <li>Follows the K.I.S.S. principle, there\'re only <a href="https://gitlab.com/bztsrc/model3d/blob/master/docs/API.md" target="new">5 functions in the API</a>.</li>
+            <li>The <a href="https://gitlab.com/bztsrc/model3d/blob/master/docs/usage.md" target="new">API manual</a> provides you with detailed description and SDK usage examples.</li>
+            <li>You can integrate the <a href="https://gitlab.com/bztsrc/model3d/tree/master/m3dconv" target="new">m3dconv</a> utility into your build environment to convert foreign models in compilation time.</li>
+            <li>There\'s a <a href="https://gitlab.com/bztsrc/model3d/tree/master/m3dview" target="new">simple model viewer</a>, which demonstrates how to display animated models using the M3D SDK.</li>
           </ul>
         </div>
       </div>
@@ -278,11 +278,11 @@ input[name="tab"], div[rel^="tab"] { display: none; }
         <div class="col-lg-12">
           <h2>Convert Anything into Model 3D</h2>
           <ul>
-            <li>The <a href="https://gitlab.com/bztsrc/model3d/tree/master/blender/" target="_new">Blender Import/Export</a> plugin makes it possible to directly save models into Model 3D format.</li>
-            <li>With the <a href="https://gitlab.com/bztsrc/model3d/tree/master/m3dconv" target="_new">m3dconv</a> command line tool you can convert almost any existing model into Model 3D easily:</li>
-            <li>Fully supports <a href="http://www.cs.utah.edu/~boulos/cs3505/obj_spec.pdf" target="_new">Wavefront OBJ</a> (including negative indices, Bezier curves / surfaces, B-spline and NURBS), and a <a href="https://webstore.ansi.org/Standards/ISO/ISO10303212016" target="_new">STEP</a> (ISO-10303-21-4 / ISO-10303-24-2) file importer is on the way.</li>
-            <li>Voxel images, like <a href="http://www.patrickmin.com/binvox/binvox.html" target="_new">BINVOX</a> files, <a href="https://minecraft.gamepedia.com/Schematic_file_format" target="_new">Minecraft Schematic</a> files, <a href="https://github.com/ephtracy/voxel-model/blob/master/MagicaVoxel-file-format-vox.txt" target="_new">Magicavoxel VOX</a> files and <a href="https://getqubicle.com/learn/article.php?id=22" target="_new">Qubicle QB</a> files can be converted too efficiently.</li>
-            <li>Other supported formats via <a href="http://assimp.org" target="_new">Assimp</a>: 3DS, 3DS MAX, X, ASE, BLEND, COLLADA (DAE), FBX, B3D, MS3D, MD5, MESH, STL, PLY and many many more...</li>
+            <li>The <a href="https://gitlab.com/bztsrc/model3d/tree/master/blender/" target="new">Blender Import/Export</a> plugin makes it possible to directly save models into Model 3D format.</li>
+            <li>With the <a href="https://gitlab.com/bztsrc/model3d/tree/master/m3dconv" target="new">m3dconv</a> command line tool you can convert almost any existing model into Model 3D easily:</li>
+            <li>Fully supports <a href="http://www.cs.utah.edu/~boulos/cs3505/obj_spec.pdf" target="new">Wavefront OBJ</a> (including negative indices, Bezier curves / surfaces, B-spline and NURBS), and a <a href="https://webstore.ansi.org/Standards/ISO/ISO10303212016" target="new">STEP</a> (ISO-10303-21-4 / ISO-10303-24-2) file importer is on the way.</li>
+            <li>Voxel images, like <a href="http://www.patrickmin.com/binvox/binvox.html" target="new">BINVOX</a> files, <a href="https://minecraft.gamepedia.com/Schematic_file_format" target="new">Minecraft Schematic</a> files, <a href="https://github.com/ephtracy/voxel-model/blob/master/MagicaVoxel-file-format-vox.txt" target="new">Magicavoxel VOX</a> files and <a href="https://getqubicle.com/learn/article.php?id=22" target="new">Qubicle QB</a> files can be converted too efficiently.</li>
+            <li>Other supported formats via <a href="http://assimp.org" target="new">Assimp</a>: 3DS, 3DS MAX, X, ASE, BLEND, COLLADA (DAE), FBX, B3D, MS3D, MD5, MESH, STL, PLY and many many more...</li>
           </ul>
         </div>
       </div>
@@ -325,7 +325,7 @@ for($i = 0; $i < count($models); $i++) {
     if($s > 1023) { $s = floor(($s + 1023)/1024); $u = " Kib"; }
     fwrite($f, '      <div class="row">
         <div class="col-lg-5 text-center"><img src="models/'.$models[$i]["p"].'.png" alt="" onclick="togglediv(this);"><div class="card-text">'.htmlspecialchars($models[$i]["n"]).'</div>
-        <a href="models/'.$models[$i]["p"].'.m3d" class="btn btn-primary" target="_new"><img src="images/download.png" alt="Download">Download</a></div>
+        <a href="models/'.$models[$i]["p"].'.m3d" class="btn btn-primary" target="new"><img src="images/download.png" alt="Download">Download</a></div>
         <div class="col-lg-7">
           <h5>'.htmlspecialchars($models[$i]["n"]).'</h5>
           <p>'.htmlspecialchars($models[$i]["l"]).'</p>
@@ -354,8 +354,7 @@ fwrite($f, '      </div>
         <p class="text-center text-white">Copyright &copy; bzt (bztsrc@gitlab) 2019.</p>
       </div>
     </footer>
-  </body>
-  <script language="javascript">
+    <script>
     function changedivs(isModels) {
       document.getElementById("content").style.display = isModels? "none" : "block";
       document.getElementById("models").style.display = isModels? "block" : "none";
@@ -396,8 +395,9 @@ fwrite($f, '      </div>
         togglediv();
         dosearch(document.getElementById("tab0").value);
     });
-  </script>
-  <script type="application/javascript" src="m3d.min.js"></script>
+    </script>
+    <script src="m3d.min.js"></script>
+  </body>
 </html>
 ');
 fclose($f);
