@@ -29,6 +29,7 @@
 #include <stdlib.h>
 #include <stdio.h>
 
+#define LUA_USE_C89 1
 #define M3D_LOG(s) fprintf(stderr,"m3d: %s\n",(s))
 #define M3D_ASCII
 #include <m3d_lua.h>

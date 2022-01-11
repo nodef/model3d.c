@@ -23,7 +23,7 @@
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
  * DEALINGS IN THE SOFTWARE.
  *
- * @brief Test is voxel tesselation is skipped
+ * @brief Test if voxel tesselation is skipped
  */
 
 #include <stdlib.h>

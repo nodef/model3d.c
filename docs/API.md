@@ -51,6 +51,7 @@ Configuration
 | `M3D_NUMBONE`        | specify maximum number of bones per vertex: 1, 2, 4 or 8; defaults to 4   |
 | `M3D_BONEMAXLEVEL`   | specify the maximum height in bone hierarchy; defaults to 8               |
 | `M3D_VERTEXTYPE`     | if defined, then adds a byte to each vertex to be used by the application |
+| `M3D_VERTEXMAX`      | if defined, then adds a parameter and maximum verteces to face records    |
 | `M3D_TX_INTERP`      | name of a function to interpret texture scripts                           |
 | `M3D_PR_INTERP`      | name of a function to interpret procedural surface scripts                |
 
@@ -81,6 +82,9 @@ Increasing this does not influence the in-memory size, and it is only important 
 
 The `M3D_VERTEXTYPE` define adds an unit8_t to each vertex. This type is not stored in the model files, it is in the in-memory
 model only, to be used by the application.
+
+Normally each polygon point contains only one vertex. With `M3D_VERTEXMAX` all points will have two: a minimum vertex and a
+maximum vertex coordinate, and the actual coordinate will be in between those, specified by an additional parameter.
 
 For `M3D_TX_INTERP` and `M3D_PR_INTERP`, see [procedural models](https://gitlab.com/bztsrc/model3d/blob/master/docs/procedural.md)
 documentation.
@@ -168,6 +172,7 @@ This function allocates a new buffer and encodes the in-memory model into a dist
 | M3D_EXP_NOFACE     | don't export model face         |
 | M3D_EXP_NONORMAL   | don't export normal vectors     |
 | M3D_EXP_NOTXTCRD   | don't export texture UV         |
+| M3D_EXP_NOVRTMAX   | don't export maximum vertex     |
 | M3D_EXP_FLIPTXTCRD | flip V in texture UVs           |
 | M3D_EXP_NORECALC   | don't recalculate coordinates   |
 | M3D_EXP_IDOSUCK    | the input is left-handed        |
@@ -447,6 +452,8 @@ typedef struct {
     uint32_t vertex[3];         /* 3D points of the triangle in CCW order */
     uint32_t normal[3];         /* normal vectors */
     uint32_t texcoord[3];       /* UV coordinates */
+    uint32_t paramid;           /* parameter index, only with M3D_VERTEXMAX */
+    uint32_t vertmax[3];        /* maximum 3D points of the triangle, only with M3D_VERTEXMAX */
 } m3df_t;
 
 uint32_t m3d_t.numface / m3df_t *m3d_t.face

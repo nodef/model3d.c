@@ -308,6 +308,10 @@ typedef struct {
     M3D_INDEX vertex[3];        /* 3D points of the triangle in CCW order */
     M3D_INDEX normal[3];        /* normal vectors */
     M3D_INDEX texcoord[3];      /* UV coordinates */
+#ifdef M3D_VERTEXMAX
+    M3D_INDEX paramid;          /* parameter index */
+    M3D_INDEX vertmax[3];       /* maximum 3D points of the triangle in CCW order */
+#endif
 } m3df_t;
 #define m3d_face_t m3df_t
 
@@ -316,6 +320,7 @@ typedef struct {
     char *name;
 } m3dvi_t;
 #define m3d_voxelitem_t m3dvi_t
+#define m3d_parameter_t m3dvi_t
 
 /* voxel types (voxel palette) */
 typedef struct {
@@ -505,6 +510,10 @@ typedef struct {
     m3ds_t *skin;               /* skin data */
     M3D_INDEX nummaterial;
     m3dm_t *material;           /* material list */
+#ifdef M3D_VERTEXMAX
+    M3D_INDEX numparam;
+    m3dvi_t *param;             /* parameters and their values list */
+#endif
     M3D_INDEX numface;
     m3df_t *face;               /* model face, polygon (triangle) mesh */
     M3D_INDEX numvoxtype;
@@ -544,6 +553,7 @@ typedef struct {
 #define M3D_EXP_EXTRA       (1<<11)
 #define M3D_EXP_NOZLIB      (1<<14)
 #define M3D_EXP_ASCII       (1<<15)
+#define M3D_EXP_NOVRTMAX    (1<<16)
 
 /*** error codes ***/
 #define M3D_SUCCESS         0
@@ -2380,6 +2390,9 @@ m3d_t *m3d_load(unsigned char *data, m3dread_t readfilecb, m3dfree_t freecb, m3d
     float f;
     m3d_t *model;
     M3D_INDEX mi;
+#ifdef M3D_VERTEXMAX
+    M3D_INDEX pi;
+#endif
     M3D_FLOAT w;
     m3dcd_t *cd;
     m3dtx_t *tx;
@@ -2672,6 +2685,9 @@ m3d_t *m3d_load(unsigned char *data, m3dread_t readfilecb, m3dfree_t freecb, m3d
             /* mesh */
             if(!memcmp(pe, "Mesh", 4)) {
                 mi = M3D_UNDEF;
+#ifdef M3D_VERTEXMAX
+                pi = M3D_UNDEF;
+#endif
                 while(*ptr && *ptr != '\r' && *ptr != '\n') {
                     if(*ptr == 'u') {
                         ptr = _m3d_findarg(ptr);
@@ -2692,12 +2708,36 @@ m3d_t *m3d_load(unsigned char *data, m3dread_t readfilecb, m3dfree_t freecb, m3d
                             } else
                                 M3D_FREE(pe);
                         }
+                    } else
+                    if(*ptr == 'p') {
+                        ptr = _m3d_findarg(ptr);
+                        if(!*ptr) goto asciiend;
+#ifdef M3D_VERTEXMAX
+                        pi = M3D_UNDEF;
+                        if(*ptr != '\r' && *ptr != '\n') {
+                            pe = _m3d_safestr(ptr, 0);
+                            if(!pe || !*pe) goto asciiend;
+                            for(j = 0; j < model->numparam; j++)
+                                if(!strcmp(pe, model->param[j].name)) { pi = (M3D_INDEX)j; break; }
+                            if(pi == M3D_UNDEF) {
+                                pi = model->numparam++;
+                                model->param = (m3dvi_t*)M3D_REALLOC(model->param, model->numparam * sizeof(m3dvi_t));
+                                if(!model->param) goto memerr;
+                                model->param[pi].name = pe;
+                                model->param[pi].count = 0;
+                            } else
+                                M3D_FREE(pe);
+                        }
+#endif
                     } else {
                         i = model->numface++;
                         model->face = (m3df_t*)M3D_REALLOC(model->face, model->numface * sizeof(m3df_t));
                         if(!model->face) goto memerr;
                         memset(&model->face[i], 255, sizeof(m3df_t)); /* set all index to -1 by default */
                         model->face[i].materialid = mi;
+#ifdef M3D_VERTEXMAX
+                        model->face[i].paramid = pi;
+#endif
                         /* hardcoded triangles. */
                         for(j = 0; j < 3; j++) {
                             /* vertex */
@@ -2717,6 +2757,15 @@ m3d_t *m3d_load(unsigned char *data, m3dread_t readfilecb, m3dfree_t freecb, m3d
                                     /* normal */
                                     ptr = _m3d_getint(ptr, &k);
                                     model->face[i].normal[j] = (M3D_INDEX)k;
+                                    if(!*ptr) goto asciiend;
+                                }
+                                if(*ptr == '/') {
+                                    ptr++;
+                                    /* maximum */
+                                    ptr = _m3d_getint(ptr, &k);
+#ifdef M3D_VERTEXMAX
+                                    model->face[i].vertmax[j] = (M3D_INDEX)k;
+#endif
                                     if(!*ptr) goto asciiend;
                                 }
                             }
@@ -3525,22 +3574,47 @@ memerr:         M3D_LOG("Out of memory");
             /* mesh */
             data += sizeof(m3dchunk_t);
             mi = M3D_UNDEF;
+#ifdef M3D_VERTEXMAX
+            pi = M3D_UNDEF;
+#endif
             am = model->numface;
             while(data < chunk) {
                 k = *data++;
                 n = k >> 4;
                 k &= 15;
                 if(!n) {
-                    /* use material */
-                    mi = M3D_UNDEF;
-                    M3D_GETSTR(name);
-                    if(name) {
-                        for(j = 0; j < model->nummaterial; j++)
-                            if(!strcmp(name, model->material[j].name)) {
-                                mi = (M3D_INDEX)j;
-                                break;
+                    if(!k) {
+                        /* use material */
+                        mi = M3D_UNDEF;
+                        M3D_GETSTR(name);
+                        if(name) {
+                            for(j = 0; j < model->nummaterial; j++)
+                                if(!strcmp(name, model->material[j].name)) {
+                                    mi = (M3D_INDEX)j;
+                                    break;
+                                }
+                            if(mi == M3D_UNDEF) model->errcode = M3D_ERR_MTRL;
+                        }
+                    } else {
+                        /* use parameter */
+                        M3D_GETSTR(name);
+#ifdef M3D_VERTEXMAX
+                        pi = M3D_UNDEF;
+                        if(name) {
+                            for(j = 0; j < model->numparam; j++)
+                                if(!strcmp(name, model->param[j].name)) {
+                                    pi = (M3D_INDEX)j;
+                                    break;
+                                }
+                            if(pi == M3D_UNDEF) {
+                                pi = model->numparam++;
+                                model->param = (m3dvi_t*)M3D_REALLOC(model->param, model->numparam * sizeof(m3dvi_t));
+                                if(!model->param) goto memerr;
+                                model->param[pi].name = name;
+                                model->param[pi].count = 0;
                             }
-                        if(mi == M3D_UNDEF) model->errcode = M3D_ERR_MTRL;
+                        }
+#endif
                     }
                     continue;
                 }
@@ -3553,6 +3627,9 @@ memerr:         M3D_LOG("Out of memory");
                 }
                 memset(&model->face[i], 255, sizeof(m3df_t)); /* set all index to -1 by default */
                 model->face[i].materialid = mi;
+#ifdef M3D_VERTEXMAX
+                model->face[i].paramid = pi;
+#endif
                 for(j = 0; data < chunk && j < n; j++) {
                     /* vertex */
                     data = _m3d_getidx(data, model->vi_s, &model->face[i].vertex[j]);
@@ -3564,6 +3641,13 @@ memerr:         M3D_LOG("Out of memory");
                         data = _m3d_getidx(data, model->vi_s, &model->face[i].normal[j]);
 #ifndef M3D_NONORMALS
                     if(model->face[i].normal[j] == M3D_UNDEF) neednorm = 1;
+#endif
+                    /* maximum */
+                    if(k & 4)
+#ifdef M3D_VERTEXMAX
+                        data = _m3d_getidx(data, model->vi_s, &model->face[i].vertmax[j]);
+#else
+                        data += model->vi_s;
 #endif
                 }
                 if(j != n) { M3D_LOG("Invalid mesh"); model->numface = 0; model->errcode = M3D_ERR_UNKMESH; return model; }
@@ -4643,6 +4727,9 @@ unsigned char *m3d_save(m3d_t *model, int quality, int flags, unsigned int *size
     int maxvox = 0, minvox = 0;
     M3D_FLOAT scale = (M3D_FLOAT)0.0, min_x, max_x, min_y, max_y, min_z, max_z;
     M3D_INDEX last, *vrtxidx = NULL, *mtrlidx = NULL, *tmapidx = NULL, *skinidx = NULL;
+#ifdef M3D_VERTEXMAX
+    M3D_INDEX lastp;
+#endif
     uint32_t idx, numcmap = 0, *cmap = NULL, numvrtx = 0, maxvrtx = 0, numtmap = 0, maxtmap = 0, numproc = 0;
     uint32_t numskin = 0, maxskin = 0, numstr = 0, maxt = 0, maxbone = 0, numgrp = 0, maxgrp = 0, *grpidx = NULL;
     uint8_t *opa;
@@ -4734,18 +4821,28 @@ unsigned char *m3d_save(m3d_t *model, int quality, int flags, unsigned int *size
                     k = model->face[i].texcoord[j];
                     if(k < model->numtmap && !(flags & M3D_EXP_NOTXTCRD))
                         tmapidx[k] = 0;
+#ifdef M3D_VERTEXMAX
+                    k = model->face[i].vertmax[j];
+                    if(k < model->numvertex && !(flags & M3D_EXP_NOVRTMAX))
+                        vrtxidx[k] = 0;
+#endif
                 }
                 /* convert from CW to CCW */
                 if(flags & M3D_EXP_IDOSUCK) {
                     j = face[i].data.vertex[1];
                     face[i].data.vertex[1] = face[i].data.vertex[2];
-                    face[i].data.vertex[2] = face[i].data.vertex[1];
+                    face[i].data.vertex[2] = j;
                     j = face[i].data.normal[1];
                     face[i].data.normal[1] = face[i].data.normal[2];
-                    face[i].data.normal[2] = face[i].data.normal[1];
+                    face[i].data.normal[2] = j;
                     j = face[i].data.texcoord[1];
                     face[i].data.texcoord[1] = face[i].data.texcoord[2];
-                    face[i].data.texcoord[2] = face[i].data.texcoord[1];
+                    face[i].data.texcoord[2] = j;
+#ifdef M3D_VERTEXMAX
+                    j = face[i].data.vertmax[1];
+                    face[i].data.vertmax[1] = face[i].data.vertmax[2];
+                    face[i].data.vertmax[2] = j;
+#endif
                 }
             }
         }
@@ -5058,7 +5155,7 @@ unsigned char *m3d_save(m3d_t *model, int quality, int flags, unsigned int *size
         if(max_y > scale) scale = max_y;
         if(min_z > scale) scale = min_z;
         if(max_z > scale) scale = max_z;
-        if(scale == (M3D_FLOAT)0.0) scale = (M3D_FLOAT)1.0;
+        if(scale <= (M3D_FLOAT)0.0) scale = (M3D_FLOAT)1.0;
         if(scale != (M3D_FLOAT)1.0) {
             for(i = 0; i < numvrtx; i++) {
                 if(vrtx[i].data.skinid == M3D_INDEXMAX) continue;
@@ -5267,6 +5364,9 @@ memerr: if(vrtxidx) M3D_FREE(vrtxidx);
         if(model->numface && face && !(flags & M3D_EXP_NOFACE)) {
             ptr -= (uintptr_t)out; len = (unsigned int)((uintptr_t)ptr + (uintptr_t)(model->numface * 128) + (uintptr_t)6);
             last = M3D_UNDEF;
+#ifdef M3D_VERTEXMAX
+            lastp = M3D_UNDEF;
+#endif
             if(!(flags & M3D_EXP_NOMATERIAL))
                 for(i = 0; i < model->numface; i++) {
                     j = face[i].data.materialid < model->nummaterial ? face[i].data.materialid : M3D_UNDEF;
@@ -5276,11 +5376,23 @@ memerr: if(vrtxidx) M3D_FREE(vrtxidx);
                             len += (unsigned int)strlen(model->material[last].name);
                         len += 6;
                     }
+#ifdef M3D_VERTEXMAX
+                    j = face[i].data.paramid < model->numparam ? face[i].data.paramid : M3D_UNDEF;
+                    if(j != lastp) {
+                        lastp = j;
+                        if(lastp < model->numparam)
+                            len += (unsigned int)strlen(model->param[lastp].name);
+                        len += 6;
+                    }
+#endif
                 }
             out = (unsigned char*)M3D_REALLOC(out, len); ptr += (uintptr_t)out;
             if(!out) { setlocale(LC_NUMERIC, ol); goto memerr; }
             ptr += sprintf(ptr, "Mesh\r\n");
             last = M3D_UNDEF;
+#ifdef M3D_VERTEXMAX
+            lastp = M3D_UNDEF;
+#endif
             for(i = 0; i < model->numface; i++) {
                 j = face[i].data.materialid < model->nummaterial ? face[i].data.materialid : M3D_UNDEF;
                 if(!(flags & M3D_EXP_NOMATERIAL) && j != last) {
@@ -5293,17 +5405,38 @@ memerr: if(vrtxidx) M3D_FREE(vrtxidx);
                     } else
                         ptr += sprintf(ptr, "use\r\n");
                 }
+#ifdef M3D_VERTEXMAX
+                j = face[i].data.paramid < model->numparam ? face[i].data.paramid : M3D_UNDEF;
+                if(!(flags & M3D_EXP_NOVRTMAX) && j != lastp) {
+                    lastp = j;
+                    if(lastp < model->numparam) {
+                        sn = _m3d_safestr(model->param[lastp].name, 0);
+                        if(!sn) { setlocale(LC_NUMERIC, ol); goto memerr; }
+                        ptr += sprintf(ptr, "par %s\r\n", sn);
+                        M3D_FREE(sn); sn = NULL;
+                    } else
+                        ptr += sprintf(ptr, "par\r\n");
+                }
+#endif
                 /* hardcoded triangles. Should be repeated as many times as the number of edges in polygon */
                 for(j = 0; j < 3; j++) {
                     ptr += sprintf(ptr, "%s%d", j?" ":"", vrtxidx[face[i].data.vertex[j]]);
-                    k = M3D_NOTDEFINED;
+                    k = l = M3D_NOTDEFINED;
                     if(!(flags & M3D_EXP_NOTXTCRD) && (face[i].data.texcoord[j] != M3D_UNDEF) &&
                         (tmapidx[face[i].data.texcoord[j]] != M3D_UNDEF)) {
                             k = tmapidx[face[i].data.texcoord[j]];
                             ptr += sprintf(ptr, "/%d", k);
                     }
-                    if(!(flags & M3D_EXP_NONORMAL) && (face[i].data.normal[j] != M3D_UNDEF))
-                        ptr += sprintf(ptr, "%s/%d", k == M3D_NOTDEFINED? "/" : "", vrtxidx[face[i].data.normal[j]]);
+                    if(!(flags & M3D_EXP_NONORMAL) && (face[i].data.normal[j] != M3D_UNDEF)) {
+                        l = vrtxidx[face[i].data.normal[j]];
+                        ptr += sprintf(ptr, "%s/%d", k == M3D_NOTDEFINED? "/" : "", l);
+                    }
+#ifdef M3D_VERTEXMAX
+                    if(!(flags & M3D_EXP_NOVRTMAX) && (face[i].data.vertmax[j] != M3D_UNDEF)) {
+                        ptr += sprintf(ptr, "%s%s/%d", k == M3D_NOTDEFINED? "/" : "", l == M3D_NOTDEFINED? "/" : "",
+                            vrtxidx[face[i].data.vertmax[j]]);
+                    }
+#endif
                 }
                 ptr += sprintf(ptr, "\r\n");
             }
@@ -5814,6 +5947,9 @@ memerr: if(vrtxidx) M3D_FREE(vrtxidx);
             length = (uint32_t*)((uint8_t*)h + len + 4);
             out = (uint8_t*)h + len + 8;
             last = M3D_UNDEF;
+#ifdef M3D_VERTEXMAX
+            lastp = M3D_UNDEF;
+#endif
             for(i = 0; i < model->numface; i++) {
                 if(!(flags & M3D_EXP_NOMATERIAL) && face[i].data.materialid != last) {
                     last = face[i].data.materialid;
@@ -5821,12 +5957,25 @@ memerr: if(vrtxidx) M3D_FREE(vrtxidx);
                     *out++ = 0;
                     out = _m3d_addidx(out, si_s, idx);
                 }
+#ifdef M3D_VERTEXMAX
+                if(!(flags & M3D_EXP_NOVRTMAX) && face[i].data.paramid != lastp) {
+                    lastp = face[i].data.paramid;
+                    idx = lastp < model->numparam ? _m3d_stridx(str, numstr, model->param[lastp].name) : 0;
+                    *out++ = 0;
+                    out = _m3d_addidx(out, si_s, idx);
+                }
+#endif
                 /* hardcoded triangles. */
                 k = (3 << 4) |
                     (((flags & M3D_EXP_NOTXTCRD) || !ti_s || face[i].data.texcoord[0] == M3D_UNDEF ||
                     face[i].data.texcoord[1] == M3D_UNDEF || face[i].data.texcoord[2] == M3D_UNDEF) ? 0 : 1) |
                     (((flags & M3D_EXP_NONORMAL) || face[i].data.normal[0] == M3D_UNDEF ||
-                    face[i].data.normal[1] == M3D_UNDEF || face[i].data.normal[2] == M3D_UNDEF) ? 0 : 2);
+                    face[i].data.normal[1] == M3D_UNDEF || face[i].data.normal[2] == M3D_UNDEF) ? 0 : 2)
+#ifdef M3D_VERTEXMAX
+                    | (((flags & M3D_EXP_NOVRTMAX) || face[i].data.vertmax[0] == M3D_UNDEF ||
+                    face[i].data.vertmax[1] == M3D_UNDEF || face[i].data.vertmax[2] == M3D_UNDEF) ? 0 : 4)
+#endif
+                    ;
                 *out++ = k;
                 for(j = 0; j < 3; j++) {
                     out = _m3d_addidx(out, vi_s, vrtxidx[face[i].data.vertex[j]]);
@@ -5834,6 +5983,10 @@ memerr: if(vrtxidx) M3D_FREE(vrtxidx);
                         out = _m3d_addidx(out, ti_s, tmapidx[face[i].data.texcoord[j]]);
                     if(k & 2)
                         out = _m3d_addidx(out, vi_s, vrtxidx[face[i].data.normal[j]]);
+#ifdef M3D_VERTEXMAX
+                    if(k & 4)
+                        out = _m3d_addidx(out, vi_s, vrtxidx[face[i].data.vertmax[j]]);
+#endif
                 }
             }
             *length = (uint32_t)((uintptr_t)out - (uintptr_t)((uint8_t*)h + len));

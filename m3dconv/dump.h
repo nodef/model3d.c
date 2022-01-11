@@ -41,7 +41,7 @@ int dump_file(unsigned char *data, unsigned int size, int dump)
     static char *in[] = { "uint8_t", "uint16_t", "uint32_t", "(none)" };
     static char *pf[] = { "color ", "uint8 ", "uint16", "uint32", "float ", "map   " };
     unsigned int len, vc_s, vi_s, si_s, ci_s, ti_s, bi_s, nb_s, sk_s, fc_s, hi_s, fi_s, vd_s, vp_s, *cmap = NULL;
-    int i, j, k, l, m, n, d, nv = 0, nt = 0, nb = 0, nc = 0, nvt = 0;
+    int i, j, k, l, m, n, d, nv = 0, nt = 0, np = 0, nb = 0, nc = 0, nvt = 0;
     m3dcd_t *cd;
 
     if(!data || !size) return 1;
@@ -459,6 +459,20 @@ int dump_file(unsigned char *data, unsigned int size, int dump)
                             printf("   use material ");
                             printf(si_s == 1 ? "%02x " : (si_s == 2 ? "%04x " : "%08x "), l);
                             printf("'%s'\n", l ? str + l : "");
+                        } else
+                        if(out[0] == 1) {
+                            if(dump>2)printf("         %02x", out[0]);
+                            out++;
+                            l = 0;
+                            switch(si_s) {
+                                case 1: l = out[0]; out++; break;
+                                case 2: l = *((uint16_t*)out); out += 2; break;
+                                case 4: l = *((uint32_t*)out); out += 4; break;
+                            }
+                            printf("   use parameter ");
+                            printf(si_s == 1 ? "%02x " : (si_s == 2 ? "%04x " : "%08x "), l);
+                            printf("'%s'\n", l ? str + l : "");
+                            np++;
                         } else {
                             if(dump>2)printf("  %5d. %02x", d, out[0]);
                             d++;
@@ -466,9 +480,11 @@ int dump_file(unsigned char *data, unsigned int size, int dump)
                             l = k >> 4;
                             if(dump>2)printf(" (edge=%d%s%s) { ", l, k & 1 ? ",uv" : "", k & 2 ? ",n" : "");
                             if(!nt && (k & 1)) { fprintf(stderr, "ERROR: UV index without texture map\n"); return 1; }
+                            if(!np && (k & 4)) { fprintf(stderr, "ERROR: maximum vertex without parameter\n"); return 1; }
                             for(j = 0; j < l; j++) {
                                 if(dump > 2) {
                                     if(j) printf(", ");
+                                    m = nv;
                                     switch(vi_s) {
                                         case 1: printf("%02x (p=%d)", out[0], (int8_t)out[0]); m = out[0]; out++; break;
                                         case 2: printf("%04x (p=%d)", *((uint16_t*)out), *((int16_t*)out)); m = *((uint16_t*)out); out += 2; break;
@@ -494,6 +510,17 @@ int dump_file(unsigned char *data, unsigned int size, int dump)
                                             case 1: printf(" %02x (n=%d)", out[0], (int8_t)out[0]); m = out[0]; out++; break;
                                             case 2: printf(" %04x (n=%d)", *((uint16_t*)out), *((int16_t*)out)); m = *((uint16_t*)out); out += 2; break;
                                             case 4: printf(" %08x (n=%d)", *((uint32_t*)out), *((int32_t*)out)); m = *((uint32_t*)out); out += 4; break;
+                                        }
+                                        if(m >= nv) { printf("\n"); fprintf(stderr, "ERROR: vertex index out of bound\n"); return 1; }
+                                    } else out += vi_s;
+                                }
+                                if(k & 4) {
+                                    if(dump > 2) {
+                                        m = nv;
+                                        switch(vi_s) {
+                                            case 1: printf(" %02x (m=%d)", out[0], (int8_t)out[0]); m = out[0]; out++; break;
+                                            case 2: printf(" %04x (m=%d)", *((uint16_t*)out), *((int16_t*)out)); m = *((uint16_t*)out); out += 2; break;
+                                            case 4: printf(" %08x (m=%d)", *((uint32_t*)out), *((int32_t*)out)); m = *((uint32_t*)out); out += 4; break;
                                         }
                                         if(m >= nv) { printf("\n"); fprintf(stderr, "ERROR: vertex index out of bound\n"); return 1; }
                                     } else out += vi_s;
@@ -1044,10 +1071,20 @@ void dump_cstruct(m3d_t *model)
     if(model->numface && model->face) {
         printf("m3d_t.face[%d] = {", model->numface);
         for(i = 0; i < model->numface; i++)
+#ifdef M3D_VERTEXMAX
+            printf("%s\n  { materialid:%d, paramid:%d, vertex[3]={%d,%d,%d}, vertmax[3]={%d,%d,%d}, normal[3]={%d,%d,%d}, "
+                "texcoord[3]={%d,%d,%d} }", i ? ", ":" ",
+                model->face[i].materialid, model->face[i].paramid,
+                model->face[i].vertex[0], model->face[i].vertex[1], model->face[i].vertex[2],
+                model->face[i].vertmax[0], model->face[i].vertmax[1], model->face[i].vertmax[2],
+                model->face[i].normal[0], model->face[i].normal[1], model->face[i].normal[2],
+                model->face[i].texcoord[0], model->face[i].texcoord[1], model->face[i].texcoord[2]);
+#else
             printf("%s\n  { materialid:%d, vertex[3]={%d,%d,%d}, normal[3]={%d,%d,%d}, texcoord[3]={%d,%d,%d} }", i ? ", ":" ",
                 model->face[i].materialid, model->face[i].vertex[0], model->face[i].vertex[1], model->face[i].vertex[2],
                 model->face[i].normal[0], model->face[i].normal[1], model->face[i].normal[2],
                 model->face[i].texcoord[0], model->face[i].texcoord[1], model->face[i].texcoord[2]);
+#endif
         printf("\n}\n\n");
     }
 

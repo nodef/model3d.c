@@ -47,6 +47,7 @@ int forcevoxpal = 0;
 #define M3D_ASCII
 #define M3D_LOG(x) do{if(verbose>1)printf("  %s\n",x);}while(0)
 #define M3D_VERTEXTYPE
+#define M3D_VERTEXMAX
 #define M3D_NOVOXELS
 #include <m3d.h>
 

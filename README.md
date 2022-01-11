@@ -89,16 +89,14 @@ on your own is allowed by the license, and reading a colored mesh is pretty easy
 ```c
 #include <stdint.h>             /* int8_t, int16_t, int32_t, uint16_t, uint32_t */
 #include <stdlib.h>             /* realloc */
+#include <string.h>             /* memcmp */
 /*#include <stb_image.h>*/      /* include only if you want to load stream compressed models too */
-
-#define ISMAG(p,a,b,c,d) ((p)[0]==(a) && (p)[1]==(b) && (p)[2]==(c) && (p)[3]==(d))
 ```
 Note that including [stb_image](http://nothings.org/stb) is optional. However you probably might want to decode PNG textures, so
 sooner or later you'll include it anyway. The only real dependency is standard integer types and realloc from libc (gcc can provide
-both as built-ins). The ISMAG() macro is just checking magic chunk identifiers. We could have used memcmp() instead, but this is
-faster.
+both as built-ins).
 ```c
-const unsigned char *data;      /* input buffer with binary .m3d data */
+const unsigned char *data;      /* input buffer with binary .m3d, series of 4 byte magic, 4 byte length, length bytes data */
 
 typedef struct {
     float x, y, z;
@@ -116,16 +114,19 @@ element is indexing a vertex, and 3 subsequent elements give a triangle. The len
 
 After this little preface, without any further ado, here comes the loader:
 ```c
-if(ISMAG(data, '3','D','M','O')) {                                      /* check file magic */
+if(!memcmp(data, "3DMO", 4)) {                                          /* check file magic */
     uint32_t len = *((uint32_t*)(data + 4)) - 8;                        /* helper variable for buffer and chunk length */
-    if(ISMAG(data + 8, 'P','R','V','W')) {                              /* skip over optional preview image chunk */
+
+    if(!memcmp(data + 8, "PRVW", 4)) {                                  /* skip over optional preview image chunk */
         len -= *((uint32_t*)(data + 12)); data += *((uint32_t*)(data + 12)); }
+
 #if defined(STBI_INCLUDE_STB_IMAGE_H) && !defined(STBI_NO_ZLIB)
-    unsigned char *ptr = ISMAG(data + 8, 'H','E','A','D') ? data + 8 :  /* get a pointer to the first uncompressed chunk */
+    unsigned char *ptr = !memcmp(data + 8, "HEAD", 4) ? data + 8 :      /* get a pointer to the first uncompressed chunk */
         stbi_zlib_decode_malloc_guesssize_headerflag((const char*)data + 8, len, 16384, &len, 1);
 #else
     unsigned char *ptr = data + 8;                                      /* get a pointer to the first chunk, the model header */
 #endif
+
     unsigned char *end = ptr + len;                                     /* get buffer end pointer (for safety) */
     uint32_t *cmap = NULL;                                              /* pointer to color map */
     int vc_s = 1 << ((ptr[12] >> 0) & 3);                               /* vertex coordinate size */
@@ -134,16 +135,16 @@ if(ISMAG(data, '3','D','M','O')) {                                      /* check
     int ci_s = 1 << ((ptr[12] >> 6) & 3);                               /* color index size */
     int ti_s = 1 << ((ptr[13] >> 0) & 3);                               /* texture map index size */
     int sk_s = 1 << ((ptr[13] >> 6) & 3);                               /* skin index size */
-    float size_m = *((float*)(ptr + 8));                                /* get model size */
+    float size_m = *((float*)(ptr + 8));                                /* get model metric size */
     data = ptr + *((uint32_t*)(ptr + 4));                               /* jump over model header chunk */
 
-    while(!ISMAG(data, 'O','M','D','3')) {                              /* iterate through chunks until we reach the last */
+    while(data < end && memcmp(data, "OMD3", 4)) {                      /* iterate through chunks until we reach the last */
         ptr = data + 8;                                                 /* pointer to chunk data */
         len = *((uint32_t*)(data + 4));                                 /* get chunk length */
 
-        if(ISMAG(data, 'C','M','A','P')) { cmap=(uint32_t*)ptr; } else  /* found color map chunk (unique chunk) */
+        if(!memcmp(data, "CMAP", 4)) { cmap = (uint32_t*)ptr; } else    /* found color map chunk (unique chunk) */
 
-        if(ISMAG(data, 'V','R','T','S')) {                              /* found vertex chunk (unique chunk) */
+        if(!memcmp(data, "VRTS", 4)) {                                  /* found vertex chunk (unique chunk) */
             numvertex = (len - 8) / ((ci_s != 8 ? ci_s : 0) + (sk_s != 8 ? sk_s : 0) + 4 * vc_s);
             vertex = (vertex_t*)realloc(vertex, numvertex * sizeof(vertex_t));
             for(int i = 0; i < numvertex; i++) {                        /* read in data for each vertex */
@@ -177,7 +178,7 @@ if(ISMAG(data, '3','D','M','O')) {                                      /* check
             }
         } else
 
-        if(ISMAG(data, 'M','E','S','H')) {                              /* found mesh chunk (could be more) */
+        if(!memcmp(data, "MESH", 4)) {                                  /* found mesh chunk (could be more) */
             while(ptr < data + len) {
                 int rmagic = *ptr++;                                    /* get record magic */
                 int np = rmagic >> 4;
@@ -193,6 +194,7 @@ if(ISMAG(data, '3','D','M','O')) {                                      /* check
                     }
                     if(rmagic & 1) ptr += ti_s;                         /* skip over texture UV if exists */
                     if(rmagic & 2) ptr += vi_s;                         /* skip over normal vector if exists */
+                    if(rmagic & 4) ptr += vi_s;                         /* skip over maximum vertex if exists */
                 }
             }
         }

@@ -478,7 +478,8 @@ encoded in the magic byte's least significant 4 bits. The number of vertices is 
 |-----------|---------------------------------------------------------------|
 | 0         | texture coordinate index in the record                        |
 | 1         | normal vector index in the record                             |
-| 2-3       | reserved for future use, must be zero                         |
+| 2         | maximum vertex index in the record                            |
+| 3         | reserved for future use, must be zero                         |
 | 4-7       | number of points int this poly (3 = triangle, 4 = quad, ...)  |
 
 Please note that the file format is capable of storing points, lines, triangles, quads and other polygons up to 15 sides, however
@@ -486,12 +487,12 @@ the [M3D SDK](https://gitlab.com/bztsrc/model3d/blob/master/m3d.h) only supports
 
 | Magic bit | Description                                                   |
 |-----------|---------------------------------------------------------------|
-| 0-3       | property (0 - material)                                       |
+| 0-3       | property (0 - material, 1 - parameter)                        |
 | 4-7       | must be zero                                                  |
 
 Records with zero vertices are special records, which set particular properties. Subsequent polygons are all expected to have the
-same property that these records set (currently only material). The property's value follows the magic byte, and its size depends
-on the property's type.
+same property that these records set. The property's value follows the magic byte, and its size depends on the property's type
+(currently both material and parameter has a string index value).
 
 #### Special Records
 
@@ -503,6 +504,15 @@ on the property's type.
 The magic 0 encodes the material. 0 offset means no material, revert to vertex colors. Model 3D files may refer to undefined
 materials (material name without a corresponding MTRL chunk), in which case it is the loader's responsibility to load a material
 library from another Model 3D file which only contains material definitions.
+
+| Type    | Description                                       |
+|---------|---------------------------------------------------|
+| uint8_t | magic 1, use parameter                            |
+| si_t    | offset to the string table, name of the parameter |
+
+Normally polygon points are stored with one vertex. However with bit 2, maximum vertex can be stored too. If this is set, then
+the normal vertex coordinate means minimum value, and the actual vertex coordinate is between the minimum and the maximum.
+Where excatly depends on a parameter value, and this record selects that parameter.
 
 #### Polygon Data Records
 
@@ -552,6 +562,16 @@ For convenience, here are the record formats written out for triangle meshes:
 | vi_t    | vertex index                           |
 | ti_t    | texture coordinate index               |
 | vi_t    | vertex index of normal vector          |
+
+| Type    | Description                            |
+|---------|----------------------------------------|
+| uint8_t | magic 52, scalable triangle            |
+| vi_t    | minimum vertex index                   |
+| vi_t    | maximum vertex index                   |
+| vi_t    | minimum vertex index                   |
+| vi_t    | maximum vertex index                   |
+| vi_t    | minimum vertex index                   |
+| vi_t    | maximum vertex index                   |
 
 ### Voxel Face
 
