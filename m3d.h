@@ -2358,7 +2358,8 @@ static M3D_FLOAT _m3d_rsq(M3D_FLOAT x)
 #else
     /* John Carmack's */
     float x2 = x * 0.5f;
-    *((uint32_t*)&x) = (0x5f3759df - (*((uint32_t*)&x) >> 1));
+    uint32_t *i = (uint32_t*)&x;
+    *i = (0x5f3759df - (*i >> 1));
     return x * (1.5f - (x2 * x * x));
 #endif
 }
@@ -2967,8 +2968,12 @@ m3d_t *m3d_load(unsigned char *data, m3dread_t readfilecb, m3dfree_t freecb, m3d
                                     h->cmd[j].arg[k] = mi;
                                 break;
                                 case m3dcp_vc_t:
-                                    _m3d_getfloat(ptr, &w);
-                                    h->cmd[j].arg[k] = *((uint32_t*)&w);
+#ifdef M3D_DOUBLE
+                                    _m3d_getfloat(ptr, &w); f = w;
+                                    memcpy(&h->cmd[j].arg[k], &f, 4);
+#else
+                                    _m3d_getfloat(ptr, (float*)&h->cmd[j].arg[k]);
+#endif
                                 break;
                                 case m3dcp_va_t:
                                     ptr = _m3d_getint(ptr, &h->cmd[j].arg[k]);
@@ -3738,7 +3743,7 @@ memerr:         M3D_LOG("Out of memory");
                                 case 4: f = (float)(*((float*)(data+0))); break;
                                 case 8: f = (float)(*((double*)(data+0))); break;
                             }
-                            h->cmd[i].arg[k] = *((uint32_t*)&f);
+                            memcpy(&h->cmd[i].arg[k], &f, 4);
                             data += model->vc_s;
                         break;
                         case m3dcp_hi_t: data = _m3d_getidx(data, model->hi_s, &h->cmd[i].arg[k]); break;
