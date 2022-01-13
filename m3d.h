@@ -4722,7 +4722,7 @@ unsigned char *m3d_save(m3d_t *model, int quality, int flags, unsigned int *size
 #endif
     char vc_s, vi_s, si_s, ci_s, ti_s, bi_s, nb_s, sk_s, fc_s, hi_s, fi_s, vd_s, vp_s;
     char *sn = NULL, *sl = NULL, *sa = NULL, *sd = NULL;
-    unsigned char *out = NULL, *z = NULL, weights[M3D_NUMBONE], *norm = NULL;
+    unsigned char *out = NULL, *z = NULL, weights[M3D_NUMBONE < 8 ? 8 : M3D_NUMBONE], *norm = NULL;
     unsigned int i, j, k, l, n, o, len, chunklen, *length;
     int maxvox = 0, minvox = 0;
     M3D_FLOAT scale = (M3D_FLOAT)0.0, min_x, max_x, min_y, max_y, min_z, max_z;
@@ -5850,9 +5850,9 @@ memerr: if(vrtxidx) M3D_FREE(vrtxidx);
                             weights[j] = (uint8_t)(skin[i].data.weight[j] * 255);
                     switch(nb_s) {
                         case 1: weights[0] = 255; break;
-                        case 2: *((uint16_t*)out) = *((uint16_t*)&weights[0]); out += 2; break;
-                        case 4: *((uint32_t*)out) = *((uint32_t*)&weights[0]); out += 4; break;
-                        case 8: *((uint64_t*)out) = *((uint64_t*)&weights[0]); out += 8; break;
+                        case 2: memcpy(out, weights, 2); out += 2; break;
+                        case 4: memcpy(out, weights, 4); out += 4; break;
+                        case 8: memcpy(out, weights, 8); out += 8; break;
                     }
                     for(j = 0; j < (uint32_t)nb_s && skin[i].data.boneid[j] != M3D_UNDEF && weights[j]; j++) {
                         out = _m3d_addidx(out, bi_s, skin[i].data.boneid[j]);
