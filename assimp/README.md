@@ -1,6 +1,29 @@
 Model 3D Integration with Assimp
 ================================
 
+**IMPORTANT NOTE**
+
+This patch was included in Assimp, but had been criticised and removed by idiots (namely RichardTea and turol). I feel truly sorry
+for kimkulling. Here's a brief summary:
+
+1. I've submitted a PR which was working perfectly, compiled on all platforms with all compilers without a single warning, all valgrind and CI tests green: [PR Quality Review](https://app.codacy.com/app/kimkulling/assimp/pullRequest?prid=4513861), [appveyor](https://ci.appveyor/project/kimkulling/assimp/builds/29028527), [travis](https://travis-ci.org/assimp/assimp/builds/615149096?utm_source=github_status&utm_medium=notification)
+2. Those said idiots claimed `thread_local` isn't a valid C++ keyword (it is), so I had to remove Assimp IOSystem integration, along with it the external asset support
+3. The ASCII format temporarily sets LC_NUMERIC to C so that libc can read and write floats consistently. They said [this is an UB](https://github.com/assimp/assimp/issues/3910) (no, it isn't, actually this is the best practice and there's NO re-entrancy in Assimp anyway, I wonder if they know at all what re-entrant actually means), so I had to remove ASCII format support
+4. They have made unnecessary and shady modifications with changed identation, so that git diff is useless and you cannot review easily (for example [here](https://github.com/assimp/assimp/pull/2805))
+5. Then they fed it with invalid input, and they got extremely pissed because my code handled that very well, but *their* Assimp C++ class crashed :-D
+6. Nonetheless, I've workarounded the calls to *their* buggy C++ code to avoid crashes, and after that passed all fuzzer tests green
+7. They are [spreading lies](https://github.com/assimp/assimp/pull/3848) that my code has UBs and buffer overflow errors (no it does not, see the output of the various sanitizers, fuzzers and the automated valgrind testing in my repo too)
+8. They went even that far to [put outright errors in my code](https://github.com/assimp/assimp/pull/3999) (you can't find the faulting part here in my repository, that was entirely RichardTea's doing)
+
+As a consequence, **Assimp is officially not supported** any more. I will keep this directory, so you can use this patch if you want,
+but the truth is, you're better off without Assimp. It is extremely slow (lots of unneccessary conversion needed with the insane
+structures), eats up outrageous amount of RAM (see valgrind output below, for example Assimp allocates 1k for *every* *single*
+string, no matter their size!), does about *thousand* times more (yeah, no mistake, 1000x more!) allocations than the M3D SDK, and
+lot of the M3D features can't be supported anyway because of fundamental design flaws in Assimp (like mathematical shapes, voxel
+images, procedural surfaces, automatic texture decoding etc. see "Differences in Assimp's and M3D's Philosophy" below for details).
+
+**IMPORTANT NOTE ENDS**
+
 The [M3D format](https://gitlab.com/bztsrc/model3d/blob/master/docs/m3d_format.md) is implemented in [Assimp](http://assimp.org).
 No need to patch Assimp with these files, they are already included.
 
@@ -80,7 +103,7 @@ Animated Models
 
 Most formats store the entire skeleton for each frame, therefore Assimp aiAnimation tend to have all bones. M3D only stores
 changed bones per frame. However you won't notice this, because each Assimp frame will contain the entire bone hierarchy's
-aiVectorKeys and aiRotationKeys (aiScalingKeys is always empty as M3D encodes scaling in rotation qutarnions). This requires
+aiVectorKeys and aiRotationKeys (aiScalingKeys is always empty as M3D encodes scaling in rotation quaternions). This requires
 much much more memory, but it is needed to be compatible with other Assimp file format importers.
 ```
 aiScene->mRootNode
@@ -146,7 +169,7 @@ Not a full list, just a few examples to represent the complexity involved:
 
 Moreover, while in M3D you can access all data by simple indexing, Assimp only provides this for materials and meshes. For
 the rest, the bones and animation channels, you'll have to recursively walk through a node tree, matching strings to find
-what you're looking for.
+what you're looking for. For the experts: M3D SDK is using O(1) algorithms, while Assimp uses O(n*m).
 
 With Assimp, you can load many model formats in run-time, not just one. With Model 3D SDK, first you have to convert those into
 .m3d format in compile-time using the [m3dconv](https://gitlab.com/bztsrc/model3d/tree/master/m3dconv) utility. In return, the SDK
