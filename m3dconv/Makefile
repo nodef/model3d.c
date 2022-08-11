@@ -40,7 +40,7 @@ BINS = $(SRCS:.c=)
 
 all: $(BINS)
 
-%: %.c dump.h assimp.h step.h objnurbs.h voxel.h ../m3d.h
+%: %.c dump.h assimp.h step.h objnurbs.h blend.h voxel.h ../m3d.h
 	$(CC) $(CFLAGS) $< -o $@ $(LIBS)
 
 clean:

@@ -234,6 +234,8 @@ static m3dv_t *_assimp_addspace(m3dv_t *vrtx, uint32_t *numvrtx, struct aiMatrix
 #include "step.h"
 /* include OBJ with NURBS related code */
 #include "objnurbs.h"
+/* include Blender related code */
+#include "blend.h"
 /* Voxel image format importers */
 #include "voxel.h"
 
@@ -700,6 +702,10 @@ int main(int argc, char **argv)
                     if(verbose > 1) printf("  Qubicle\n");
                     /* Qubicle QB file */
                     m3d = qb_load(data, orig);
+                } else if(!memcmp(data, "BLENDER", 7)) {
+                    if(verbose > 1) printf("  Blender\n");
+                    /* Blender file */
+                    m3d = blend_load(data, orig);
                 } else {
                     /* detect Wavefront OBJ */
                     for(k = 0, i = 0; *data && k < 256; k++) {

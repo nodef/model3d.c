@@ -101,6 +101,7 @@ m3d={
     /* this is pure evil, fucked up JS mess. We are using the SAME bytes in memory for Christ's sake! */
     ba2int8:function(ba){var u=new Int8Array(ba.slice(0,1));return u[0];},
     ba2int16:function(ba){var u=new Int16Array(ba.slice(0,2));return u[0];},
+    ba2int32:function(ba){var u=new Int32Array(ba.slice(0,2));return u[0];},
     ba2uint8:function(ba){var u=new Uint8Array(ba.slice(0,1));return u[0];},
     ba2uint16:function(ba){var u=new Uint16Array(ba.slice(0,2));return u[0];},
     ba2uint32:function(ba){var u=new Uint32Array(ba.slice(0,4));return u[0];},
@@ -108,7 +109,8 @@ m3d={
     ba2str:function(ba,o,s){return String.fromCharCode.apply(null,new Uint8Array(ba.slice(o,s)));},
 
     load:function(canvas,g,b){
-        var vc_s,vi_s,si_s,ci_s,ti_s,sk_s,i,j,n,m,nv=0,nm=false,ma,l,c,cm=[],v=[],f=[];
+        var vc_s,vi_s,si_s,ci_s,ti_s,sk_s,vd_s,vp_s,i,j,l,n,m,nv=0,nt=0,nm=false,ma,l,c,cm=[],v=[],f=[],vt=[],vd=[];
+        var px,py,pz,sx,sy,sz,x,y,z,mix,miy,miz,max,may,maz;
         if(m3d.ba2str(b,0,4)!="3DMO")return;
         b=b.slice(8);
         if(m3d.ba2str(b,0,4)=="PRVW"){
@@ -128,6 +130,13 @@ m3d={
         n=m3d.ba2uint8(b.slice(13,14));
         ti_s=1<<((n>>0)&3);
         sk_s=1<<((n>>6)&3);
+        n=m3d.ba2uint8(b.slice(14,15));
+        vd_s=1<<((n>>6)&3);
+        n=m3d.ba2uint8(b.slice(15,16));
+        vp_s=1<<((n>>6)&3);
+        if(ci_s==8)ci_s=0;
+        if(sk_s==8)sk_s=0;
+        mix=miy=miz=2147483647;max=may=maz=-2147483647;
         while(l&&b.byteLength&&m3d.ba2str(b,0,4)!="OMD3"){
             b=b.slice(l);
             ma=m3d.ba2str(b,0,4);
@@ -202,73 +211,181 @@ m3d={
                     }
                     f.push(a);
                 }
-            }
-        }
-        if(nm){
-            var o=[],ax,ay,az,bx,by,bz,cx,cy,cz,d;
-            for(i=0;i<f.length;i++){
-                ax=v[f[i][2]*7+0]-v[f[i][0]*7+0];
-                ay=v[f[i][2]*7+1]-v[f[i][0]*7+1];
-                az=v[f[i][2]*7+2]-v[f[i][0]*7+2];
-                bx=v[f[i][4]*7+0]-v[f[i][0]*7+0];
-                by=v[f[i][4]*7+1]-v[f[i][0]*7+1];
-                bz=v[f[i][4]*7+2]-v[f[i][0]*7+2];
-                cx=(ay*bz)-(az*by);
-                cy=(az*bx)-(ax*bz);
-                cz=(ax*by)-(ay*bx);
-                d=Math.sqrt(cx*cx+cy*cy+cz*cz);
-                if(d){cx/=d;cy/=d;cz/=d;}
-                o[i]=[cx,cy,cz];
-                f[i][1]=f[i][0]+nv;
-                f[i][3]=f[i][2]+nv;
-                f[i][5]=f[i][4]+nv;
-            }
-            for(i=0;i<nv*7;i++)v.push(0);
-            for(i=0;i<f.length;i++){
-                for(j=0;j<3;j++){
-                    v[f[i][j*2+1]*7+0]+=o[i][0];
-                    v[f[i][j*2+1]*7+1]+=o[i][1];
-                    v[f[i][j*2+1]*7+2]+=o[i][2];
+            }else
+            if(ma=="VOXT"){
+                while(c.byteLength){
+                    col=[0x80,0x55,0x23,0xFF];
+                    switch(ci_s){
+                        case 1:n=m3d.ba2uint8(c);c=c.slice(1);col=[cm[n*4],cm[n*4+1],cm[n*4+2],cm[n*4+3]];break;
+                        case 2:n=m3d.ba2uint16(c);c=c.slice(2);col=[cm[n*4],cm[n*4+1],cm[n*4+2],cm[n*4+3]];break;
+                        case 4:col=[
+                            m3d.ba2uint8(c.slice(0,1)),
+                            m3d.ba2uint8(c.slice(1,2)),
+                            m3d.ba2uint8(c.slice(2,3)),
+                            m3d.ba2uint8(c.slice(3,4))];
+                            c=c.slice(4);
+                        break;
+                    }
+                    vt.push(col[0]/255.0);
+                    vt.push(col[1]/255.0);
+                    vt.push(col[2]/255.0);
+                    vt.push(col[3]/255.0);
+                    if(si_s!=8)c=c.slice(si_s);
+                    c=c.slice(2);n=m3d.ba2uint8(c);c=c.slice(1);
+                    if(sk_s!=8)c=c.slice(sk_s);
+                    if(n>0&&si_s!=8)c=c.slice(n*(2+si_s));
+                    nt++;
+                }
+            }else
+            if(ma=="VOXD"){
+                if(si_s!=8)c=c.slice(si_s);
+                px=py=pz=sx=sy=sz=x=y=z=0;
+                switch(vd_s){
+                    case 1:
+                        px=m3d.ba2int8(c);c=c.slice(1);
+                        py=m3d.ba2int8(c);c=c.slice(1);
+                        pz=m3d.ba2int8(c);c=c.slice(1);
+                        sx=m3d.ba2uint8(c);c=c.slice(1);
+                        sy=m3d.ba2uint8(c);c=c.slice(1);
+                        sz=m3d.ba2uint8(c);c=c.slice(1);
+                    break;
+                    case 2:
+                        px=m3d.ba2int16(c);c=c.slice(2);
+                        py=m3d.ba2int16(c);c=c.slice(2);
+                        pz=m3d.ba2int16(c);c=c.slice(2);
+                        sx=m3d.ba2uint16(c);c=c.slice(2);
+                        sy=m3d.ba2uint16(c);c=c.slice(2);
+                        sz=m3d.ba2uint16(c);c=c.slice(2);
+                    break;
+                    case 4:
+                        px=m3d.ba2int32(c);c=c.slice(4);
+                        py=m3d.ba2int32(c);c=c.slice(4);
+                        pz=m3d.ba2int32(c);c=c.slice(4);
+                        sx=m3d.ba2uint32(c);c=c.slice(4);
+                        sy=m3d.ba2uint32(c);c=c.slice(4);
+                        sz=m3d.ba2uint32(c);c=c.slice(4);
+                    break;
+                }
+                if(px<mix)mix=px;if(py<miy)miy=py;if(pz<miz)miz=pz;
+                if(px+sx>max)max=px+sx;if(py+sy>may)may=py+sy;if(pz+sz>maz)maz=pz+sz;
+                c=c.slice(2);
+                while(c.byteLength){
+                    m=m3d.ba2uint8(c);c=c.slice(1);l=(m&127)+1;
+                    if(m>127){if(vp_s==1){n=m3d.ba2uint8(c);c=c.slice(1);}else{n=m3d.ba2uint16(c);c=c.slice(2);}}
+                    for(j=0;j<l;j++){
+                        if(m<128){if(vp_s==1){n=m3d.ba2uint8(c);c=c.slice(1);}else{n=m3d.ba2uint16(c);c=c.slice(2);}}
+                        if(n<nt){
+                            vd.push(px+x);vd.push(py+y);vd.push(pz+z);vd.push(n);
+                        }
+                        x++;if(x>=sx){x=0;z++;if(z>=sz){z=0;y++;}}
+                    }
                 }
             }
-            for(i=nv;i<2*nv;i++){
-                d=Math.sqrt(v[i*7+0]*v[i*7+0]+v[i*7+1]*v[i*7+1]+v[i*7+2]*v[i*7+2]);
-                if(d){v[i*7+0]/=d;v[i*7+1]/=d;v[i*7+2]/=d;}
+        }
+        if(vd.length>0){
+            nm=true;
+            l=(max-mix+1);if((may-miy+1)>l)l=(may-miy+1);/*if((maz-miz+1)>l)l=(maz-miz+1);*/
+            if(l)l=1.0/l;else l=0.5;
+            for(i=0;i<vd.length;i+=4){
+                var a=[];
+                x=vd[i];y=vd[i+1];z=vd[i+2];n=vd[i+3];
+                v.push(x*l);v.push(y*l);v.push(z*l);
+                v.push(vt[n*4]);v.push(vt[n*4+1]);v.push(vt[n*4+2]);v.push(vt[n*4+3]);nv++;
+                v.push((x+1)*l);v.push(y*l);v.push(z*l);
+                v.push(vt[n*4]);v.push(vt[n*4+1]);v.push(vt[n*4+2]);v.push(vt[n*4+3]);nv++;
+                v.push(x*l);v.push(y*l);v.push((z+1)*l);
+                v.push(vt[n*4]);v.push(vt[n*4+1]);v.push(vt[n*4+2]);v.push(vt[n*4+3]);nv++;
+                v.push((x+1)*l);v.push(y*l);v.push((z+1)*l);
+                v.push(vt[n*4]);v.push(vt[n*4+1]);v.push(vt[n*4+2]);v.push(vt[n*4+3]);nv++;
+                v.push(x*l);v.push((y+1)*l);v.push(z*l);
+                v.push(vt[n*4]);v.push(vt[n*4+1]);v.push(vt[n*4+2]);v.push(vt[n*4+3]);nv++;
+                v.push((x+1)*l);v.push((y+1)*l);v.push(z*l);
+                v.push(vt[n*4]);v.push(vt[n*4+1]);v.push(vt[n*4+2]);v.push(vt[n*4+3]);nv++;
+                v.push(x*l);v.push((y+1)*l);v.push((z+1)*l);
+                v.push(vt[n*4]);v.push(vt[n*4+1]);v.push(vt[n*4+2]);v.push(vt[n*4+3]);nv++;
+                v.push((x+1)*l);v.push((y+1)*l);v.push((z+1)*l);
+                v.push(vt[n*4]);v.push(vt[n*4+1]);v.push(vt[n*4+2]);v.push(vt[n*4+3]);nv++;
+                a=[];a.push(nv-8);a.push(-1);a.push(nv-6);a.push(-1);a.push(nv-7);a.push(-1);f.push(a);
+                a=[];a.push(nv-7);a.push(-1);a.push(nv-6);a.push(-1);a.push(nv-5);a.push(-1);f.push(a);
+                a=[];a.push(nv-8);a.push(-1);a.push(nv-4);a.push(-1);a.push(nv-6);a.push(-1);f.push(a);
+                a=[];a.push(nv-4);a.push(-1);a.push(nv-2);a.push(-1);a.push(nv-6);a.push(-1);f.push(a);
+                a=[];a.push(nv-5);a.push(-1);a.push(nv-2);a.push(-1);a.push(nv-6);a.push(-1);f.push(a);
+                a=[];a.push(nv-2);a.push(-1);a.push(nv-5);a.push(-1);a.push(nv-1);a.push(-1);f.push(a);
+                a=[];a.push(nv-8);a.push(-1);a.push(nv-4);a.push(-1);a.push(nv-7);a.push(-1);f.push(a);
+                a=[];a.push(nv-4);a.push(-1);a.push(nv-3);a.push(-1);a.push(nv-7);a.push(-1);f.push(a);
+                a=[];a.push(nv-4);a.push(-1);a.push(nv-2);a.push(-1);a.push(nv-3);a.push(-1);f.push(a);
+                a=[];a.push(nv-2);a.push(-1);a.push(nv-1);a.push(-1);a.push(nv-3);a.push(-1);f.push(a);
+                a=[];a.push(nv-7);a.push(-1);a.push(nv-3);a.push(-1);a.push(nv-5);a.push(-1);f.push(a);
+                a=[];a.push(nv-3);a.push(-1);a.push(nv-1);a.push(-1);a.push(nv-5);a.push(-1);f.push(a);
             }
         }
-        canvas.i=f.length*3;
-        m=f.length*3*10;
-        var gl=canvas.gl,VBO=new Float32Array(m);
-        for(i=n=0;i<f.length;i++){
-            for(j=0;j<3;j++){
-                for(k=0;k<7;k++)
-                    VBO[n++]=v[f[i][j*2]*7+k];
-                for(k=0;k<3;k++)
-                    VBO[n++]=v[f[i][j*2+1]*7+k];
+        if(v.length>0){
+            if(nm){
+                var o=[],ax,ay,az,bx,by,bz,cx,cy,cz,d;
+                for(i=0;i<f.length;i++){
+                    ax=v[f[i][2]*7+0]-v[f[i][0]*7+0];
+                    ay=v[f[i][2]*7+1]-v[f[i][0]*7+1];
+                    az=v[f[i][2]*7+2]-v[f[i][0]*7+2];
+                    bx=v[f[i][4]*7+0]-v[f[i][0]*7+0];
+                    by=v[f[i][4]*7+1]-v[f[i][0]*7+1];
+                    bz=v[f[i][4]*7+2]-v[f[i][0]*7+2];
+                    cx=(ay*bz)-(az*by);
+                    cy=(az*bx)-(ax*bz);
+                    cz=(ax*by)-(ay*bx);
+                    d=Math.sqrt(cx*cx+cy*cy+cz*cz);
+                    if(d){cx/=d;cy/=d;cz/=d;}
+                    o[i]=[cx,cy,cz];
+                    f[i][1]=f[i][0]+nv;
+                    f[i][3]=f[i][2]+nv;
+                    f[i][5]=f[i][4]+nv;
+                }
+                for(i=0;i<nv*7;i++)v.push(0);
+                for(i=0;i<f.length;i++){
+                    for(j=0;j<3;j++){
+                        v[f[i][j*2+1]*7+0]+=o[i][0];
+                        v[f[i][j*2+1]*7+1]+=o[i][1];
+                        v[f[i][j*2+1]*7+2]+=o[i][2];
+                    }
+                }
+                for(i=nv;i<2*nv;i++){
+                    d=Math.sqrt(v[i*7+0]*v[i*7+0]+v[i*7+1]*v[i*7+1]+v[i*7+2]*v[i*7+2]);
+                    if(d){v[i*7+0]/=d;v[i*7+1]/=d;v[i*7+2]/=d;}
+                }
             }
+            canvas.i=f.length*3;
+            m=f.length*3*10;
+            var gl=canvas.gl,VBO=new Float32Array(m);
+            for(i=n=0;i<f.length;i++){
+                for(j=0;j<3;j++){
+                    for(k=0;k<7;k++)
+                        VBO[n++]=v[f[i][j*2]*7+k];
+                    for(k=0;k<3;k++)
+                        VBO[n++]=v[f[i][j*2+1]*7+k];
+                }
+            }
+            canvas.v=gl.createBuffer();
+            gl.bindBuffer(gl.ARRAY_BUFFER,canvas.v);
+            gl.bufferData(gl.ARRAY_BUFFER,VBO,gl.STATIC_DRAW);
+            canvas.c=gl.createBuffer();
+            gl.bindBuffer(gl.ARRAY_BUFFER,canvas.c);
+            gl.bufferData(gl.ARRAY_BUFFER,VBO,gl.STATIC_DRAW);
+            canvas.n=gl.createBuffer();
+            gl.bindBuffer(gl.ARRAY_BUFFER,canvas.n);
+            gl.bufferData(gl.ARRAY_BUFFER,VBO,gl.STATIC_DRAW);
+            canvas.p=m3d.perspective(45,gl.viewportWidth/gl.viewportHeight,0.1,100.0);
+            canvas.m=m3d.identity();
+            canvas.m[14]=-5.0;
+            canvas.r=m3d.identity();
+            canvas.d=false;
+            canvas.addEventListener('mousedown',m3d.drag,true);
+            canvas.addEventListener('touchstart',m3d.drag,true);
+            canvas.addEventListener('mousemove',m3d.move,true);
+            canvas.addEventListener('touchmove',m3d.move,true);
+            canvas.addEventListener('mouseup', m3d.release,true);
+            canvas.addEventListener('touchend', m3d.release,true);
+            m3d.render(canvas);
+            g.parentNode.replaceChild(canvas,g);
         }
-        canvas.v=gl.createBuffer();
-        gl.bindBuffer(gl.ARRAY_BUFFER,canvas.v);
-        gl.bufferData(gl.ARRAY_BUFFER,VBO,gl.STATIC_DRAW);
-        canvas.c=gl.createBuffer();
-        gl.bindBuffer(gl.ARRAY_BUFFER,canvas.c);
-        gl.bufferData(gl.ARRAY_BUFFER,VBO,gl.STATIC_DRAW);
-        canvas.n=gl.createBuffer();
-        gl.bindBuffer(gl.ARRAY_BUFFER,canvas.n);
-        gl.bufferData(gl.ARRAY_BUFFER,VBO,gl.STATIC_DRAW);
-        canvas.p=m3d.perspective(45,gl.viewportWidth/gl.viewportHeight,0.1,100.0);
-        canvas.m=m3d.identity();
-        canvas.m[14]=-5.0;
-        canvas.r=m3d.identity();
-        canvas.d=false;
-        canvas.addEventListener('mousedown',m3d.drag,true);
-        canvas.addEventListener('touchstart',m3d.drag,true);
-        canvas.addEventListener('mousemove',m3d.move,true);
-        canvas.addEventListener('touchmove',m3d.move,true);
-        canvas.addEventListener('mouseup', m3d.release,true);
-        canvas.addEventListener('touchend', m3d.release,true);
-        m3d.render(canvas);
-        g.parentNode.replaceChild(canvas,g);
     },
     /* polyfill, replace IMGs with CANVASes */
     init:function(){
