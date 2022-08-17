@@ -133,7 +133,7 @@ m3d={
         n=m3d.ba2uint8(b.slice(14,15));
         vd_s=1<<((n>>6)&3);
         n=m3d.ba2uint8(b.slice(15,16));
-        vp_s=1<<((n>>6)&3);
+        vp_s=1<<((n>>0)&3);
         if(ci_s==8)ci_s=0;
         if(sk_s==8)sk_s=0;
         mix=miy=miz=2147483647;max=may=maz=-2147483647;
@@ -269,11 +269,12 @@ m3d={
                 if(px<mix)mix=px;if(py<miy)miy=py;if(pz<miz)miz=pz;
                 if(px+sx>max)max=px+sx;if(py+sy>may)may=py+sy;if(pz+sz>maz)maz=pz+sz;
                 c=c.slice(2);
+console.log(vp_s);
                 while(c.byteLength){
                     m=m3d.ba2uint8(c);c=c.slice(1);k=(m&127)+1;
-                    if(m>127){if(!vp_s){n=m3d.ba2uint8(c);c=c.slice(1);}else{n=m3d.ba2uint16(c);c=c.slice(2);}}
+                    if(m>127){if(vp_s==1){n=m3d.ba2uint8(c);c=c.slice(1);}else{n=m3d.ba2uint16(c);c=c.slice(2);}}
                     for(j=0;j<k;j++){
-                        if(m<128){if(!vp_s){n=m3d.ba2uint8(c);c=c.slice(1);}else{n=m3d.ba2uint16(c);c=c.slice(2);}}
+                        if(m<128){if(vp_s==1){n=m3d.ba2uint8(c);c=c.slice(1);}else{n=m3d.ba2uint16(c);c=c.slice(2);}}
                         if(n<nt){
                             vd.push(px+x);vd.push(py+y);vd.push(pz+z);vd.push(n);
                         }
