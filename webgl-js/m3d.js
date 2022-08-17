@@ -109,7 +109,7 @@ m3d={
     ba2str:function(ba,o,s){return String.fromCharCode.apply(null,new Uint8Array(ba.slice(o,s)));},
 
     load:function(canvas,g,b){
-        var vc_s,vi_s,si_s,ci_s,ti_s,sk_s,vd_s,vp_s,i,j,l,n,m,nv=0,nt=0,nm=false,ma,l,c,cm=[],v=[],f=[],vt=[],vd=[];
+        var vc_s,vi_s,si_s,ci_s,ti_s,sk_s,vd_s,vp_s,i,j,k,l,n,m,nv=0,nt=0,nm=false,ma,c,cm=[],v=[],f=[],vt=[],vd=[];
         var px,py,pz,sx,sy,sz,x,y,z,mix,miy,miz,max,may,maz;
         if(m3d.ba2str(b,0,4)!="3DMO")return;
         b=b.slice(8);
@@ -270,10 +270,10 @@ m3d={
                 if(px+sx>max)max=px+sx;if(py+sy>may)may=py+sy;if(pz+sz>maz)maz=pz+sz;
                 c=c.slice(2);
                 while(c.byteLength){
-                    m=m3d.ba2uint8(c);c=c.slice(1);l=(m&127)+1;
-                    if(m>127){if(vp_s==1){n=m3d.ba2uint8(c);c=c.slice(1);}else{n=m3d.ba2uint16(c);c=c.slice(2);}}
-                    for(j=0;j<l;j++){
-                        if(m<128){if(vp_s==1){n=m3d.ba2uint8(c);c=c.slice(1);}else{n=m3d.ba2uint16(c);c=c.slice(2);}}
+                    m=m3d.ba2uint8(c);c=c.slice(1);k=(m&127)+1;
+                    if(m>127){if(!vp_s){n=m3d.ba2uint8(c);c=c.slice(1);}else{n=m3d.ba2uint16(c);c=c.slice(2);}}
+                    for(j=0;j<k;j++){
+                        if(m<128){if(!vp_s){n=m3d.ba2uint8(c);c=c.slice(1);}else{n=m3d.ba2uint16(c);c=c.slice(2);}}
                         if(n<nt){
                             vd.push(px+x);vd.push(py+y);vd.push(pz+z);vd.push(n);
                         }

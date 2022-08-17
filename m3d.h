@@ -3676,11 +3676,13 @@ memerr:         M3D_LOG("Out of memory");
                 model->voxtype[i].materialid = M3D_UNDEF;
                 if(name) {
                     model->voxtype[i].name = name;
+/*
                     for(j = 0; j < model->nummaterial; j++)
                         if(!strcmp(name, model->material[j].name)) {
                             model->voxtype[i].materialid = (M3D_INDEX)j;
                             break;
                         }
+*/
                 }
                 j = *data++;
                 model->voxtype[i].rotation = j & 0xBF;
@@ -3742,8 +3744,8 @@ memerr:         M3D_LOG("Out of memory");
                     model->voxel[i].y = *((int32_t*)(data+4));
                     model->voxel[i].z = *((int32_t*)(data+8));
                     model->voxel[i].w = *((uint32_t*)(data+12));
-                    model->voxel[i].h = *((uint32_t*)(data+12));
-                    model->voxel[i].d = *((uint32_t*)(data+12));
+                    model->voxel[i].h = *((uint32_t*)(data+16));
+                    model->voxel[i].d = *((uint32_t*)(data+20));
                     data += 24;
                 break;
             }
