@@ -3757,9 +3757,9 @@ memerr:         M3D_LOG("Out of memory");
                 l = ((*data++) & 0x7F) + 1;
                 if(data[-1] & 0x80) {
                     data = _m3d_getidx(data, model->vp_s, &mi);
-                    while(l--) model->voxel[i].data[j++] = (M3D_VOXEL)mi;
+                    while(l-- && j < k) model->voxel[i].data[j++] = (M3D_VOXEL)mi;
                 } else
-                    while(l--) {
+                    while(l-- && j < k) {
                         data = _m3d_getidx(data, model->vp_s, &mi);
                         model->voxel[i].data[j++] = (M3D_VOXEL)mi;
                     }
