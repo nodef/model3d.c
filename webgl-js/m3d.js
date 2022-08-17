@@ -101,7 +101,7 @@ m3d={
     /* this is pure evil, fucked up JS mess. We are using the SAME bytes in memory for Christ's sake! */
     ba2int8:function(ba){var u=new Int8Array(ba.slice(0,1));return u[0];},
     ba2int16:function(ba){var u=new Int16Array(ba.slice(0,2));return u[0];},
-    ba2int32:function(ba){var u=new Int32Array(ba.slice(0,2));return u[0];},
+    ba2int32:function(ba){var u=new Int32Array(ba.slice(0,4));return u[0];},
     ba2uint8:function(ba){var u=new Uint8Array(ba.slice(0,1));return u[0];},
     ba2uint16:function(ba){var u=new Uint16Array(ba.slice(0,2));return u[0];},
     ba2uint32:function(ba){var u=new Uint32Array(ba.slice(0,4));return u[0];},
