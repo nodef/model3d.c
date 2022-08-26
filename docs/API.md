@@ -14,6 +14,7 @@ textures. However those are not used if you include the stb_image.h header befor
 `M3D_IMPLEMENTATION`. This serves two purposes: first, you can avoid code duplication. Second, you can replace the built-in
 version with a newer picture decoder should there be any bug.
 ```c
+#define STB_IMAGE_IMPLEMENTATION
 #include <stb_image.h>
 #define M3D_IMPLEMENTATION
 #include <m3d.h>
@@ -21,6 +22,9 @@ version with a newer picture decoder should there be any bug.
 Including stb_image is optional, m3d.h can load PNG files on its own. Be aware, that if you include stb_image _after_ m3d, then
 there'll be code duplication, as ifdef guards in m3d can't work if the stb_image defines are created _after_ the ifdef check
 (obviously).
+
+**WARNING**: the stb_image integration only works if STB_IMAGE_IMPLEMENTATION is set. This is an issue with stb_image, because
+it declares stb__png_load as static (so not accessible from external compilation objects).
 
 By default, only the C API is used. To include the C++ wrapper class, use
 ```c

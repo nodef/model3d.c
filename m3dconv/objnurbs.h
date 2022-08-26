@@ -227,7 +227,7 @@ m3d_t *obj_load(char *data, char *fn)
             m3d->label[i].name = NULL;
             m3d->label[i].lang = NULL;
             m3d->label[i].color = 0;
-            m3d->label[i].vertexid = idx;
+            m3d->label[i].vertexid = idx + m3d->numvertex;
             m3d->label[i].text = s;
         } else
 
@@ -397,7 +397,7 @@ m3d_t *obj_load(char *data, char *fn)
             for(numc = 0; *data && *data != '\r' && *data != '\n'; numc += 3) {
                 data = _m3d_getint(data, (unsigned int*)&idx);
                 if(idx > 0) idx--; else idx = numv - idx;
-                ctrl[numc] = idx;
+                ctrl[numc] = idx + m3d->numvertex;
                 if(*data == '/') {
                     data++;
                     if(*data != '/') {
@@ -408,7 +408,7 @@ m3d_t *obj_load(char *data, char *fn)
                     if(*data == '/') {
                         data = _m3d_getint(data + 1, (unsigned int*)&idx);
                         if(idx > 0) idx--; else idx = numn - idx;
-                        ctrl[numc + 2] = idx + numv;
+                        ctrl[numc + 2] = idx + numv + m3d->numvertex;
                     }
                 }
                 data = _m3d_findarg(data);
@@ -569,7 +569,7 @@ m3d_t *obj_load(char *data, char *fn)
                     for(numc = 0; *data && *data != '\r' && *data != '\n'; numc++) {
                         data = _m3d_getint(data, (unsigned int*)&idx);
                         if(idx > 0) idx--; else idx = nump - idx;
-                        ctrl[numc] = idx + numv + numn;
+                        ctrl[numc] = idx + numv + numn + m3d->numvertex;
                         data = _m3d_findarg(data);
                     }
                 } else
@@ -627,7 +627,7 @@ m3d_t *obj_load(char *data, char *fn)
                     for(numc = 0; *data && *data != '\r' && *data != '\n';) {
                         data = _m3d_getint(data, (unsigned int*)&idx);
                         if(idx > 0) idx--; else idx = numv - idx;
-                        ctrl[numc++] = idx;
+                        ctrl[numc++] = idx + m3d->numvertex;
                         if(*data == '/') {
                             data++;
                             if(*data != '/') {
@@ -639,7 +639,7 @@ m3d_t *obj_load(char *data, char *fn)
                             if(*data == '/') {
                                 data = _m3d_getint(data + 1, (unsigned int*)&idx);
                                 if(idx > 0) idx--; else idx = numn - idx;
-                                ctrl[numc++] = idx + numv;
+                                ctrl[numc++] = idx + numv + m3d->numvertex;
                                 cstype |= 0x80;
                             }
                         }

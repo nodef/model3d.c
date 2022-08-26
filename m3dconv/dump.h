@@ -183,20 +183,20 @@ int dump_file(unsigned char *data, unsigned int size, int dump)
                         switch(vc_s) {
                             case 1:
                                 printf("%02x (u=%2g) %02x (u=%2g) ",
-                                    out[0], (float)((int8_t)out[0]) / 255,
-                                    out[1], (float)((int8_t)out[1]) / 255);
+                                    out[0], (float)((uint8_t)out[0]) / 255.0,
+                                    out[1], (float)((uint8_t)out[1]) / 255.0);
                                 out += 2;
                             break;
                             case 2:
                                 printf("%04x (u=%2g) %04x (v=%2g) ",
-                                    *((int16_t*)(out+0)), (float)(*((int16_t*)(out+0))) / 65535,
-                                    *((int16_t*)(out+2)), (float)(*((int16_t*)(out+2))) / 65535);
+                                    *((uint16_t*)(out+0)), (float)(*((uint16_t*)(out+0))) / 65535.0,
+                                    *((uint16_t*)(out+2)), (float)(*((uint16_t*)(out+2))) / 65535.0);
                                 out += 4;
                             break;
                             case 4:
                                 printf("%08x (u=%2g) %08x (v=%2g) ",
-                                    *((int32_t*)(out+0)), *((float*)(out+0)),
-                                    *((int32_t*)(out+4)), *((float*)(out+4)));
+                                    *((uint32_t*)(out+0)), *((float*)(out+0)),
+                                    *((uint32_t*)(out+4)), *((float*)(out+4)));
                                 out += 8;
                             break;
                             case 8:
@@ -496,9 +496,9 @@ int dump_file(unsigned char *data, unsigned int size, int dump)
                                     if(dump > 2) {
                                         m = nt;
                                         switch(ti_s) {
-                                            case 1: printf("%02x (uv=%d)", out[0], (int8_t)out[0]); m = out[0]; out++; break;
-                                            case 2: printf("%04x (uv=%d)", *((uint16_t*)out), *((int16_t*)out)); m = *((uint16_t*)out); out += 2; break;
-                                            case 4: printf("%08x (uv=%d)", *((uint32_t*)out), *((int32_t*)out)); m = *((uint32_t*)out); out += 4; break;
+                                            case 1: printf(" %02x (uv=%d)", out[0], (int8_t)out[0]); m = out[0]; out++; break;
+                                            case 2: printf(" %04x (uv=%d)", *((uint16_t*)out), *((int16_t*)out)); m = *((uint16_t*)out); out += 2; break;
+                                            case 4: printf(" %08x (uv=%d)", *((uint32_t*)out), *((int32_t*)out)); m = *((uint32_t*)out); out += 4; break;
                                         }
                                         if(m >= nt) { printf("\n"); fprintf(stderr, "ERROR: UV index out of bound\n"); return 1; }
                                     } else if(ti_s != 8) out += ti_s;
