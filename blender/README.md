@@ -1,7 +1,7 @@
 Model 3D Blender Integration
 ============================
 
-This Python script adds Model 3D import / export option to [Blender](https://blender.org) 2.80 and above.
+This Python script adds Model 3D support to [Blender](https://blender.org) 2.80 and above (last tested version 3.2.2).
 
 Installation
 ------------
@@ -12,7 +12,7 @@ Installation
 4. Browse and double click on the downloaded file
 5. On the "Add-ons" tab, search for "m3d"
 6. Click on "Enable Add-on."
-7. Now in the menu, "File" > "Export" > "Model 3D (.m3d)" and "File" > "Import" > "Model 3D (.m3d)" should appear
+7. Now in the menu, "File" > "Export" > "Model 3D (.m3d)" (and eventually "File" > "Import" > "Model 3D (.m3d)") should appear
 
 Export
 ------

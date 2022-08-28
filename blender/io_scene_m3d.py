@@ -2,7 +2,7 @@
 #
 # blender/io_scene_m3d.py
 #
-# Copyright (C) 2019 bzt (bztsrc@gitlab)
+# Copyright (C) 2019 - 2022 bzt (bztsrc@gitlab)
 #
 # Permission is hereby granted, free of charge, to any person
 # obtaining a copy of this software and associated documentation
@@ -430,6 +430,9 @@ def write_m3d(context,
             return name.replace(' ', '_').replace('/', '_').replace('\\', '_').replace('\r', '').replace('\n', ' ').strip()
 
     # set is unique, but has no index, list has index, but not unique...
+    # this is utterly and painfully slow. If you want to considerably
+    # fasten up the exporter, rewrite this (but any better python
+    # implementation for this is yet to be seen...)
     def uniquelist(l, e):
         try:
             i = l.index(e)
@@ -468,7 +471,7 @@ def write_m3d(context,
         return b''
 
     # eliminate minus zero
-    def vert(x,y,z,w):
+    def vert(x,y,z,w,c,s):
         if x == -0.0:
             x = 0.0
         if y == -0.0:
@@ -477,7 +480,7 @@ def write_m3d(context,
             z = 0.0
         if w == -0.0:
             w = 0.0
-        return x,y,z,w
+        return [x,y,z,w,c,s]
 
     with ProgressReport(context.window_manager) as progress:
 
@@ -557,19 +560,19 @@ def write_m3d(context,
                     except:
                         pass
                     bones.append([a, uniquelist(strs, n),
-                        uniquelist(verts, [vert(
+                        uniquelist(verts, vert(
                             round(p[0], digits),
                             round(p[1], digits),
-                            round(p[2], digits), 1.0), 0, -1]),
-                        uniquelist(verts, [vert(
+                            round(p[2], digits), 1.0, 0, -1)),
+                        uniquelist(verts, vert(
                             round(q.x, digits),
                             round(q.y, digits),
                             round(q.z, digits),
-                            round(q.w, digits)), 0, -2])])
+                            round(q.w, digits), 0, -2))])
                 armoffs = len(bones)
 
         ### Mesh data ###
-        progress.step("Exporting Mesh")
+        progress.step("Exporting Mesh (this is going to take for a while)")
         progress.enter_substeps(len(objects))
         for i, ob_main in enumerate(objects):
             # this mess was taken from io_scene_obj. The point is, at the end we have
@@ -644,7 +647,7 @@ def write_m3d(context,
                         else:
                             c = 0
                         v = me.vertices[poly.vertices[i]]
-                        if len(vg) > 0 and len(v.groups) > 0:
+                        if use_skeleton and len(vg) > 0 and len(v.groups) > 0:
                             skin = []
                             w = 0.0
                             for g in v.groups:
@@ -668,17 +671,17 @@ def write_m3d(context,
                             s = uniquelist(skins, skin)
                         else:
                             s = -1
-                        face[1][i] = uniquelist(verts, [vert(
+                        face[1][i] = uniquelist(verts, vert(
                             round(v.co.x, digits),
                             round(v.co.y, digits),
-                            round(v.co.z, digits), 1.0), c, s])
+                            round(v.co.z, digits), 1.0, c, s))
                         if use_normals:
-                            face[3][i] = uniquelist(verts, [vert(
+                            face[3][i] = uniquelist(verts, vert(
                                 round(v.normal.x, digits),
                                 round(v.normal.y, digits),
-                                round(v.normal.z, digits), 1.0), 0, -1])
+                                round(v.normal.z, digits), 1.0, 0, -1))
                         if use_uvs and len(uv_layer) > 0:
-                            face[2][i] = uniquelist(tmaps, uv_layer[li].uv[:])
+                            face[2][i] = uniquelist(tmaps, list(uv_layer[li].uv[:]))
                     faces.append(face)
                 del me
             progress.step()
@@ -692,7 +695,7 @@ def write_m3d(context,
                 mat_wrap = node_shader_utils.PrincipledBSDFWrapper(mat) if mat else None
                 if mat_wrap:
                     props = []
-                    for key, mat_wrap_key in mat_property_map:
+                    for key, mat_wrap_key in mat_property_map.items():
                         if key == 0:
                             # Kd
                             if mat_wrap.alpha != 0.0 and mat_wrap.alpha != 1.0:
@@ -825,15 +828,15 @@ def write_m3d(context,
                                 q = m.to_quaternion()
                                 q.normalize()
                                 # differerent?
-                                pos = uniquelist(verts, [vert(
+                                pos = uniquelist(verts, vert(
                                         round(p[0], digits),
                                         round(p[1], digits),
-                                        round(p[2], digits), 1.0), 0, -1])
-                                ori = uniquelist(verts, [vert(
+                                        round(p[2], digits), 1.0, 0, -1))
+                                ori = uniquelist(verts, vert(
                                         round(q.x, digits),
                                         round(q.y, digits),
                                         round(q.z, digits),
-                                        round(q.w, digits)), 0, -2])
+                                        round(q.w, digits), 0, -2))
                                 if lastpose[i][0] != pos or lastpose[i][1] != ori:
                                     changed.append([i, pos, ori])
                                     lastpose[i][0] = pos
@@ -962,6 +965,17 @@ def write_m3d(context,
         if len(tmaps) > 0:
             buf = buf + b'TMAP' + pack("<I", len(tmaps) * 2 * (1 << use_quality) + 8)
             for t in tmaps:
+                # failsafes
+                if t[0] < 0.0 or t[0] > 1.0 or t[1] < 0.0 or t[1] > 1.0:
+                    print("Eeeeeek texture UV's are out of 0..1 range? Should never happen!", t)
+                    if t[0] > 1.0:
+                        t[0] = 1.0
+                    if t[0] < 0.0:
+                        t[0] = 0.0
+                    if t[1] > 1.0:
+                        t[1] = 1.0
+                    if t[1] < 0.0:
+                        t[1] = 0.0
                 if use_quality == 0:
                     buf = buf + pack("<BB", int(t[0] * 255), int(t[1] * 255))
                 elif use_quality == 1:
@@ -1231,13 +1245,13 @@ class ExportM3D(bpy.types.Operator, ExportHelper):
             )
     use_quality_sel: EnumProperty(
             name="Coordinate Precision",
-            items=(('0', '8 bits (int8)', '1/256 coordinate unit (default)'),
-                   ('1','16 bits (int16)', '1/65536 coordinate unit (more than enough)'),
+            items=(('0', '8 bits (int8)', '1/256 coordinate unit'),
+                   ('1','16 bits (int16)', '1/65536 coordinate unit (default, more than enough)'),
                    ('2','32 bits (float)', 'float precision coordinates (used by most other binary formats)'),
                    ('3','64 bits (double)', 'double precision coordinates (rarely needed)'),
                   ),
             description="Coordinate grid system's size and precision",
-            default='0',
+            default='1',
             )
     use_inline: BoolProperty(
             name="Embed Assets",
