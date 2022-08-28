@@ -45,7 +45,7 @@ bl_info = {
 # -----------------------------------------------------------------------------
 # Import libraries
 import bmesh
-from os import getenv
+import os
 from struct import pack, unpack
 from mathutils import Matrix
 from bpy_extras import io_utils, node_shader_utils
@@ -669,6 +669,8 @@ def write_m3d(context,
                                 for g,s in enumerate(skin):
                                     skin[g][1] = round(skin[g][1] / w, 2)
                             s = uniquelist(skins, skin)
+                            if len(skin) > nb_m:
+                                nb_m = len(skin)
                         else:
                             s = -1
                         face[1][i] = uniquelist(verts, vert(
@@ -918,7 +920,7 @@ def write_m3d(context,
 
         # create string table and calculate string offsets
         if use_author is None or use_author == "":
-            use_author = getenv("LOGNAME", "")
+            use_author = os.getenv("LOGNAME", "")
         stridx = [0] * (len(strs))
         st = bytes(safestr(use_name, 2), 'utf-8') + pack("<b", 0)
         st = st + bytes(safestr(use_license, 2), 'utf-8') + pack("<b", 0)
@@ -941,13 +943,13 @@ def write_m3d(context,
         hi_s = idxsize(len(shapes))
         fi_s = idxsize(len(faces))
         if nb_m < 2:
-            nb_s = 1
+            nb_s = 0
         elif nb_m == 2:
-            nb_s = 2
+            nb_s = 1
         elif nb_m <= 4:
-            nb_s = 4
+            nb_s = 2
         else:
-            nb_s = 8
+            nb_s = 3
         fc_s = idxsize(fi_m)
         flags = (use_quality << 0) | (vi_s << 2) | (si_s << 4) | (ci_s << 6) | (ti_s << 8) | (bi_s << 10) | (nb_s << 12)
         flags |= (sk_s << 14) | (fc_s << 16) | (hi_s << 18) | (fi_s << 20)
@@ -1011,13 +1013,13 @@ def write_m3d(context,
             for b in bones:
                 o = o + addidx(bi_s, b[0]) + addidx(si_s, stridx[b[1]]) + addidx(vi_s, b[2]) + addidx(vi_s, b[3])
             for s in skins:
-                if nb_s > 1:
+                if nb_s > 0:
                     for i in range(0, 1 << nb_s):
                         if i >= len(s):
                             o = o + pack("<B", 0)
                         else:
                             o = o + pack("<B", int(s[i][1] * 255))
-                for i in range(0, min(len(s)+1, 1 << nb_s)):
+                for i in range(0, min(len(s), 1 << nb_s)):
                     if s[i][1] != 0.0:
                         o = o + addidx(bi_s, s[i][0])
             buf = buf + b'BONE' + pack("<I", len(o) + 8) + o
