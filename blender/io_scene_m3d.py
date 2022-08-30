@@ -430,9 +430,7 @@ def write_m3d(context,
             return name.replace(' ', '_').replace('/', '_').replace('\\', '_').replace('\r', '').replace('\n', ' ').strip()
 
     # set is unique, but has no index, list has index, but not unique...
-    # this is utterly and painfully slow. If you want to considerably
-    # fasten up the exporter, rewrite this (but any better python
-    # implementation for this is yet to be seen...)
+    # this is utterly and painfully slow, hence the dict wrapper below
     def uniquelist(l, e):
         try:
             i = l.index(e)
@@ -440,6 +438,24 @@ def write_m3d(context,
             i = len(l)
             l.append(e)
         return i
+
+    # use hash table and then convert dict to list instead
+    # this uses considerably more memory, but we have no choice:
+    # using uniquelist takes several minutes with 50000 triangles...
+    def uniquedict(l, e):
+        h = hash(str(e))
+        try:
+            return l[h][0]
+        except KeyError:
+            i = len(l)
+            l[h] = [i, e]
+        return i
+    
+    def dict2list(l):
+        r = []
+        for i, v in l.items():
+            r.insert(v[0], v[1])
+        return r
 
     # get index size (we use -1 and -2 as special indices)
     def idxsize(cnt):
@@ -504,23 +520,24 @@ def write_m3d(context,
             objects = context.scene.objects
 
         # Build global lists with unique elements
-        cmap = []       # color map entries
-        strs = []       # string table with unique strings
-        verts = []      # unique list of vertices
-        tmaps = []      # texture map UV coordinates
+        # we use a dict wrapper to speed up things
+        cmap = {}       # color map entries
+        strs = {}       # string table with unique strings
+        verts = {}      # unique list of vertices
+        tmaps = {}      # texture map UV coordinates
         faces = []      # triangles list
         shapes = []     # shapes list
         labels = []     # annotation labels
         materials = []  # translated material name and properties
         bones = []      # bind-pose skeleton
-        skins = []      # array of bone id / weight combinations per vertex
+        skins = {}      # array of bone id / weight combinations per vertex
         actions = []    # animations
-        inlined = []    # inlined textures
+        inlined = {}    # inlined textures
         extras = []     # extra chunks (engine specific)
         progress.enter_substeps(2 + use_materials + use_skeleton + use_animation)
 
         # ----------------- Start of Blender Specific Stuff ---------------------
-        refmats = []    # unique list of referenced Blender material objects
+        refmats = {}    # unique list of referenced Blender material objects
         nb_m = 0        # maximum number of bone weights per vertex
         fi_m = 0        # frame index maximum
 
@@ -551,7 +568,7 @@ def write_m3d(context,
                     q.normalize()
                     n = safestr(b.name)
                     try:
-                        strs.index(n)
+                        idx = strs[hash(str(n))][0]
                         report({"ERROR"}, "Bone name " + b.name + " (" + n + ") not unique.")
                         use_skeleton = False
                         bones = []
@@ -559,12 +576,12 @@ def write_m3d(context,
                         break
                     except:
                         pass
-                    bones.append([a, uniquelist(strs, n),
-                        uniquelist(verts, vert(
+                    bones.append([a, uniquedict(strs, n),
+                        uniquedict(verts, vert(
                             round(p[0], digits),
                             round(p[1], digits),
                             round(p[2], digits), 1.0, 0, -1)),
-                        uniquelist(verts, vert(
+                        uniquedict(verts, vert(
                             round(q.x, digits),
                             round(q.y, digits),
                             round(q.z, digits),
@@ -572,7 +589,7 @@ def write_m3d(context,
                 armoffs = len(bones)
 
         ### Mesh data ###
-        progress.step("Exporting Mesh (this is going to take for a while)")
+        progress.step("Exporting Mesh")
         progress.enter_substeps(len(objects))
         for i, ob_main in enumerate(objects):
             # this mess was taken from io_scene_obj. The point is, at the end we have
@@ -631,7 +648,7 @@ def write_m3d(context,
                 if use_materials:
                     for m in me.materials[:]:
                         if m and m.name:
-                            matnames.append(uniquelist(strs, safestr(m.name)))
+                            matnames.append(uniquedict(strs, safestr(m.name)))
                         else:
                             matnames.append(-1)
 
@@ -640,10 +657,10 @@ def write_m3d(context,
                     face = [ -1, [-1,-1,-1], [-1,-1,-1], [-1,-1,-1] ]
                     if len(matnames) > 0:
                         face[0] = matnames[poly.material_index]
-                        uniquelist(refmats, me.materials[poly.material_index])
+                        uniquedict(refmats, me.materials[poly.material_index])
                     for i, li in enumerate(poly.loop_indices):
                         if len(vcol) > 0:
-                            c = uniquelist(cmap, [vcol[li].color[0], vcol[li].color[1], vcol[li].color[2], vcol[li].color[3]])
+                            c = uniquedict(cmap, [vcol[li].color[0], vcol[li].color[1], vcol[li].color[2], vcol[li].color[3]])
                         else:
                             c = 0
                         v = me.vertices[poly.vertices[i]]
@@ -655,7 +672,7 @@ def write_m3d(context,
                                 # skin.append([g.group, round(g.weight, 2)])
                                 n = safestr(vg[g.group].name)
                                 try:
-                                    ni = strs.index(n)
+                                    ni = strs[hash(str(n))][0]
                                 except:
                                     report({"ERROR"}, "Vertex group name " + b.name + " (" + n + ") does not match any bone.")
                                     use_skeleton = False
@@ -668,22 +685,22 @@ def write_m3d(context,
                             if w != 1.0:
                                 for g,s in enumerate(skin):
                                     skin[g][1] = round(skin[g][1] / w, 2)
-                            s = uniquelist(skins, skin)
+                            s = uniquedict(skins, skin)
                             if len(skin) > nb_m:
                                 nb_m = len(skin)
                         else:
                             s = -1
-                        face[1][i] = uniquelist(verts, vert(
+                        face[1][i] = uniquedict(verts, vert(
                             round(v.co.x, digits),
                             round(v.co.y, digits),
                             round(v.co.z, digits), 1.0, c, s))
                         if use_normals:
-                            face[3][i] = uniquelist(verts, vert(
+                            face[3][i] = uniquedict(verts, vert(
                                 round(v.normal.x, digits),
                                 round(v.normal.y, digits),
                                 round(v.normal.z, digits), 1.0, 0, -1))
                         if use_uvs and len(uv_layer) > 0:
-                            face[2][i] = uniquelist(tmaps, list(uv_layer[li].uv[:]))
+                            face[2][i] = uniquedict(tmaps, list(uv_layer[li].uv[:]))
                     faces.append(face)
                 del me
             progress.step()
@@ -693,7 +710,9 @@ def write_m3d(context,
         if use_materials:
             progress.step("Exporting Materials")
             progress.enter_substeps(len(refmats))
-            for mi, mat in enumerate(refmats):
+            for i,v in refmats.items():
+                mi = v[0]
+                mat = v[1]
                 mat_wrap = node_shader_utils.PrincipledBSDFWrapper(mat) if mat else None
                 if mat_wrap:
                     props = []
@@ -707,7 +726,7 @@ def write_m3d(context,
                             else:
                                 d = 0.0
                             if d != 0.0:
-                                props.append([0, uniquelist(cmap, [mat_wrap.base_color[0], mat_wrap.base_color[1], mat_wrap.base_color[2], d])])
+                                props.append([0, uniquedict(cmap, [mat_wrap.base_color[0], mat_wrap.base_color[1], mat_wrap.base_color[2], d])])
                         elif key == 8:
                             # il
                             il = 0
@@ -741,7 +760,7 @@ def write_m3d(context,
                             imgext = os.path.splitext(imgpath)
                             if imgext[1] == "png" or imgext[1] == "PNG":
                                 imgpath = imgext[0]
-                            s = uniquelist(strs, imgpath)
+                            s = uniquedict(strs, imgpath)
                             props.append([key, s])
                             if use_inline:
                                 try:
@@ -751,19 +770,19 @@ def write_m3d(context,
                                 if len(data) < 8 or data[0:4] != b'\x89PNG':
                                     report({"ERROR"}, "Texture file " + val.image.filepath + " not found or not a valid PNG. Cannot be inlined.")
                                 else:
-                                    inlined = uniquelist(inlined, [s, data])
+                                    inlined = uniquedict(inlined, [s, data])
                         elif mat_wrap_key[0] == "gscale" and val != 0.0:
-                            props.append([key, uniquelist(cmap, [val, val, val, 1.0])])
+                            props.append([key, uniquedict(cmap, [val, val, val, 1.0])])
                         elif mat_wrap_key[0] == "color" and len(val) == 3:
-                            props.append([key, uniquelist(cmap, [val[0], val[1], val[2], 1.0])])
+                            props.append([key, uniquedict(cmap, [val[0], val[1], val[2], 1.0])])
                         elif mat_wrap_key[0] == "color" and len(val) == 4:
-                            props.append([key, uniquelist(cmap, val)])
+                            props.append([key, uniquedict(cmap, val)])
                         elif mat_wrap_key[0] == "float" and val != 0.0:
                             props.append([key, val])
 
                     # append material if it has at least one property
                     if len(props) > 0:
-                        materials.append([uniquelist(strs, safestr(mat.name)), props])
+                        materials.append([uniquedict(strs, safestr(mat.name)), props])
                 progress.step()
             progress.leave_substeps()
 
@@ -830,11 +849,11 @@ def write_m3d(context,
                                 q = m.to_quaternion()
                                 q.normalize()
                                 # differerent?
-                                pos = uniquelist(verts, vert(
+                                pos = uniquedict(verts, vert(
                                         round(p[0], digits),
                                         round(p[1], digits),
                                         round(p[2], digits), 1.0, 0, -1))
-                                ori = uniquelist(verts, vert(
+                                ori = uniquedict(verts, vert(
                                         round(q.x, digits),
                                         round(q.y, digits),
                                         round(q.z, digits),
@@ -854,11 +873,19 @@ def write_m3d(context,
                         progress.step()
                     # if the action has at least one frame, save it
                     if len(frames) > 0:
-                        actions.append([uniquelist(strs, safestr(a[0])), int((lf-a[1]+1) * mpf), frames])
+                        actions.append([uniquedict(strs, safestr(a[0])), int((lf-a[1]+1) * mpf), frames])
                 scene.frame_set(orig_frame, subframe=0.0)
                 progress.leave_substeps()
             else:
                 report({"ERROR"}, "Trying to export animations without armature")
+        # we need lists, but creating unique lists in python is impossible, so we
+        # have used dictionaries. Let's convert those into lists now
+        cmap = dict2list(cmap)
+        strs = dict2list(strs)
+        verts = dict2list(verts)
+        tmaps = dict2list(tmaps)
+        skins = dict2list(skins)
+        inlined = dict2list(inlined)
         # ----------------- End of Blender Specific Stuff ---------------------
 
         # Now we should have:
@@ -889,6 +916,8 @@ def write_m3d(context,
         #print(bones)
         #print(skins)
         #print(actions)
+        #print(inlined)
+        #print(extras)
         #print("----------------------------------------------")
 
         # normalize coordinates
@@ -917,6 +946,7 @@ def write_m3d(context,
 
         # Construct chunks buffer from lists
         progress.step("Compressing output")
+        print(len(verts), "verts,", len(faces), "faces,", len(tmaps), "UVs", len(materials), "materials,", len(bones), "bones,", len(skins), "skins,", len(actions), "actions")
 
         # create string table and calculate string offsets
         if use_author is None or use_author == "":
@@ -966,10 +996,14 @@ def write_m3d(context,
         # texture map
         if len(tmaps) > 0:
             buf = buf + b'TMAP' + pack("<I", len(tmaps) * 2 * (1 << use_quality) + 8)
+            r = True
             for t in tmaps:
                 # failsafes
                 if t[0] < 0.0 or t[0] > 1.0 or t[1] < 0.0 or t[1] > 1.0:
-                    print("Eeeeeek texture UV's are out of 0..1 range? Should never happen!", t)
+                    if r:
+                        r = False
+                        report({"ERROR"}, "Eeeeeek texture UV's are out of 0..1 range")
+                    #print("Eeeeeek texture UV's are out of 0..1 range? Should never happen!", t)
                     if t[0] > 1.0:
                         t[0] = 1.0
                     if t[0] < 0.0:
@@ -1058,7 +1092,7 @@ def write_m3d(context,
                     if use_uvs:
                         o = o + addidx(ti_s, f[2][i])
                     if use_normals:
-                        o = o + addidx(ti_s, f[3][i])
+                        o = o + addidx(vi_s, f[3][i])
             buf = buf + b'MESH' + pack("<I", len(o) + 8) + o
 
         # shapes
