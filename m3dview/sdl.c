@@ -275,6 +275,8 @@ int main(int argc, char **argv)
                         case SDLK_COMMA: prevframe(); break;
                         case SDLK_PERIOD: nextframe(); break;
                         case SDLK_SPACE: continous(); break;
+                        case SDLK_m: domesh ^= 1; break;
+                        case SDLK_s: doskel ^= 1; break;
                         case SDLK_0:
                         case SDLK_1:
                         case SDLK_2:

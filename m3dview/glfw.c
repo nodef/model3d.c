@@ -62,6 +62,8 @@ void glfw_key(__attribute__((unused)) GLFWwindow *window, int key, __attribute__
         case GLFW_KEY_COMMA: prevframe(); break;
         case GLFW_KEY_PERIOD: nextframe(); break;
         case GLFW_KEY_SPACE: continous(); break;
+        case GLFW_KEY_M: domesh ^= 1; break;
+        case GLFW_KEY_S: doskel ^= 1; break;
         case GLFW_KEY_0:
         case GLFW_KEY_1:
         case GLFW_KEY_2:

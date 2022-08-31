@@ -39,7 +39,7 @@
 float arg_scale = 0.0, arg_framedelay = 1.0, arg_tri = 0.0;
 char *arg_name=NULL, *arg_license=NULL, *arg_author=NULL, *arg_comment=NULL, *errstr = NULL, arg_rot[64];
 int zip = 1, ascii = 0, doinline = 0, storeinline = 0, doextract = 0, doworld = 1, matlib = 0, quality = -1, dump = 0;
-int right = 0, norm = 1, domesh = 0, withoutnorm = 0, withoutuv = 0, verbose = 0, flip = 0, notourobj = 0, arg_vox = 0;
+int right = 0, norm = 1, domesh = 0, withoutnorm = 0, withoutuv = 0, verbose = 0, flip = 0, notourimp = 0, arg_vox = 0;
 int forcevoxpal = 0;
 
 #define M3D_IMPLEMENTATION
@@ -547,7 +547,7 @@ void usage()
     printf(" -a:    set author's name, contact (email address or git repo etc.)\n"
            " -c:    set comment on model\n"
            " -m:    create material library\n"
-           " -O:    use Assimp's OBJ loader (does not support NURBS)\n"
+           " -O:    don't use our importers, use Assimp's (does not support NURBS)\n"
            " -v:    verbose\n"
            " -d:    dump contents of a M3D file\n"
            " -D:    dump the m3d_t in-memory structure\n"
@@ -615,7 +615,7 @@ int main(int argc, char **argv)
                             case 'v': verbose++; break;
                             case 'w': doworld = 0; break;
                             case 'F': flip = 1; break;
-                            case 'O': notourobj = 1; break;
+                            case 'O': notourimp = 1; break;
                             case 'g':
                             case 'G':
                             case 'R':
@@ -702,7 +702,7 @@ int main(int argc, char **argv)
                     if(verbose > 1) printf("  Qubicle\n");
                     /* Qubicle QB file */
                     m3d = qb_load(data, orig);
-                } else if(!memcmp(data, "BLENDER", 7)) {
+                } else if(!memcmp(data, "BLENDER", 7) && !notourimp) {
                     if(verbose > 1) printf("  Blender\n");
                     /* Blender file */
                     m3d = blend_load(data, orig);
@@ -718,7 +718,7 @@ int main(int argc, char **argv)
                                 i = 1; break;
                             }
                     }
-                    if(i && !notourobj) {
+                    if(i && !notourimp) {
                         /* use our OBJ loader because Assimp does not load curves and NURBS */
                         if(verbose > 1) printf("  Wavefront OBJ model\n");
                         m3d = obj_load((char*)data, infile);

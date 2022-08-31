@@ -86,6 +86,8 @@ void glut_keyboard(unsigned char key, __attribute__((unused)) int x, __attribute
         case ',': prevframe(); break;
         case '.': nextframe(); break;
         case ' ': continous(); break;
+        case 'm': domesh ^= 1; break;
+        case 's': doskel ^= 1; break;
         case '0':
         case '1':
         case '2':

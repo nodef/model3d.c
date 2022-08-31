@@ -501,7 +501,7 @@ def write_m3d(context,
     with ProgressReport(context.window_manager) as progress:
 
         if global_matrix is None:
-            global_matrix = axis_conversion(to_forward='Z', to_up='Y').to_4x4()
+            global_matrix = axis_conversion(from_forward='-Y', from_up='Z',to_forward='Z', to_up='Y').to_4x4()
         if use_animation:
             use_skeleton = True
         if use_fps < 1 or use_fps > 120:
@@ -550,7 +550,7 @@ def write_m3d(context,
                 if ob_main.type != "ARMATURE":
                     continue
                 for b in ob_main.data.bones:
-                    m = global_matrix @ b.matrix_local
+                    m = global_matrix @ ob_main.matrix_world @ b.matrix_local
                     a = -1
                     if b.parent:
                         # is there a better way to get the parent's
@@ -559,7 +559,7 @@ def write_m3d(context,
                             if p == b.parent:
                                 a = j + armoffs
                                 break;
-                        p = global_matrix @ b.parent.matrix_local
+                        p = global_matrix @ ob_main.matrix_world @ b.parent.matrix_local
                         m = p.inverted() @ m
                     # For the top level bones, we need model-space p,q
                     # for the children parent relative p,q
@@ -838,12 +838,10 @@ def write_m3d(context,
                             if ob_main.type != "ARMATURE":
                                 continue
                             for i, b in enumerate(ob_main.pose.bones):
-                                # FIXME: is matrix relative to parent bone already? Or should
-                                # we use location and rotation_quaternion? Doc is unclear...
                                 # we need model-space p,q only for bones without parents
-                                m = global_matrix @ b.matrix
+                                m = global_matrix @ ob_main.matrix_world @ b.matrix
                                 if b.parent:
-                                    p = global_matrix @ b.parent.matrix
+                                    p = global_matrix @ ob_main.matrix_world @ b.parent.matrix
                                     m = p.inverted() @ m
                                 p = m.to_translation()
                                 q = m.to_quaternion()
@@ -1222,7 +1220,7 @@ class ExportM3D(bpy.types.Operator, ExportHelper):
             )
     use_scale: FloatProperty(
             name="Scale (meter)",
-            description="Specify the size of the model's bounding box in SI meters",
+            description="Specify model space 1.0 in SI meters",
             min=0.0, max=1000.0,
             default=1.0,
             )
@@ -1241,7 +1239,7 @@ class ExportM3D(bpy.types.Operator, ExportHelper):
     use_normals: BoolProperty(
             name="Include Normals",
             description="Export one normal per vertex and per face, to represent flat faces and sharp edges",
-            default=False,
+            default=True,
             )
     use_uvs: BoolProperty(
             name="Include UVs",
@@ -1281,7 +1279,7 @@ class ExportM3D(bpy.types.Operator, ExportHelper):
             )
     use_quality_sel: EnumProperty(
             name="Coordinate Precision",
-            items=(('0', '8 bits (int8)', '1/256 coordinate unit'),
+            items=(('0', '8 bits (int8)', '1/256 coordinate unit (for low poly models)'),
                    ('1','16 bits (int16)', '1/65536 coordinate unit (default, more than enough)'),
                    ('2','32 bits (float)', 'float precision coordinates (used by most other binary formats)'),
                    ('3','64 bits (double)', 'double precision coordinates (rarely needed)'),

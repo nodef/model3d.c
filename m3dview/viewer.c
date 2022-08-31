@@ -47,7 +47,7 @@ unsigned char *buff = NULL;
 unsigned int size, actionid = 0, frame = -1U, fpsdivisor = 1, lastframe = 0;
 char *wintitle = NULL, infostr[64];
 m3d_t *model = NULL;
-int mousebtn = 0, mousemove = 0, mousex = 0, mousey = 0, doframe = 0;
+int mousebtn = 0, mousemove = 0, mousex = 0, mousey = 0, doframe = 0, domesh = 1, doskel = 0;
 float mindist = 1, maxdist = 25, distance = 5.5, pitch = 0/*-35.264*/, yaw = 0/*45*/;
 float light_position[4] = { -1, 2, 2, 0 }, light_color[4] = { 1, 1, 0.5, 1 }, shadow_color[4] = { 0, 0, 0, 0 };
 unsigned int numtexture, texture[32];
@@ -247,6 +247,33 @@ void vec3_mul_mat3(m3dv_t *out, m3dv_t *v, float *mat)
 }
 
 /**
+ * Multiply a vertex with a quaternion
+ */
+void vec3_mul_quat(float *out, float *q)
+{
+    float vx = out[0], vy = out[1], vz = out[2];
+    float qx = q[0], qy = q[1], qz = q[2], qw = q[3];
+
+    out[0] = vx*(qx*qx + qw*qw - qy*qy - qz*qz) + vy*(2*qx*qy - 2*qw*qz) + vz*(2*qx*qz + 2*qw*qy);
+    out[1] = vx*(2*qw*qz + 2*qx*qy) + vy*(qw*qw - qx*qx + qy*qy - qz*qz) + vz*(-2*qw*qx + 2*qy*qz);
+    out[2] = vx*(-2*qw*qy + 2*qx*qz) + vy*(2*qw*qx + 2*qy*qz)+ vz*(qw*qw - qx*qx - qy*qy + qz*qz);
+}
+
+/**
+ * Multiply quaternions
+ */
+void quat_mul_quat(float *out, float *q)
+{
+    float qax = q[0], qay = q[1], qaz = q[2], qaw = q[3];
+    float qbx = out[0], qby = out[1], qbz = out[2], qbw = out[3];
+
+    out[0] = qax*qbw + qaw*qbx + qay*qbz - qaz*qby;
+    out[1] = qay*qbw + qaw*qby + qaz*qbx - qax*qbz;
+    out[2] = qaz*qbw + qaw*qbz + qax*qby - qay*qbx;
+    out[3] = qaw*qbw - qax*qbx - qay*qby - qaz*qbz;
+}
+
+/**
  * Convert a standard uint32_t color into OpenGL color
  */
 void set_color(uint32_t c, float *f) {
@@ -348,28 +375,12 @@ void prevframe(void)
  */
 void continous(void)
 {
-    char *title, *name;
-
     doframe ^= 1;
     if(actionid < model->numaction) {
         if(frame == -1U) frame = model->action[actionid].numframe - 1;
         if(frame > model->action[actionid].numframe - 1) frame = 0;
     } else
         frame = 0;
-
-    name = doframe ? (actionid < model->numaction ? model->action[actionid].name : "(bind-pose)") : model->name;
-
-    title = (char*)malloc(strlen(name) + 64);
-    if(title) {
-        if(doframe)
-            sprintf(title, "Model 3D Viewer: %s (frame %4d / %4d)", name,
-                actionid < model->numaction ? frame + 1 : 1,
-                actionid < model->numaction ? model->action[actionid].numframe : 1);
-        else
-            sprintf(title, "Model 3D Viewer: %s", model->name);
-        set_title(title);
-        free(title);
-    }
 }
 
 /**
@@ -493,7 +504,7 @@ void setupgl(void)
 /**
  * Animate the mesh
  */
-void animate_model(unsigned int msec)
+m3db_t *animate_model(unsigned int msec)
 {
     unsigned int i, j, s;
     m3db_t *animpose;
@@ -506,12 +517,13 @@ void animate_model(unsigned int msec)
         /* otherwise modify by the debugging fps divisor (is 1 by default) */
         msec /= fpsdivisor;
 
-    /* don't regenerate if we have the same timestamp as last time */
-    if(msec == lastframe) return;
-    lastframe = msec;
-
     /* get the animation-pose skeleton*/
     animpose = m3d_pose(model, actionid, msec);
+
+    /* don't regenerate if we have the same timestamp as last time */
+    if(msec == lastframe) return animpose;
+    lastframe = msec;
+
     /* convert mesh vertices from bind-pose into animation-pose */
     for(i = 0; i < numvbo; i++) {
         s = model->vertex[vbo[i].vertexid].skinid;
@@ -536,7 +548,7 @@ void animate_model(unsigned int msec)
             }
         }
     }
-    free(animpose);
+    return animpose;
 }
 
 /**
@@ -544,8 +556,10 @@ void animate_model(unsigned int msec)
  */
 void display(unsigned int msec)
 {
+    m3db_t *animpose = NULL;
     unsigned int i, j;
-    float fov;
+    float fov, *skel = NULL;
+    char tmp[64];
 
     /* handle model rotation */
     if(mousemove) {
@@ -562,7 +576,7 @@ void display(unsigned int msec)
     else if((unsigned int)actionid > model->numaction) actionid = 0;
     /* animate the mesh */
     if(model->numaction)
-        animate_model(msec);
+        animpose = animate_model(msec);
 
     /* display model */
 #ifdef PREVIEW
@@ -595,21 +609,55 @@ void display(unsigned int msec)
         glEnd();
     }
 
-    /* draw the mesh */
-    glEnable(GL_COLOR_MATERIAL);
-    glEnable(GL_LIGHTING);
-    glEnable(GL_LIGHT0);
-    glAlphaFunc(GL_GREATER, 0.2);
-    glEnable(GL_ALPHA_TEST);
-    glEnable(GL_BLEND);
-    for(i = j = 0; i < numvboidx; i++, j += 3) {
-        set_material(vboidx[j + 0]);
-        glDrawArrays(GL_TRIANGLES, vboidx[j + 1], vboidx[j + 2]);
+    /* draw the skeleton */
+    if(animpose) {
+        if(doskel) {
+            skel = (float*)malloc(model->numbone * 7 * sizeof(float));
+            if(skel) {
+                glColor4f(1.0, 1.0, 1.0, 1.0);
+                glBegin(GL_LINES);
+                for(i = 0; i < model->numbone; i++) {
+                    skel[i * 7 + 0] = model->vertex[animpose[i].pos].x;
+                    skel[i * 7 + 1] = model->vertex[animpose[i].pos].y;
+                    skel[i * 7 + 2] = model->vertex[animpose[i].pos].z;
+                    skel[i * 7 + 3] = model->vertex[animpose[i].ori].x;
+                    skel[i * 7 + 4] = model->vertex[animpose[i].ori].y;
+                    skel[i * 7 + 5] = model->vertex[animpose[i].ori].z;
+                    skel[i * 7 + 6] = model->vertex[animpose[i].ori].w;
+                    if(animpose[i].parent != M3D_UNDEF) {
+                        quat_mul_quat(&skel[i * 7 + 3], &skel[animpose[i].parent * 7 + 3]);
+                        vec3_mul_quat(&skel[i * 7], &skel[animpose[i].parent * 7 + 3]);
+                        skel[i * 7 + 0] += skel[animpose[i].parent * 7 + 0];
+                        skel[i * 7 + 1] += skel[animpose[i].parent * 7 + 1];
+                        skel[i * 7 + 2] += skel[animpose[i].parent * 7 + 2];
+                        glVertex3f(skel[animpose[i].parent * 7 + 0], skel[animpose[i].parent * 7 + 1], skel[animpose[i].parent * 7 + 2]);
+                        glVertex3f(skel[i * 7 + 0], skel[i * 7 + 1], skel[i * 7 + 2]);
+                    }
+                }
+                glEnd();
+                free(skel);
+            }
+        }
+        free(animpose);
     }
-    glDisable(GL_BLEND);
-    glDisable(GL_ALPHA_TEST);
-    glDisable(GL_LIGHTING);
-    glDisable(GL_COLOR_MATERIAL);
+
+    /* draw the mesh */
+    if(domesh) {
+        glEnable(GL_COLOR_MATERIAL);
+        glEnable(GL_LIGHTING);
+        glEnable(GL_LIGHT0);
+        glAlphaFunc(GL_GREATER, 0.2);
+        glEnable(GL_ALPHA_TEST);
+        glEnable(GL_BLEND);
+        for(i = j = 0; i < numvboidx; i++, j += 3) {
+            set_material(vboidx[j + 0]);
+            glDrawArrays(GL_TRIANGLES, vboidx[j + 1], vboidx[j + 2]);
+        }
+        glDisable(GL_BLEND);
+        glDisable(GL_ALPHA_TEST);
+        glDisable(GL_LIGHTING);
+        glDisable(GL_COLOR_MATERIAL);
+    }
     glDisable(GL_DEPTH_TEST);
     glDisable(GL_TEXTURE_2D);
 
@@ -640,6 +688,13 @@ void display(unsigned int msec)
         if(model->numaction) {
             glPrint(", current: ");
             glPrint(actionid < model->numaction ? model->action[actionid].name : "(bind-pose)");
+        }
+        if(doframe) {
+            sprintf(tmp, "frame %4d / %4d",
+                actionid < model->numaction ? frame + 1 : 1,
+                actionid < model->numaction ? model->action[actionid].numframe : 1);
+            glRasterPos2f(0.0, (float)(FONT_HEIGHT*3));
+            glPrint(tmp);
         }
         glPopClientAttrib();
     }

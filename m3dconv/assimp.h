@@ -584,7 +584,7 @@ void _assimp_mesh(m3d_t *m3d, char *fn)
             if(!m3d->vertex) { fprintf(stderr, "m3dconv: unable to allocate memory\n"); exit(1); }
             memset(&m3d->vertex[idx], 0, (m3d->numvertex - idx) * sizeof(m3dv_t));
             ti = m3d->numtmap;
-            m3d->numtmap += (mesh->mTextureCoords && mesh->mTextureCoords[0] && !withoutuv ? 3 : 0) * l;
+            m3d->numtmap += (mesh->mTextureCoords[0] && !withoutuv ? 3 : 0) * l;
             if(m3d->numtmap > ti) {
                 m3d->tmap = (m3dti_t*)realloc(m3d->tmap, m3d->numtmap * sizeof(m3dti_t));
                 if(!m3d->tmap) { fprintf(stderr, "m3dconv: unable to allocate memory\n"); exit(1); }

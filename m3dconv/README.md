@@ -51,7 +51,7 @@ Model 3D Converter by bzt Copyright (C) 2019 MIT license
  -a:    set author's name, contact (email address or git repo etc.)
  -c:    set comment on model
  -m:    create material library
- -O:    use Assimp's OBJ loader (does not support NURBS)
+ -O:    don't use our importers, use Assimp's (does not support NURBS)
  -v:    verbose
  -d:    dump contents of a M3D file
  -D:    dump the m3d_t in-memory structure
