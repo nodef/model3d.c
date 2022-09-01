@@ -277,12 +277,13 @@ m3d_t *obj_load(char *data, char *fn)
             strcpy(bn, s);
             mtl_load(path, m3d);
             free(path);
+            continue;
         } else
 
         /* use material */
         if(!memcmp(data, "usemtl", 6)) {
-            data = _m3d_findarg(data);
-            if(!*data) goto skip;
+            data = _m3d_findarg(data + 6);
+            if(!*data || *data == '\r' || *data == '\n') goto skip;
             mi = (M3D_INDEX)-1U;
             if(*data && *data != '\r' && *data != '\n') {
                 s = _m3d_safestr(data, 0);

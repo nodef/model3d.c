@@ -1,23 +1,22 @@
 Model 3D Goxel Integration
 ==========================
 
-This is a standalone implementation for [Goxel](https://goxel.xyz) to export voxel images in
+This is a standalone implementation for [Goxel2](https://goxel2.github.io) to import and export voxel images in
 [Model 3D format](https://gitlab.com/bztsrc/model3d/blob/master/docs/voxel_format.md).
 
 Installation
 ------------
 
-Download the [Goxel source](https://github.com/guillaumechereau/goxel), then copy this file into
-the repository. Compile and enjoy!
+No need. [Goxel2](https://github.com/goxel2/goxel2) already includes this. Just download that repo and compile.
+
+**NOTE**: this file is backward compatible with [Goxel](https://github.com/guillaumechereau/goxel) (the repo where
+Goxel2 was forked from). Just copy this single file into the source tree and compile. No modifications required.
 
 Limitations
 -----------
 
-Since this is a non-SDK, standalone implementation, it does not support all M3D features. It does not save layer
-names (or any strings as a matter of fact), and it is limited to 65535 voxel types and colored, full cubic voxels
-only, and uses fixed 65536 x 65536 x 65536 dimensions (the format is capable of storing 2^32 x 2^32 x 2^32 btw).
-These limitations make sense as Goxel itself does not handle non-cubic voxels nor voxel type names.
-
-**NOTE**: there's a [Goxel fork](https://github.com/goxel2/goxel2) which already includes Model 3D support,
-not just exporting, but importing as well. It also implements more features (saves layer names and handles
-2^32 x 2^32 x 2^32 dimension for example). Using this fork, `Goxel2` for voxel images is highly recommended.
+Since this is a non-SDK, standalone implementation, it does not support all M3D features. Does not support triangle
+meshes and can't inline textures for example, and it can only save full cubic voxels, but it also does save some private
+Goxel2 specific chunks. Otherwise supports layers, materials, cameras, etc., everything you need in a fully featured
+voxel editor. By changing the `M3D_SAVE_PREVIEW` define at the beginning of the file, it will also save 2D preview chunks
+into the voxel images.

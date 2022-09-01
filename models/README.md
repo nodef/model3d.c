@@ -15,6 +15,7 @@ NOTE: these are just for API testing purposes. You can find a lot more model sam
 - monu1.m3d - exported from Goxel (voxel image, original vox 628k, m3d 2.4k)
 - nurbs.a3d, nurbs.m3d - examples of a textured non-uniform rational B-spline surface
 - suzanne.m3d - exported from Blender (monkey face, with normals and texture UVs and materials)
+- CesiumMan.m3d - exported from Blender (rigged, animated skeleton, [original](https://github.com/KhronosGroup/glTF-Sample-Models/tree/master/2.0/CesiumMan/glTF) 250k, m3d only 73k)
 - voxel.a3d, voxel.m3d - sime voxel image, converted from Magicavoxel VOX (colors only)
 - WusonBlitz0.m3d - from Assimp sample by the same name (was 87k, triangle mesh) with int8 coordinates, minor quality degradation
 - WusonBlitz1.m3d - same, but uses int16 coordinates (no noticable difference to the original, but just 35k)

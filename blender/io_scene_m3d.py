@@ -541,6 +541,17 @@ def write_m3d(context,
         nb_m = 0        # maximum number of bone weights per vertex
         fi_m = 0        # frame index maximum
 
+        # set rest armature (bind-pose skeleton)
+        # if we don't do this, we'll get strange bones and distorted mesh
+        oldframe = context.scene.frame_current
+        oldpose = {}
+        for i,ob_main in objects.items():
+            if ob_main.type == "ARMATURE":
+                oldpose[i] = ob_main.data.pose_position
+                ob_main.data.pose_position = 'REST'
+                ob_main.data.update_tag()
+        context.scene.frame_set(0)
+
         ### Armature ###
         armoffs = 0
         if use_skeleton:
@@ -705,6 +716,13 @@ def write_m3d(context,
                 del me
             progress.step()
         progress.leave_substeps()
+
+        # restore original armature
+        for i,ob_main in objects.items():
+            if ob_main.type == "ARMATURE":
+                ob_main.data.pose_position = oldpose[i]
+                ob_main.data.update_tag()
+        context.scene.frame_set(oldframe)
 
         ### Materials ###
         if use_materials:
@@ -937,7 +955,7 @@ def write_m3d(context,
         s = max(abs(min_x), abs(max_x), abs(min_y), abs(max_y), abs(min_z), abs(max_z))
         if s != 1.0 and s != 0.0:
             for i,v in enumerate(verts):
-                if verts[i][4] != -2:
+                if verts[i][5] != -2:
                     verts[i][0] = round(verts[i][0] / s, digits)
                     verts[i][1] = round(verts[i][1] / s, digits)
                     verts[i][2] = round(verts[i][2] / s, digits)

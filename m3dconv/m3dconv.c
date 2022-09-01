@@ -738,8 +738,8 @@ int main(int argc, char **argv)
                     printf("Imported in %ld.%06ld sec\n", tvd.tv_sec, tvd.tv_usec);
 #endif
                     /* do a lot of funcky post-processing stuff with the model */
-                    if(verbose) printf("Got model numvertex %d numface %d numshape %d numvoxtype %d numvoxel %d\n",
-                        m3d->numvertex, m3d->numface, m3d->numshape, m3d->numvoxtype, m3d->numvoxel);
+                    if(verbose) printf("Got model numvertex %d numface %d numshape %d numvoxtype %d numvoxel %d nummaterial %d\n",
+                        m3d->numvertex, m3d->numface, m3d->numshape, m3d->numvoxtype, m3d->numvoxel, m3d->nummaterial);
                     /* if we need to voxelize the model */
                     if(arg_vox > 0) {
                         if(verbose) printf("  Voxelizing model (volume %d x %d x %d)\n", arg_vox, arg_vox, arg_vox);
@@ -1043,7 +1043,8 @@ savem3d:            if(dump >= 99) {
                         if(verbose) printf("Generating m3d (quality %d bits)\n", 1 << (quality + 3));
                         out = m3d_save(m3d, quality, (zip ? 0 : M3D_EXP_NOZLIB) | (ascii ? M3D_EXP_ASCII : 0) |
                             (doinline ? M3D_EXP_INLINE : 0) | M3D_EXP_NORECALC | (flip ? M3D_EXP_FLIPTXTCRD : 0) |
-                            (withoutnorm ? M3D_EXP_NONORMAL : 0 ) | (withoutuv ? M3D_EXP_NOTXTCRD : 0), &size);
+                            (withoutnorm ? M3D_EXP_NONORMAL : 0 ) | (withoutuv ? M3D_EXP_NOTXTCRD : 0) |
+                            (domesh ? M3D_EXP_NOBONE | M3D_EXP_NOACTION : 0), &size);
                         if(verbose) {
                             ratio = size * 10000L / orig;
                             printf("Compression ratio %ld.%ld%%\n", ratio / 100, ratio % 100);

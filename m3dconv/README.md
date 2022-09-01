@@ -243,3 +243,4 @@ two additional libraries, `libpng` and `libimagequant`.
 - voxel triangulation (tri.h, tri_voxels)
 - shape voxelization (voxel.h, voxilze_shapes)
 - mesh voxelization (voxel.h, voxelize_face)
+- blender file format parser (blend.h)

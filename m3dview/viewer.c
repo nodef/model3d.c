@@ -558,7 +558,7 @@ void display(unsigned int msec)
 {
     m3db_t *animpose = NULL;
     unsigned int i, j;
-    float fov, *skel = NULL;
+    float fov, *skel = NULL, s;
     char tmp[64];
 
     /* handle model rotation */
@@ -612,10 +612,10 @@ void display(unsigned int msec)
     /* draw the skeleton */
     if(animpose) {
         if(doskel) {
+            /* the format stores parent local bones. We need to convert those to model space if we want to draw a skeleton */
             skel = (float*)malloc(model->numbone * 7 * sizeof(float));
             if(skel) {
-                glColor4f(1.0, 1.0, 1.0, 1.0);
-                glBegin(GL_LINES);
+                glColor4f(1.0, 0.0, 0.0, 1.0);
                 for(i = 0; i < model->numbone; i++) {
                     skel[i * 7 + 0] = model->vertex[animpose[i].pos].x;
                     skel[i * 7 + 1] = model->vertex[animpose[i].pos].y;
@@ -630,11 +630,32 @@ void display(unsigned int msec)
                         skel[i * 7 + 0] += skel[animpose[i].parent * 7 + 0];
                         skel[i * 7 + 1] += skel[animpose[i].parent * 7 + 1];
                         skel[i * 7 + 2] += skel[animpose[i].parent * 7 + 2];
+                        /* draw a line between child and parent bone */
+                        glBegin(GL_LINES);
                         glVertex3f(skel[animpose[i].parent * 7 + 0], skel[animpose[i].parent * 7 + 1], skel[animpose[i].parent * 7 + 2]);
                         glVertex3f(skel[i * 7 + 0], skel[i * 7 + 1], skel[i * 7 + 2]);
+                        glEnd();
                     }
+                    /* draw a cube at joint */
+                    glPushMatrix();
+                    glTranslatef(skel[i * 7 + 0], skel[i * 7 + 1], skel[i * 7 + 2]);
+                    glBegin(GL_TRIANGLES);
+                    s = 0.025f;
+                    glVertex3f(-s, -s, +s); glVertex3f(+s, -s, +s); glVertex3f(-s, +s, +s);
+                    glVertex3f(+s, +s, +s); glVertex3f(-s, +s, +s); glVertex3f(+s, -s, +s);
+                    glVertex3f(-s, -s, -s); glVertex3f(-s, +s, -s); glVertex3f(+s, -s, -s);
+                    glVertex3f(+s, +s, -s); glVertex3f(+s, -s, -s); glVertex3f(-s, +s, -s);
+                    glVertex3f(-s, +s, -s); glVertex3f(-s, +s, +s); glVertex3f(+s, +s, +s);
+                    glVertex3f(+s, +s, -s); glVertex3f(-s, +s, -s); glVertex3f(+s, +s, +s);
+                    glVertex3f(-s, -s, -s); glVertex3f(+s, -s, +s); glVertex3f(-s, -s, +s);
+                    glVertex3f(+s, -s, -s); glVertex3f(+s, -s, +s); glVertex3f(-s, -s, -s);
+                    glVertex3f(+s, -s, -s); glVertex3f(+s, +s, -s); glVertex3f(+s, +s, +s);
+                    glVertex3f(+s, -s, +s); glVertex3f(+s, -s, -s); glVertex3f(+s, +s, +s);
+                    glVertex3f(-s, -s, -s); glVertex3f(-s, +s, +s); glVertex3f(-s, +s, -s);
+                    glVertex3f(-s, -s, +s); glVertex3f(-s, +s, +s); glVertex3f(-s, -s, -s);
+                    glEnd();
+                    glPopMatrix();
                 }
-                glEnd();
                 free(skel);
             }
         }

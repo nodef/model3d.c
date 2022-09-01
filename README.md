@@ -27,7 +27,7 @@ and model designer's minds, consistently parsed by all software while being easy
 
  - the format is freely usable, MIT licensed (unlike .PBX, .MAX or .C4D)
  - stores exactly one model with all its aspects, but nothing else (unlike .FBX, .X3D, .BLEND)
- - has the biggest information density of all the formats (a cube can be stored in as little as 87 bytes)
+ - has the biggest information density of all the formats (a cube can be stored in as little as 119 bytes)
  - can store huge number of vertices in magnitude of billions (unlike .3DS)
  - can store color maps as well as texture maps and materials
  - can store inlined textures (ideal for model distribution)
@@ -55,7 +55,7 @@ need any third-party libraries to use the SDK, like JSON or XML libraries, libpn
  - [assimp](https://gitlab.com/bztsrc/model3d/tree/master/assimp) - extension for Open Asset Import Library (used by Godot, Unity, Urho3D and many others, even Unreal can use it)
  - [blender](https://gitlab.com/bztsrc/model3d/tree/master/blender) - an .M3D import / export plugin for Blender written in Python
  - [webgl-js](https://gitlab.com/bztsrc/model3d/tree/master/webgl-js) - an .M3D image polyfill written in vanilla Javascript with WebGL
- - [goxel](https://gitlab.com/bztsrc/model3d/tree/master/goxel) - an .M3D export plugin for the Goxel voxel image editor, written in C
+ - [goxel2](https://gitlab.com/bztsrc/model3d/tree/master/goxel) - an .M3D export plugin for the Goxel2 voxel image editor, written in C
  - [m3d.h](https://gitlab.com/bztsrc/model3d/blob/master/m3d.h) - a standalone, single header ANSI C/C++ M3D SDK for the format (see the [API](https://gitlab.com/bztsrc/model3d/blob/master/docs/API.md) reference and the [manual](https://gitlab.com/bztsrc/model3d/blob/master/docs/usage.md))
 
 ### Utilities
