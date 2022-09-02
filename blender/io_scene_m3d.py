@@ -562,7 +562,7 @@ def write_m3d(context,
         # if we don't do this, we'll get strange bones and distorted mesh
         oldframe = context.scene.frame_current
         oldpose = {}
-        for i,ob_main in objects.items():
+        for i,ob_main in enumerate(objects):
             if ob_main.type == "ARMATURE":
                 oldpose[i] = ob_main.data.pose_position
                 ob_main.data.pose_position = 'REST'
@@ -574,7 +574,7 @@ def write_m3d(context,
         if use_skeleton:
             # this must be done before the mesh so that skin can refer to bones
             progress.step("Exporting Armature")
-            for ob_main in objects:
+            for i,ob_main in enumerate(objects):
                 if ob_main.type != "ARMATURE":
                     continue
                 for b in ob_main.data.bones:
@@ -615,6 +615,8 @@ def write_m3d(context,
                             round(q.z, digits),
                             round(q.w, digits), 0, -2))])
                 armoffs = len(bones)
+            if armoffs < 1:
+                use_animation = False
 
         ### Mesh data ###
         progress.step("Exporting Mesh")
@@ -643,7 +645,12 @@ def write_m3d(context,
                     use_name = ob.name
 
                 # triangulate if we must
-                if len(me.polygons[0].loop_indices) != 3:
+                r = False
+                for poly in me.polygons:
+                    if len(poly.loop_indices) != 3:
+                        r = True
+                        break
+                if r == True:
                     bm = bmesh.new()
                     bm.from_mesh(me)
                     bmesh.ops.triangulate(bm, faces=bm.faces)
@@ -747,7 +754,7 @@ def write_m3d(context,
         progress.leave_substeps()
 
         # restore original armature
-        for i,ob_main in objects.items():
+        for i,ob_main in enumerate(objects):
             if ob_main.type == "ARMATURE":
                 ob_main.data.pose_position = oldpose[i]
                 ob_main.data.update_tag()
