@@ -409,7 +409,7 @@ def write_m3d(context,
          use_skeleton=True,
          use_animation=True,
          use_fps=25,
-         use_quality=0,
+         use_quality='-1',
          use_inline=False,
          use_compress=True,
          global_matrix=None,
@@ -506,10 +506,6 @@ def write_m3d(context,
             use_skeleton = True
         if use_fps < 1 or use_fps > 120:
             use_fps = 1
-        if use_quality == 3:
-            digits = 15
-        else:
-            digits = 4
 
         # Get Blender objects to export
         depsgraph = context.evaluated_depsgraph_get()
@@ -518,6 +514,27 @@ def write_m3d(context,
             objects = context.selected_objects
         else:
             objects = context.scene.objects
+
+        # if use_quality is set to auto, then count the number of triangles to decide
+        use_quality = int(use_quality)
+        if use_quality < 0 or use_quality > 3:
+            n = 0
+            for i, ob_main in enumerate(objects):
+                if ob_main.parent and ob_main.parent.instance_type in {'VERTS', 'FACES'}:
+                    continue
+                try:
+                    me = ob_main.original.to_mesh()
+                    n += len(me.polygons)
+                except:
+                    continue
+            if n < 1024:
+                use_quality = 0
+            else:
+                use_quality = 1
+        if use_quality == 3:
+            digits = 15
+        else:
+            digits = 4
 
         # Build global lists with unique elements
         # we use a dict wrapper to speed up things
@@ -664,11 +681,23 @@ def write_m3d(context,
                             matnames.append(-1)
 
                 # Ahhh finally we can get the vertices and faces
+                badref = {}
                 for poly in me.polygons:
                     face = [ -1, [-1,-1,-1], [-1,-1,-1], [-1,-1,-1] ]
                     if len(matnames) > 0:
-                        face[0] = matnames[poly.material_index]
-                        uniquedict(refmats, me.materials[poly.material_index])
+                        if poly.material_index < len(matnames):
+                            i = poly.material_index
+                        else:
+                            i = 0
+                            # workaround to report each bad material index only once
+                            try:
+                                dummy = badref[poly.material_index]
+                            except:
+                                badref[poly.material_index] = 1
+                                report({"ERROR"}, "Polygon face in mesh " + me.name + " referencing a non-existent material (index " + str(poly.material_index) + ", largest can be " + str(len(matnames) - 1) + ").")
+                        if i >= 0:
+                            face[0] = matnames[i]
+                            uniquedict(refmats, me.materials[i])
                     for i, li in enumerate(poly.loop_indices):
                         if len(vcol) > 0:
                             c = uniquedict(cmap, [vcol[li].color[0], vcol[li].color[1], vcol[li].color[2], vcol[li].color[3]])
@@ -772,23 +801,40 @@ def write_m3d(context,
                             continue
 
                         if key >= 128:
+                            fn = ""
+                            # according to the doc, texture material attributes should always have val.image
+                            # but sometimes they don't... We try a fallback, but only for the diffuse texture
                             if val.image is None:
+                                if key == 128 and mat.node_tree:
+                                    for n in mat.node_tree.nodes:
+                                        if n.type == 'TEX_IMAGE' and n.image:
+                                            fn = n.image.filepath
+                                            break
+                                else:
+                                    continue
+                            else:
+                                fn = val.image.filepath
+                            imgpath = repr(os.path.basename(fn))[1:-1]
+                            imgpath = os.path.splitext(imgpath)[0]
+                            if imgpath == "":
                                 continue
-                            imgpath = repr(os.path.basename(val.image.filepath))[1:-1]
-                            imgext = os.path.splitext(imgpath)
-                            if imgext[1] == "png" or imgext[1] == "PNG":
-                                imgpath = imgext[0]
                             s = uniquedict(strs, imgpath)
                             props.append([key, s])
                             if use_inline:
                                 try:
-                                    data = open(os.path.join(os.path.dirname(filepath), val.image.filepath), 'rb').read()
+                                    data = open(os.path.join(os.path.dirname(filepath), fn), 'rb').read()
                                 except:
-                                    data = b''
+                                    try:
+                                        data = open(os.path.join(os.path.dirname(filepath), os.path.basename(fn)), 'rb').read()
+                                    except:
+                                        try:
+                                            data = open(fn, 'rb').read()
+                                        except:
+                                            data = b''
                                 if len(data) < 8 or data[0:4] != b'\x89PNG':
-                                    report({"ERROR"}, "Texture file " + val.image.filepath + " not found or not a valid PNG. Cannot be inlined.")
+                                    report({"ERROR"}, "Texture file " + fn + " not found or not a valid PNG. Cannot be inlined.")
                                 else:
-                                    inlined = uniquedict(inlined, [s, data])
+                                    uniquedict(inlined, [s, data])
                         elif mat_wrap_key[0] == "gscale" and val != 0.0:
                             props.append([key, uniquedict(cmap, [val, val, val, 1.0])])
                         elif mat_wrap_key[0] == "color" and len(val) == 3:
@@ -1018,7 +1064,7 @@ def write_m3d(context,
                 if t[0] < 0.0 or t[0] > 1.0 or t[1] < 0.0 or t[1] > 1.0:
                     if r:
                         r = False
-                        report({"ERROR"}, "Eeeeeek texture UV's are out of 0..1 range")
+                        report({"ERROR"}, "Texture UV's are out of 0..1 range")
                     #print("Eeeeeek texture UV's are out of 0..1 range? Should never happen!", t)
                     if t[0] > 1.0:
                         t[0] = 1.0
@@ -1295,15 +1341,16 @@ class ExportM3D(bpy.types.Operator, ExportHelper):
             min=1, max=120,
             default=25,
             )
-    use_quality_sel: EnumProperty(
-            name="Coordinate Precision",
-            items=(('0', '8 bits (int8)', '1/256 coordinate unit (for low poly models)'),
-                   ('1','16 bits (int16)', '1/65536 coordinate unit (default, more than enough)'),
+    use_quality: EnumProperty(
+            name="Precision",
+            items=(('-1','auto', 'choose depending on the number of polygons'),
+                   ('0', '8 bits (int8)', '1/256 coordinate unit (for low poly models)'),
+                   ('1','16 bits (int16)', '1/65536 coordinate unit (more than enough in most cases)'),
                    ('2','32 bits (float)', 'float precision coordinates (used by most other binary formats)'),
                    ('3','64 bits (double)', 'double precision coordinates (rarely needed)'),
                   ),
             description="Coordinate grid system's size and precision",
-            default='1',
+            default='-1',
             )
     use_inline: BoolProperty(
             name="Embed Assets",
@@ -1322,8 +1369,7 @@ class ExportM3D(bpy.types.Operator, ExportHelper):
         if bpy.ops.object.mode_set.poll():
             bpy.ops.object.mode_set(mode='OBJECT')
 
-        self.use_quality = int(self.use_quality_sel)
-        keywords = self.as_keywords(ignore=("filepath", "filter_glob", "use_quality_sel"))
+        keywords = self.as_keywords(ignore=("filepath", "filter_glob"))
         return write_m3d(context, self.filepath, self.report, **keywords)
 
 
