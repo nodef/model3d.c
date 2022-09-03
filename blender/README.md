@@ -30,11 +30,10 @@ Don't use spaces ' ', slash '/' or backslash '\\' in bone names (everyting else 
 exactly one vertex group per bone, and name it exactly as the bone. This group should reference all verticies that the bone
 influences.
 
-By default, the animation is exported as one single big action, but you can export several smaller actions instead. For that,
-you have to create timeline markers on the "Animation" tab. You have two options:
-1. you simply place a marker on action start frames, and you name the marker as "(action)"
-2. you specify intervals with double markers, named "(action)_START" and "(action)_END".
-If you choose the second variant, then only frames inside one of the intervals will be exported.
+By default, each action is saved as a separate animation. If your model does not have actions, then one big animation is exported
+instead. To avoid this, you can either create actions, or add markers to the timeline (at positions where you want to split the
+animation into actions; for example add a marker named "Idle" at 0, "Walk" at 10, "Jump" at 50 etc.), and check the "Use Markers"
+option when exporting.
 
 The plugin is written in a way that it first collects data from bpy into lists. Then the second half serializes those lists into
 M3D chunks. To minimize memory consumption and to speed up the export, the lists contain indices to other lists mostly. They are

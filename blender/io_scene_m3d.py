@@ -408,6 +408,7 @@ def write_m3d(context,
          use_materials=True,
          use_skeleton=True,
          use_animation=True,
+         use_markers=False,
          use_fps=25,
          use_quality='-1',
          use_inline=False,
@@ -605,7 +606,7 @@ def write_m3d(context,
                     n = safestr(b.name)
                     try:
                         idx = strs[hash(str(n))][0]
-                        report({"ERROR"}, "Bone name " + b.name + " (" + n + ") not unique.")
+                        report({"ERROR"}, "Bone name '" + b.name + "' (" + n + ") not unique.")
                         use_skeleton = False
                         bones = []
                         use_animation = False
@@ -623,7 +624,8 @@ def write_m3d(context,
                             round(q.z, digits),
                             round(q.w, digits), 0, -2))])
                 armoffs = len(bones)
-            if armoffs < 1:
+            if armoffs < 1 and use_animation:
+                report({"ERROR"}, "Skipping skeletal animation in lack of armature.")
                 use_animation = False
 
         ### Mesh data ###
@@ -709,7 +711,7 @@ def write_m3d(context,
                                 dummy = badref[poly.material_index]
                             except:
                                 badref[poly.material_index] = 1
-                                report({"ERROR"}, "Polygon face in mesh " + me.name + " referencing a non-existent material (index " + str(poly.material_index) + ", largest can be " + str(len(matnames) - 1) + ").")
+                                report({"ERROR"}, "Polygon face in mesh '" + me.name + "' referencing a non-existent material (index " + str(poly.material_index) + ", largest can be " + str(len(matnames) - 1) + ").")
                         if i >= 0:
                             face[0] = matnames[i]
                             uniquedict(refmats, me.materials[i])
@@ -729,9 +731,8 @@ def write_m3d(context,
                                 try:
                                     ni = strs[hash(str(n))][0]
                                 except:
-                                    report({"ERROR"}, "Vertex group name " + b.name + " (" + n + ") does not match any bone.")
+                                    report({"ERROR"}, "Vertex group name '" + vg[g.group].name + "' (" + n + ") does not match any bone.")
                                     use_skeleton = False
-                                    use_animation = False
                                     vg = []
                                     break
                                 # no point in bigger precision because we're gonna rescale weight to uint8
@@ -859,40 +860,50 @@ def write_m3d(context,
             progress.leave_substeps()
 
         ### Actions ###
+        oldaction = None
         if use_animation:
             progress.step("Exporting Animations")
-            if len(bones) > 0:
+            if use_skeleton and len(bones) > 0:
+                for j,ob_main in enumerate(objects):
+                    if ob_main.type != "ARMATURE":
+                        continue
+                    oldaction = ob_main.animation_data.action
+                    break
                 mpf = 1000.0/use_fps # msec per frame
-                # collect actions from timeline markers, tricky thing
-                # to do because they might be in start-end pairs
                 acts = []
-                if len(scene.timeline_markers) > 0:
-                    nf = 0 # number of total frames
-                    tlm = sorted(scene.timeline_markers, key=lambda tl: tl.frame)
-                    for i,t in enumerate(tlm):
-                        if t.name[-4:] == "_END":
-                            continue
-                        if i + 1 >= len(tlm):
-                            et = scene.frame_end
-                        else:
-                            et = tlm[i+1].frame
-                            if tlm[i+1].name[-4:] != "_END":
-                                et = et - 1
-                        if et > t.frame:
-                            if t.name[-6:] == "_START":
-                                n = t.name[:-6]
+                nf = 0 # number of total frames
+                # collect actions from timeline markers, otherwise use actions
+                if use_markers == True:
+                    if len(scene.timeline_markers) > 0:
+                        tlm = sorted(scene.timeline_markers, key=lambda tl: tl.frame)
+                        for i,t in enumerate(tlm):
+                            if i + 1 >= len(tlm):
+                                et = scene.frame_end
                             else:
-                                n = t.name
-                            acts.append([safestr(n), t.frame, et])
-                            nf = nf + et - t.frame
-                    del tlm
+                                et = tlm[i+1].frame - 1
+                            if et > t.frame:
+                                acts.append([safestr(t.name), -1, t.frame, et])
+                                nf = nf + et - t.frame
+                        del tlm
                 else:
-                    # no markers, one big happy animation only
-                    acts.append(["Anim", scene.frame_start, scene.frame_end])
+                    for i,a in enumerate(bpy.data.actions):
+                        acts.append([safestr(a.name), i, int(a.curve_frame_range[0]), int(a.curve_frame_range[1])])
+                        nf += int(a.curve_frame_range[1]) - int(a.curve_frame_range[0])
+                if nf == 0:
+                    # no actions nor markers, one big happy animation only
+                    acts.append(["Anim", -1, scene.frame_start, scene.frame_end])
                     nf = scene.frame_end - scene.frame_start
                 # ok, now 'acts' is an array of [action name, start frame, end frame]
                 progress.enter_substeps(nf + 1)
                 for a in acts:
+                    # set action pose
+                    for i,ob_main in enumerate(objects):
+                        if ob_main.type != "ARMATURE":
+                            continue
+                        if a[1] != -1:
+                            ob_main.animation_data.action = bpy.data.actions[a[1]]
+                        ob_main.data.pose_position = "POSE"
+                        ob_main.data.update_tag()
                     lf = 0
                     frames = []     # collect frame with changed bones for this action
                     # we assume that data.bones and pose.bones has the same amount of elements and that
@@ -901,15 +912,13 @@ def write_m3d(context,
                     for b in bones:
                         lastpose.append([b[2], b[3]])
                     # iterate through each frame, and set anim pose for the armature
-                    for frame in range(a[1], a[2] + 1):
+                    for frame in range(a[2], a[3] + 1):
+                        scene.frame_set(frame, subframe=0.0)
                         # walk through the bones in anim pose, collect which one changed
                         changed = []
                         for i,ob_main in enumerate(objects):
                             if ob_main.type != "ARMATURE":
                                 continue
-                            ob_main.data.pose_position = "POSE"
-                            ob_main.data.update_tag()
-                            scene.frame_set(frame, subframe=0.0)
                             for i, b in enumerate(ob_main.pose.bones):
                                 # we need model-space p,q only for bones without parents
                                 m = matnorm(global_matrix @ ob_main.matrix_world @ b.matrix)
@@ -936,21 +945,23 @@ def write_m3d(context,
                         # do we have changed bones on this frame?
                         if len(changed) > 0:
                             if len(frames) < 1:
-                                a[1] = frame
-                            frames.append([int((frame-a[1]) * mpf), changed])
+                                a[2] = frame
+                            frames.append([int((frame-a[2]) * mpf), changed])
                             lf = frame
                             if len(changed) > fi_m:
                                 fi_m = len(changed)
                         progress.step()
                     # if the action has at least one frame, save it
                     if len(frames) > 0:
-                        actions.append([uniquedict(strs, safestr(a[0])), int((lf-a[1]+1) * mpf), frames])
+                        actions.append([uniquedict(strs, safestr(a[0])), int((lf-a[2]+1) * mpf), frames])
                 progress.leave_substeps()
             else:
-                report({"ERROR"}, "Trying to export animations without armature")
+                report({"ERROR"}, "Trying to export animations without armature and skin")
         # restore original armature
         for i,ob_main in enumerate(objects):
             if ob_main.type == "ARMATURE":
+                if oldaction != None:
+                    ob_main.animation_data.action = oldaction
                 ob_main.data.pose_position = oldpose[i]
                 ob_main.data.update_tag()
         context.scene.frame_set(oldframe)
@@ -1349,6 +1360,11 @@ class ExportM3D(bpy.types.Operator, ExportHelper):
             name="Write Animation",
             description="Write out actions (implies armature)",
             default=True,
+            )
+    use_markers: BoolProperty(
+            name="Use Markers",
+            description="Use timeline markers for animations instead of actions",
+            default=False,
             )
     use_fps: IntProperty(
             name="FPS",
