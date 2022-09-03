@@ -498,6 +498,12 @@ def write_m3d(context,
             w = 0.0
         return [x,y,z,w,c,s]
 
+    # normalize matrix, decompose and recompose to eliminate errors
+    def matnorm(a):
+        p, q, s = a.decompose()
+        q.normalize()
+        return Matrix.Translation(p) @ q.to_matrix().to_4x4()
+
     with ProgressReport(context.window_manager) as progress:
 
         if global_matrix is None:
@@ -533,6 +539,8 @@ def write_m3d(context,
                 use_quality = 1
         if use_quality == 3:
             digits = 15
+        if use_quality == 2:
+            digits = 7
         else:
             digits = 4
 
@@ -565,7 +573,7 @@ def write_m3d(context,
         for i,ob_main in enumerate(objects):
             if ob_main.type == "ARMATURE":
                 oldpose[i] = ob_main.data.pose_position
-                ob_main.data.pose_position = 'REST'
+                ob_main.data.pose_position = "REST"
                 ob_main.data.update_tag()
         context.scene.frame_set(0)
 
@@ -578,7 +586,7 @@ def write_m3d(context,
                 if ob_main.type != "ARMATURE":
                     continue
                 for b in ob_main.data.bones:
-                    m = global_matrix @ ob_main.matrix_world @ b.matrix_local
+                    m = matnorm(global_matrix @ ob_main.matrix_world @ b.matrix_local)
                     a = -1
                     if b.parent:
                         # is there a better way to get the parent's
@@ -587,7 +595,7 @@ def write_m3d(context,
                             if p == b.parent:
                                 a = j + armoffs
                                 break;
-                        p = global_matrix @ ob_main.matrix_world @ b.parent.matrix_local
+                        p = matnorm(global_matrix @ ob_main.matrix_world @ b.parent.matrix_local)
                         m = p.inverted() @ m
                     # For the top level bones, we need model-space p,q
                     # for the children parent relative p,q
@@ -653,7 +661,7 @@ def write_m3d(context,
                 if r == True:
                     bm = bmesh.new()
                     bm.from_mesh(me)
-                    bmesh.ops.triangulate(bm, faces=bm.faces)
+                    bmesh.ops.triangulate(bm, faces=bm.faces[:])
                     bm.to_mesh(me)
                     bm.free()
 
@@ -752,13 +760,6 @@ def write_m3d(context,
                 del me
             progress.step()
         progress.leave_substeps()
-
-        # restore original armature
-        for i,ob_main in enumerate(objects):
-            if ob_main.type == "ARMATURE":
-                ob_main.data.pose_position = oldpose[i]
-                ob_main.data.update_tag()
-        context.scene.frame_set(oldframe)
 
         ### Materials ###
         if use_materials:
@@ -861,7 +862,6 @@ def write_m3d(context,
         if use_animation:
             progress.step("Exporting Animations")
             if len(bones) > 0:
-                orig_frame = scene.frame_current
                 mpf = 1000.0/use_fps # msec per frame
                 # collect actions from timeline markers, tricky thing
                 # to do because they might be in start-end pairs
@@ -902,17 +902,19 @@ def write_m3d(context,
                         lastpose.append([b[2], b[3]])
                     # iterate through each frame, and set anim pose for the armature
                     for frame in range(a[1], a[2] + 1):
-                        scene.frame_set(frame, subframe=0.0)
                         # walk through the bones in anim pose, collect which one changed
                         changed = []
-                        for ob_main in objects:
+                        for i,ob_main in enumerate(objects):
                             if ob_main.type != "ARMATURE":
                                 continue
+                            ob_main.data.pose_position = "POSE"
+                            ob_main.data.update_tag()
+                            scene.frame_set(frame, subframe=0.0)
                             for i, b in enumerate(ob_main.pose.bones):
                                 # we need model-space p,q only for bones without parents
-                                m = global_matrix @ ob_main.matrix_world @ b.matrix
+                                m = matnorm(global_matrix @ ob_main.matrix_world @ b.matrix)
                                 if b.parent:
-                                    p = global_matrix @ ob_main.matrix_world @ b.parent.matrix
+                                    p = matnorm(global_matrix @ ob_main.matrix_world @ b.parent.matrix)
                                     m = p.inverted() @ m
                                 p = m.to_translation()
                                 q = m.to_quaternion()
@@ -943,10 +945,16 @@ def write_m3d(context,
                     # if the action has at least one frame, save it
                     if len(frames) > 0:
                         actions.append([uniquedict(strs, safestr(a[0])), int((lf-a[1]+1) * mpf), frames])
-                scene.frame_set(orig_frame, subframe=0.0)
                 progress.leave_substeps()
             else:
                 report({"ERROR"}, "Trying to export animations without armature")
+        # restore original armature
+        for i,ob_main in enumerate(objects):
+            if ob_main.type == "ARMATURE":
+                ob_main.data.pose_position = oldpose[i]
+                ob_main.data.update_tag()
+        context.scene.frame_set(oldframe)
+
         # we need lists, but creating unique lists in python is impossible, so we
         # have used dictionaries. Let's convert those into lists now
         cmap = dict2list(cmap)
