@@ -49,7 +49,7 @@ char *wintitle = NULL, infostr[64];
 m3d_t *model = NULL;
 int mousebtn = 0, mousemove = 0, mousex = 0, mousey = 0, doframe = 0, domesh = 1, doskel = 0;
 float mindist = 1, maxdist = 25, distance = 5.5, pitch = 0/*-35.264*/, yaw = 0/*45*/;
-float light_position[4] = { -1, 2, 2, 0 }, light_color[4] = { 1, 1, 0.5, 1 }, shadow_color[4] = { 0, 0, 0, 0 };
+float light_position[4] = { -1, 2, 2, 0 }, light_color[4] = { 0.8, 0.8, 0.8, 1 }, shadow_color[4] = { 0, 0, 0, 0 };
 unsigned int numtexture, texture[32];
 unsigned char checker_data[4*128*128];
 uint32_t default_color = 0xFF235580;
@@ -468,8 +468,8 @@ void setupgl(void)
 #ifdef GL_GENERATE_MIPMAP
     glTexParameteri(GL_TEXTURE_2D, GL_GENERATE_MIPMAP, GL_TRUE);
 #endif
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR_MIPMAP_LINEAR);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 128, 128, 0, GL_RGBA, GL_UNSIGNED_BYTE, checker_data);
@@ -485,8 +485,8 @@ void setupgl(void)
 #ifdef GL_GENERATE_MIPMAP
             glTexParameteri(GL_TEXTURE_2D, GL_GENERATE_MIPMAP, GL_TRUE);
 #endif
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR_MIPMAP_LINEAR);
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
             switch(model->texture[i].f) {
@@ -556,7 +556,7 @@ m3db_t *animate_model(unsigned int msec)
  */
 void display(unsigned int msec)
 {
-    m3db_t *animpose = NULL;
+    m3db_t *animpose = NULL, *bones;
     unsigned int i, j;
     float fov, *skel = NULL, s;
     char tmp[64];
@@ -610,56 +610,58 @@ void display(unsigned int msec)
     }
 
     /* draw the skeleton */
-    if(animpose) {
-        if(doskel) {
-            /* the format stores parent local bones. We need to convert those to model space if we want to draw a skeleton */
-            skel = (float*)malloc(model->numbone * 7 * sizeof(float));
-            if(skel) {
-                glColor4f(1.0, 0.0, 0.0, 1.0);
-                for(i = 0; i < model->numbone; i++) {
-                    skel[i * 7 + 0] = model->vertex[animpose[i].pos].x;
-                    skel[i * 7 + 1] = model->vertex[animpose[i].pos].y;
-                    skel[i * 7 + 2] = model->vertex[animpose[i].pos].z;
-                    skel[i * 7 + 3] = model->vertex[animpose[i].ori].x;
-                    skel[i * 7 + 4] = model->vertex[animpose[i].ori].y;
-                    skel[i * 7 + 5] = model->vertex[animpose[i].ori].z;
-                    skel[i * 7 + 6] = model->vertex[animpose[i].ori].w;
-                    if(animpose[i].parent != M3D_UNDEF) {
-                        quat_mul_quat(&skel[i * 7 + 3], &skel[animpose[i].parent * 7 + 3]);
-                        vec3_mul_quat(&skel[i * 7], &skel[animpose[i].parent * 7 + 3]);
-                        skel[i * 7 + 0] += skel[animpose[i].parent * 7 + 0];
-                        skel[i * 7 + 1] += skel[animpose[i].parent * 7 + 1];
-                        skel[i * 7 + 2] += skel[animpose[i].parent * 7 + 2];
-                        /* draw a line between child and parent bone */
-                        glBegin(GL_LINES);
-                        glVertex3f(skel[animpose[i].parent * 7 + 0], skel[animpose[i].parent * 7 + 1], skel[animpose[i].parent * 7 + 2]);
-                        glVertex3f(skel[i * 7 + 0], skel[i * 7 + 1], skel[i * 7 + 2]);
-                        glEnd();
-                    }
-                    /* draw a cube at joint */
-                    glPushMatrix();
-                    glTranslatef(skel[i * 7 + 0], skel[i * 7 + 1], skel[i * 7 + 2]);
-                    glBegin(GL_TRIANGLES);
-                    s = 0.025f;
-                    glVertex3f(-s, -s, +s); glVertex3f(+s, -s, +s); glVertex3f(-s, +s, +s);
-                    glVertex3f(+s, +s, +s); glVertex3f(-s, +s, +s); glVertex3f(+s, -s, +s);
-                    glVertex3f(-s, -s, -s); glVertex3f(-s, +s, -s); glVertex3f(+s, -s, -s);
-                    glVertex3f(+s, +s, -s); glVertex3f(+s, -s, -s); glVertex3f(-s, +s, -s);
-                    glVertex3f(-s, +s, -s); glVertex3f(-s, +s, +s); glVertex3f(+s, +s, +s);
-                    glVertex3f(+s, +s, -s); glVertex3f(-s, +s, -s); glVertex3f(+s, +s, +s);
-                    glVertex3f(-s, -s, -s); glVertex3f(+s, -s, +s); glVertex3f(-s, -s, +s);
-                    glVertex3f(+s, -s, -s); glVertex3f(+s, -s, +s); glVertex3f(-s, -s, -s);
-                    glVertex3f(+s, -s, -s); glVertex3f(+s, +s, -s); glVertex3f(+s, +s, +s);
-                    glVertex3f(+s, -s, +s); glVertex3f(+s, -s, -s); glVertex3f(+s, +s, +s);
-                    glVertex3f(-s, -s, -s); glVertex3f(-s, +s, +s); glVertex3f(-s, +s, -s);
-                    glVertex3f(-s, -s, +s); glVertex3f(-s, +s, +s); glVertex3f(-s, -s, -s);
+    if(doskel && model->numbone) {
+        bones = animpose ? animpose : model->bone;
+        /* the format stores parent local bones. We need to convert those to model space if we want to draw a skeleton */
+        skel = (float*)malloc(model->numbone * 7 * sizeof(float));
+        if(skel) {
+            glColor4f(1.0, 0.0, 0.0, 1.0);
+            for(i = 0; i < model->numbone; i++) {
+                skel[i * 7 + 0] = model->vertex[bones[i].pos].x;
+                skel[i * 7 + 1] = model->vertex[bones[i].pos].y;
+                skel[i * 7 + 2] = model->vertex[bones[i].pos].z;
+                skel[i * 7 + 3] = model->vertex[bones[i].ori].x;
+                skel[i * 7 + 4] = model->vertex[bones[i].ori].y;
+                skel[i * 7 + 5] = model->vertex[bones[i].ori].z;
+                skel[i * 7 + 6] = model->vertex[bones[i].ori].w;
+                if(bones[i].parent != M3D_UNDEF) {
+                    quat_mul_quat(&skel[i * 7 + 3], &skel[bones[i].parent * 7 + 3]);
+                    vec3_mul_quat(&skel[i * 7], &skel[bones[i].parent * 7 + 3]);
+                    skel[i * 7 + 0] += skel[bones[i].parent * 7 + 0];
+                    skel[i * 7 + 1] += skel[bones[i].parent * 7 + 1];
+                    skel[i * 7 + 2] += skel[bones[i].parent * 7 + 2];
+                    /* draw a line between child and parent bone */
+                    glBegin(GL_LINES);
+                    glVertex3f(skel[bones[i].parent * 7 + 0], skel[bones[i].parent * 7 + 1], skel[bones[i].parent * 7 + 2]);
+                    glVertex3f(skel[i * 7 + 0], skel[i * 7 + 1], skel[i * 7 + 2]);
                     glEnd();
-                    glPopMatrix();
                 }
-                free(skel);
+                /* draw a cube at joint */
+                glPushMatrix();
+                glTranslatef(skel[i * 7 + 0], skel[i * 7 + 1], skel[i * 7 + 2]);
+                glBegin(GL_TRIANGLES);
+                s = 0.025f;
+                glVertex3f(-s, -s, +s); glVertex3f(+s, -s, +s); glVertex3f(-s, +s, +s);
+                glVertex3f(+s, +s, +s); glVertex3f(-s, +s, +s); glVertex3f(+s, -s, +s);
+                glVertex3f(-s, -s, -s); glVertex3f(-s, +s, -s); glVertex3f(+s, -s, -s);
+                glVertex3f(+s, +s, -s); glVertex3f(+s, -s, -s); glVertex3f(-s, +s, -s);
+                glVertex3f(-s, +s, -s); glVertex3f(-s, +s, +s); glVertex3f(+s, +s, +s);
+                glVertex3f(+s, +s, -s); glVertex3f(-s, +s, -s); glVertex3f(+s, +s, +s);
+                glVertex3f(-s, -s, -s); glVertex3f(+s, -s, +s); glVertex3f(-s, -s, +s);
+                glVertex3f(+s, -s, -s); glVertex3f(+s, -s, +s); glVertex3f(-s, -s, -s);
+                glVertex3f(+s, -s, -s); glVertex3f(+s, +s, -s); glVertex3f(+s, +s, +s);
+                glVertex3f(+s, -s, +s); glVertex3f(+s, -s, -s); glVertex3f(+s, +s, +s);
+                glVertex3f(-s, -s, -s); glVertex3f(-s, +s, +s); glVertex3f(-s, +s, -s);
+                glVertex3f(-s, -s, +s); glVertex3f(-s, +s, +s); glVertex3f(-s, -s, -s);
+                glEnd();
+                glPopMatrix();
             }
+            free(skel);
         }
+    }
+    if(animpose) {
         free(animpose);
+        animpose = NULL;
     }
 
     /* draw the mesh */
