@@ -887,13 +887,23 @@ def write_m3d(context,
                         del tlm
                 else:
                     for i,a in enumerate(bpy.data.actions):
-                        acts.append([safestr(a.name), i, int(a.curve_frame_range[0]), int(a.curve_frame_range[1])])
-                        nf += int(a.curve_frame_range[1]) - int(a.curve_frame_range[0])
+                        # pre 3.0 blender used frame_range for the animation's length
+                        # but post 3.0 blender uses that for a manually selected range
+                        st = et = 0
+                        try:
+                            st = int(a.curve_frame_range[0])
+                            et = int(a.curve_frame_range[1])
+                        except:
+                            st = int(a.frame_range[0])
+                            et = int(a.frame_range[1])
+                        if et > 0:
+                            acts.append([safestr(a.name), i, st, et])
+                        nf += et - st
                 if nf == 0:
                     # no actions nor markers, one big happy animation only
                     acts.append(["Anim", -1, scene.frame_start, scene.frame_end])
                     nf = scene.frame_end - scene.frame_start
-                # ok, now 'acts' is an array of [action name, start frame, end frame]
+                # ok, now 'acts' is an array of [action name, action pose index, start frame, end frame]
                 progress.enter_substeps(nf + 1)
                 for a in acts:
                     # set action pose
