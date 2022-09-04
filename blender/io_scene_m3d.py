@@ -507,6 +507,32 @@ def write_m3d(context,
         q.normalize()
         return Matrix.Translation(p) @ q.to_matrix().to_4x4()
 
+    # get texture
+    def gettexture(fn, use_inline):
+        data = b''
+        if fn[0:2] == "//":
+            fn = fn[2:]
+        imgpath = repr(os.path.basename(fn))[1:-1]
+        imgpath = os.path.splitext(imgpath)[0]
+        if imgpath != "" and use_inline:
+            try:
+                data = open(os.path.join(os.path.dirname(filepath), fn), 'rb').read()
+            except:
+                try:
+                    data = open(os.path.join(os.path.dirname(filepath), os.path.basename(fn)), 'rb').read()
+                except:
+                    try:
+                        data = open(os.path.join(os.path.dirname(filepath), imgpath + ".png"), 'rb').read()
+                    except:
+                        try:
+                            data = open(imgpath + ".png", 'rb').read()
+                        except:
+                            try:
+                                data = open(fn, 'rb').read()
+                            except:
+                                data = b''
+        return [ imgpath, data ]
+
     with ProgressReport(context.window_manager) as progress:
 
         if global_matrix is None:
@@ -674,6 +700,7 @@ def write_m3d(context,
                         r = True
                         break
                 if r == True:
+                    #print("Need to triangulate mesh '" + me.name + "'")
                     bm = bmesh.new()
                     bm.from_mesh(me)
                     bmesh.ops.triangulate(bm, faces=bm.faces[:])
@@ -735,26 +762,37 @@ def write_m3d(context,
                             c = 0
                         v = me.vertices[poly.vertices[i]]
                         if use_skeleton and len(vg) > 0 and len(v.groups) > 0:
-                            skin = []
-                            w = 0.0
+                            wf = 0.0
                             for g in v.groups:
-                                try:
-                                    skin.append([bones[vg[g.group].name][0], round(g.weight, 2)])
-                                    w = w + round(g.weight, 2)
-                                except:
-                                    report({"ERROR"}, "Vertex group name '" + vg[g.group].name + "' does not match any bone.")
-                                    use_skeleton = False
-                                    vg = []
-                                    break
-                            if w != 1.0:
-                                for g,s in enumerate(skin):
-                                    if w == 0.0:
-                                        skin[g][1] = round(1.0 / len(skin), 2)
-                                    else:
-                                        skin[g][1] = round(skin[g][1] / w, 2)
-                            s = uniquedict(skins, skin)
-                            if len(skin) > nb_m:
-                                nb_m = len(skin)
+                                wf += g.weight
+                            if wf > 0.0:
+                                skin = []
+                                w = wi = wm = 0
+                                for g in v.groups:
+                                    try:
+                                        s = round(g.weight / wf * 255.0)
+                                        if s > wm:
+                                            wm = s
+                                            si = len(skin)
+                                        if s < 1:
+                                            s = 1
+                                        if s > 255:
+                                            s = 255
+                                        skin.append([bones[vg[g.group].name][0], s])
+                                        w = w + s
+                                    except:
+                                        report({"ERROR"}, "Vertex group name '" + vg[g.group].name + "' does not match any bone.")
+                                        use_skeleton = False
+                                        vg = []
+                                        s = -1
+                                        break
+                                if w != 255:
+                                    skin[si][1] += 255 - w
+                                s = uniquedict(skins, skin)
+                                if len(skin) > nb_m:
+                                    nb_m = len(skin)
+                            else:
+                                s = -1
                         else:
                             s = -1
                         face[1][i] = uniquedict(verts, vert(
@@ -840,31 +878,12 @@ def write_m3d(context,
                                     continue
                             else:
                                 fn = val.image.filepath
-                            if fn[0:2] == "//":
-                                fn = fn[2:]
-                            imgpath = repr(os.path.basename(fn))[1:-1]
-                            imgpath = os.path.splitext(imgpath)[0]
+                            imgpath, data = gettexture(fn, use_inline)
                             if imgpath == "":
                                 continue
                             s = uniquedict(strs, imgpath)
                             props.append([key, s])
                             if use_inline:
-                                try:
-                                    data = open(os.path.join(os.path.dirname(filepath), fn), 'rb').read()
-                                except:
-                                    try:
-                                        data = open(os.path.join(os.path.dirname(filepath), os.path.basename(fn)), 'rb').read()
-                                    except:
-                                        try:
-                                            data = open(os.path.join(os.path.dirname(filepath), imgpath + ".png"), 'rb').read()
-                                        except:
-                                            try:
-                                                data = open(imgpath + ".png", 'rb').read()
-                                            except:
-                                                try:
-                                                    data = open(fn, 'rb').read()
-                                                except:
-                                                    data = b''
                                 if len(data) < 8 or data[0:4] != b'\x89PNG':
                                     report({"ERROR"}, "Texture file '" + fn + "' not found or not a valid PNG. Cannot be inlined.")
                                 else:
@@ -881,6 +900,21 @@ def write_m3d(context,
                     # append material if it has at least one property
                     if len(props) > 0:
                         materials.append([uniquedict(strs, safestr(mat.name)), props])
+                elif mat is not None and mat.node_tree:
+                    # at least try to get the diffuse texture from other material types
+                    for n in mat.node_tree.nodes:
+                        if n.type == 'TEX_IMAGE' and n.image:
+                            imgpath, data = gettexture(n.image.filepath, use_inline)
+                            if imgpath != "":
+                                s = uniquedict(strs, imgpath)
+                                props.append([key, s])
+                                if use_inline:
+                                    if len(data) < 8 or data[0:4] != b'\x89PNG':
+                                        report({"ERROR"}, "Texture file '" + fn + "' not found or not a valid PNG. Cannot be inlined.")
+                                    else:
+                                        uniquedict(inlined, [s, data])
+                                materials.append([uniquedict(strs, safestr(mat.name)), [[128, s]]])
+                            break
                 progress.step()
             progress.leave_substeps()
 
@@ -1179,9 +1213,9 @@ def write_m3d(context,
                         if i >= len(s):
                             o = o + pack("<B", 0)
                         else:
-                            o = o + pack("<B", int(s[i][1] * 255))
+                            o = o + pack("<B", s[i][1])
                 for i in range(0, min(len(s), 1 << nb_s)):
-                    if s[i][1] != 0.0:
+                    if s[i][1] != 0:
                         o = o + addidx(bi_s, s[i][0])
             buf = buf + b'BONE' + pack("<I", len(o) + 8) + o
 

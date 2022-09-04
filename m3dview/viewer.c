@@ -45,10 +45,10 @@ int screenw = 800, screenh = 600;
 
 unsigned char *buff = NULL;
 unsigned int size, actionid = 0, frame = -1U, fpsdivisor = 1, lastframe = 0;
-char *wintitle = NULL, infostr[64];
+char *wintitle = NULL, infostr[128];
 m3d_t *model = NULL;
 int mousebtn = 0, mousemove = 0, mousex = 0, mousey = 0, doframe = 0, domesh = 1, doskel = 0;
-float mindist = 1, maxdist = 25, distance = 5.5, pitch = 0/*-35.264*/, yaw = 0/*45*/;
+float mindist = 1, maxdist = 25, distance = 5.5, pitch = /*0*/-35.264, yaw = /*0*/45;
 float light_position[4] = { -1, 2, 2, 0 }, light_color[4] = { 0.8, 0.8, 0.8, 1 }, shadow_color[4] = { 0, 0, 0, 0 };
 unsigned int numtexture, texture[32];
 unsigned char checker_data[4*128*128];
@@ -115,6 +115,7 @@ void load(int argc, char **argv)
 {
     unsigned int i, j, k, l, last = -2U;
     uint32_t diffuse_color = default_color;
+    char *fn;
 #ifdef PROFILING
     struct timeval tv0, tv1, tvd;
 #endif
@@ -146,17 +147,21 @@ void load(int argc, char **argv)
     model = m3d_load(buff, readfile, free, NULL);
     if(!model) error("unable to parse model");
     /* set up window title */
-    wintitle = (char*)malloc(strlen(model->name) + strlen(model->license) + 32);
+    fn = strrchr(argv[1], '/'); if(!fn) fn = strrchr(argv[1], '\\');
+    if(!fn) fn = argv[1]; else fn++;
+    wintitle = (char*)malloc(strlen(fn) + strlen(model->name) + strlen(model->license) + 32);
     if(!wintitle) error("unable to allocate memory");
     strcpy(wintitle, "Model 3D Viewer: ");
+    strcat(wintitle, fn);
+    strcat(wintitle, " ");
     strcat(wintitle, model->name);
     if(model->license[0]) {
         strcat(wintitle, " (");
         strcat(wintitle, model->license);
         strcat(wintitle, ")");
     }
-    sprintf(infostr, "%d triangles, %d vertices (%d bit), %d actions",
-        model->numface, model->numvertex, model->vc_s << 3, model->numaction);
+    sprintf(infostr, "%d triangles, %d vertices (%d bit), scale %g, %d actions",
+        model->numface, model->numvertex, model->vc_s << 3, model->scale, model->numaction);
 #ifdef PROFILING
     gettimeofday(&tv0, NULL);
     tvd.tv_sec = tv0.tv_sec - tv1.tv_sec;
