@@ -840,6 +840,8 @@ def write_m3d(context,
                                     continue
                             else:
                                 fn = val.image.filepath
+                            if fn[0:2] == "//":
+                                fn = fn[2:]
                             imgpath = repr(os.path.basename(fn))[1:-1]
                             imgpath = os.path.splitext(imgpath)[0]
                             if imgpath == "":
@@ -854,9 +856,15 @@ def write_m3d(context,
                                         data = open(os.path.join(os.path.dirname(filepath), os.path.basename(fn)), 'rb').read()
                                     except:
                                         try:
-                                            data = open(fn, 'rb').read()
+                                            data = open(os.path.join(os.path.dirname(filepath), imgpath + ".png"), 'rb').read()
                                         except:
-                                            data = b''
+                                            try:
+                                                data = open(imgpath + ".png", 'rb').read()
+                                            except:
+                                                try:
+                                                    data = open(fn, 'rb').read()
+                                                except:
+                                                    data = b''
                                 if len(data) < 8 or data[0:4] != b'\x89PNG':
                                     report({"ERROR"}, "Texture file '" + fn + "' not found or not a valid PNG. Cannot be inlined.")
                                 else:
