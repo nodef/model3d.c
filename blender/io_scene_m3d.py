@@ -394,26 +394,28 @@ def write_m3d(context,
          filepath,
          report,
          *,
-         use_name='',
-         use_license='MIT',
-         use_author='',
-         use_comment='',
-         use_scale=1.0,
-         use_selection=True,
-         use_mesh_modifiers=True,
-         use_normals=False,
-         use_uvs=True,
-         use_colors=True,
-         use_shapes=False,
-         use_materials=True,
-         use_skeleton=True,
-         use_animation=True,
-         use_markers=False,
-         use_fps=25,
-         use_quality='-1',
-         use_inline=False,
-         use_compress=True,
-         global_matrix=None,
+         use_name='',                   # model's name
+         use_license='MIT',             # model's license
+         use_author='',                 # model's author
+         use_comment='',                # model's comment
+         use_scale=1.0,                 # model-space 1.0 in SI meters
+         use_selection=True,            # export selected items only
+         use_mesh_modifiers=True,       # apply mesh modifiers
+         use_normals=False,             # save normal vectors too
+         use_uvs=True,                  # save texture map UV coordinates
+         use_colors=True,               # save per vertex colors
+         use_shapes=False,              # save shape commands
+         use_materials=True,            # save materials
+         use_skeleton=True,             # save bind-pose armature
+         use_animation=True,            # save skeletal animations
+         use_markers=False,             # use timeline markers for animations
+         use_fps=25,                    # frame per second
+         use_quality='-1',              # -1: auto, 0: 8 bit, 1: 16 bit, 2: 32 bit, 3: 64 bit
+         use_inline=False,              # inline textures
+         use_gridcompress=True,         # use lossy grid compression
+         use_strmcompress=True,         # use lossless stream compression
+         use_relbones=True,             # (debug only) use parent relative bone positions
+         global_matrix=None,            # default orientation
          check_existing=True,
          ):
 
@@ -512,7 +514,7 @@ def write_m3d(context,
         if use_animation:
             use_skeleton = True
         if use_fps < 1 or use_fps > 120:
-            use_fps = 1
+            use_fps = 25
 
         # Get Blender objects to export
         depsgraph = context.evaluated_depsgraph_get()
@@ -538,6 +540,10 @@ def write_m3d(context,
                 use_quality = 0
             else:
                 use_quality = 1
+        # we must use floating point without grid compression
+        if use_gridcompress == False and use_quality < 2:
+            use_quality = 2
+        # get the number of significant digits depending on quality
         if use_quality == 3:
             digits = 15
         if use_quality == 2:
@@ -555,7 +561,7 @@ def write_m3d(context,
         shapes = []     # shapes list
         labels = []     # annotation labels
         materials = []  # translated material name and properties
-        bones = []      # bind-pose skeleton
+        bones = {}      # bind-pose skeleton
         skins = {}      # array of bone id / weight combinations per vertex
         actions = []    # animations
         inlined = {}    # inlined textures
@@ -569,6 +575,7 @@ def write_m3d(context,
 
         # set rest armature (bind-pose skeleton)
         # if we don't do this, we'll get strange bones and distorted mesh
+        oldaction = None
         oldframe = context.scene.frame_current
         oldpose = {}
         for i,ob_main in enumerate(objects):
@@ -576,13 +583,15 @@ def write_m3d(context,
                 oldpose[i] = ob_main.data.pose_position
                 ob_main.data.pose_position = "REST"
                 ob_main.data.update_tag()
+                if oldaction == None:
+                    oldaction = ob_main.animation_data.action
         context.scene.frame_set(0)
 
         ### Armature ###
-        armoffs = 0
         if use_skeleton:
             # this must be done before the mesh so that skin can refer to bones
             progress.step("Exporting Armature")
+            idx = 0
             for i,ob_main in enumerate(objects):
                 if ob_main.type != "ARMATURE":
                     continue
@@ -594,26 +603,30 @@ def write_m3d(context,
                         # index in the armature's bone collection?
                         for j,p in enumerate(ob_main.data.bones):
                             if p == b.parent:
-                                a = j + armoffs
-                                break;
-                        p = matnorm(global_matrix @ ob_main.matrix_world @ b.parent.matrix_local)
-                        m = p.inverted() @ m
+                                a = j
+                                break
+                        if use_relbones == True:
+                            p = matnorm(global_matrix @ ob_main.matrix_world @ b.parent.matrix_local)
+                            m = p.inverted() @ m
                     # For the top level bones, we need model-space p,q
-                    # for the children parent relative p,q
+                    # for the children, parent relative p,q
                     p = m.to_translation()  # position
                     q = m.to_quaternion()   # orientation
                     q.normalize()
                     n = safestr(b.name)
                     try:
-                        idx = strs[hash(str(n))][0]
-                        report({"ERROR"}, "Bone name '" + b.name + "' (" + n + ") not unique.")
+                        ni = strs[hash(str(n))][0]
+                        name = "'" + b.name + "'"
+                        if b.name != n:
+                            name += " (" + n + ")"
+                        report({"ERROR"}, "Bone name " + name + " not unique.")
                         use_skeleton = False
-                        bones = []
                         use_animation = False
+                        bones = {}
                         break
                     except:
                         pass
-                    bones.append([a, uniquedict(strs, n),
+                    bones[b.name] = [idx, [a, uniquedict(strs, n),
                         uniquedict(verts, vert(
                             round(p[0], digits),
                             round(p[1], digits),
@@ -622,9 +635,9 @@ def write_m3d(context,
                             round(q.x, digits),
                             round(q.y, digits),
                             round(q.z, digits),
-                            round(q.w, digits), 0, -2))])
-                armoffs = len(bones)
-            if armoffs < 1 and use_animation:
+                            round(q.w, digits), 0, -2))]]
+                    idx = idx + 1
+            if len(bones) < 1 and use_animation:
                 report({"ERROR"}, "Skipping skeletal animation in lack of armature.")
                 use_animation = False
 
@@ -725,22 +738,20 @@ def write_m3d(context,
                             skin = []
                             w = 0.0
                             for g in v.groups:
-                                # not sure vertex group index aligns with bone index
-                                # skin.append([g.group, round(g.weight, 2)])
-                                n = safestr(vg[g.group].name)
                                 try:
-                                    ni = strs[hash(str(n))][0]
+                                    skin.append([bones[vg[g.group].name][0], round(g.weight, 2)])
+                                    w = w + round(g.weight, 2)
                                 except:
-                                    report({"ERROR"}, "Vertex group name '" + vg[g.group].name + "' (" + n + ") does not match any bone.")
+                                    report({"ERROR"}, "Vertex group name '" + vg[g.group].name + "' does not match any bone.")
                                     use_skeleton = False
                                     vg = []
                                     break
-                                # no point in bigger precision because we're gonna rescale weight to uint8
-                                skin.append([ni, round(g.weight, 2)])
-                                w = w + round(g.weight, 2)
                             if w != 1.0:
                                 for g,s in enumerate(skin):
-                                    skin[g][1] = round(skin[g][1] / w, 2)
+                                    if w == 0.0:
+                                        skin[g][1] = round(1.0 / len(skin), 2)
+                                    else:
+                                        skin[g][1] = round(skin[g][1] / w, 2)
                             s = uniquedict(skins, skin)
                             if len(skin) > nb_m:
                                 nb_m = len(skin)
@@ -751,10 +762,16 @@ def write_m3d(context,
                             round(v.co.y, digits),
                             round(v.co.z, digits), 1.0, c, s))
                         if use_normals:
+                            try:
+                                no = v.normal.copy()
+                            except:
+                                no = poly.loops[i].normal.copy()
+                            no.normalize()
                             face[3][i] = uniquedict(verts, vert(
-                                round(v.normal.x, digits),
-                                round(v.normal.y, digits),
-                                round(v.normal.z, digits), 1.0, 0, -1))
+                                round(no.x, digits),
+                                round(no.y, digits),
+                                round(no.z, digits), 1.0, 0, -1))
+                            del no
                         if use_uvs and len(uv_layer) > 0:
                             face[2][i] = uniquedict(tmaps, list(uv_layer[li].uv[:]))
                     faces.append(face)
@@ -841,7 +858,7 @@ def write_m3d(context,
                                         except:
                                             data = b''
                                 if len(data) < 8 or data[0:4] != b'\x89PNG':
-                                    report({"ERROR"}, "Texture file " + fn + " not found or not a valid PNG. Cannot be inlined.")
+                                    report({"ERROR"}, "Texture file '" + fn + "' not found or not a valid PNG. Cannot be inlined.")
                                 else:
                                     uniquedict(inlined, [s, data])
                         elif mat_wrap_key[0] == "gscale" and val != 0.0:
@@ -860,15 +877,9 @@ def write_m3d(context,
             progress.leave_substeps()
 
         ### Actions ###
-        oldaction = None
         if use_animation:
             progress.step("Exporting Animations")
             if use_skeleton and len(bones) > 0:
-                for j,ob_main in enumerate(objects):
-                    if ob_main.type != "ARMATURE":
-                        continue
-                    oldaction = ob_main.animation_data.action
-                    break
                 mpf = 1000.0/use_fps # msec per frame
                 acts = []
                 nf = 0 # number of total frames
@@ -907,6 +918,7 @@ def write_m3d(context,
                 progress.enter_substeps(nf + 1)
                 for a in acts:
                     # set action pose
+                    scene.frame_set(0, subframe=0.0)
                     for i,ob_main in enumerate(objects):
                         if ob_main.type != "ARMATURE":
                             continue
@@ -916,11 +928,9 @@ def write_m3d(context,
                         ob_main.data.update_tag()
                     lf = 0
                     frames = []     # collect frame with changed bones for this action
-                    # we assume that data.bones and pose.bones has the same amount of elements and that
-                    # they are in the same order. If this isn't true, then we must match bone names...
-                    lastpose = []   # fill up with bind pose on start
-                    for b in bones:
-                        lastpose.append([b[2], b[3]])
+                    lastpose = {}   # fill up with bind pose on start
+                    for n,b in bones.items():
+                        lastpose[n] = [b[1][2], b[1][3]]
                     # iterate through each frame, and set anim pose for the armature
                     for frame in range(a[2], a[3] + 1):
                         scene.frame_set(frame, subframe=0.0)
@@ -930,9 +940,14 @@ def write_m3d(context,
                             if ob_main.type != "ARMATURE":
                                 continue
                             for i, b in enumerate(ob_main.pose.bones):
+                                try:
+                                    idx = bones[b.name][0]
+                                except:
+                                    report({"ERROR"}, "Animated bone name '" + b.name + "' does not match any bind-pose bone???")
+                                    break;
                                 # we need model-space p,q only for bones without parents
                                 m = matnorm(global_matrix @ ob_main.matrix_world @ b.matrix)
-                                if b.parent:
+                                if use_relbones == True and b.parent:
                                     p = matnorm(global_matrix @ ob_main.matrix_world @ b.parent.matrix)
                                     m = p.inverted() @ m
                                 p = m.to_translation()
@@ -948,10 +963,10 @@ def write_m3d(context,
                                         round(q.y, digits),
                                         round(q.z, digits),
                                         round(q.w, digits), 0, -2))
-                                if lastpose[i][0] != pos or lastpose[i][1] != ori:
-                                    changed.append([i, pos, ori])
-                                    lastpose[i][0] = pos
-                                    lastpose[i][1] = ori
+                                if lastpose[b.name][0] != pos or lastpose[b.name][1] != ori:
+                                    changed.append([idx, pos, ori])
+                                    lastpose[b.name][0] = pos
+                                    lastpose[b.name][1] = ori
                         # do we have changed bones on this frame?
                         if len(changed) > 0:
                             if len(frames) < 1:
@@ -982,6 +997,7 @@ def write_m3d(context,
         strs = dict2list(strs)
         verts = dict2list(verts)
         tmaps = dict2list(tmaps)
+        bones = dict2list(bones)
         skins = dict2list(skins)
         inlined = dict2list(inlined)
         # ----------------- End of Blender Specific Stuff ---------------------
@@ -1019,28 +1035,31 @@ def write_m3d(context,
         #print("----------------------------------------------")
 
         # normalize coordinates
-        min_x = min_y = min_z = 1e10
-        max_x = max_y = max_z = -1e10
-        for v in verts:
-            if v[0] < min_x:
-                min_x = v[0]
-            if v[0] > max_x:
-                max_x = v[0]
-            if v[1] < min_y:
-                min_y = v[1]
-            if v[1] > max_y:
-                max_y = v[1]
-            if v[2] < min_z:
-                min_z = v[2]
-            if v[2] > max_z:
-                max_z = v[2]
-        s = max(abs(min_x), abs(max_x), abs(min_y), abs(max_y), abs(min_z), abs(max_z))
-        if s != 1.0 and s != 0.0:
-            for i,v in enumerate(verts):
-                if verts[i][5] != -2:
-                    verts[i][0] = round(verts[i][0] / s, digits)
-                    verts[i][1] = round(verts[i][1] / s, digits)
-                    verts[i][2] = round(verts[i][2] / s, digits)
+        if use_gridcompress == True:
+            min_x = min_y = min_z = 1e10
+            max_x = max_y = max_z = -1e10
+            for v in verts:
+                if v[0] < min_x:
+                    min_x = v[0]
+                if v[0] > max_x:
+                    max_x = v[0]
+                if v[1] < min_y:
+                    min_y = v[1]
+                if v[1] > max_y:
+                    max_y = v[1]
+                if v[2] < min_z:
+                    min_z = v[2]
+                if v[2] > max_z:
+                    max_z = v[2]
+            s = max(abs(min_x), abs(max_x), abs(min_y), abs(max_y), abs(min_z), abs(max_z))
+            if s != 1.0 and s != 0.0:
+                for i,v in enumerate(verts):
+                    if verts[i][5] != -2:
+                        verts[i][0] = round(verts[i][0] / s, digits)
+                        verts[i][1] = round(verts[i][1] / s, digits)
+                        verts[i][2] = round(verts[i][2] / s, digits)
+        else:
+            s = 1.0
 
         # Construct chunks buffer from lists
         progress.step("Compressing output")
@@ -1234,7 +1253,7 @@ def write_m3d(context,
 
         # End chunk
         buf = buf + b'OMD3';
-        if use_compress:
+        if use_strmcompress:
             import zlib
             buf = zlib.compress(buf, 9)
 
@@ -1398,9 +1417,14 @@ class ExportM3D(bpy.types.Operator, ExportHelper):
             description="Inline assets (like textures) into output, create a single file that contains everything",
             default=False,
             )
-    use_compress: BoolProperty(
-            name="Use Compression",
-            description="Use deflate on binary data. Unless you're writing your own M3D parser, keep it checked",
+    use_gridcompress: BoolProperty(
+            name="Use Gridcompression",
+            description="Use lossy compression, achieve much smaller files by sacrificing a little bit of model quality",
+            default=True,
+            )
+    use_strmcompress: BoolProperty(
+            name="Use Streamcompression",
+            description="Use lossless deflate on binary data. Unless you're writing your own M3D parser, keep it checked",
             default=True,
             )
 
