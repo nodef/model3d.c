@@ -1058,7 +1058,10 @@ def write_m3d(context,
                         verts[i][0] = round(verts[i][0] / s, digits)
                         verts[i][1] = round(verts[i][1] / s, digits)
                         verts[i][2] = round(verts[i][2] / s, digits)
-            use_scale *= s
+            if use_scale <= 0.0:
+                use_scale = s
+        if use_scale <= 0.0:
+            use_scale = 1.0
 
         # Construct chunks buffer from lists
         progress.step("Compressing output")
