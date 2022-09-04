@@ -1100,7 +1100,7 @@ def write_m3d(context,
         fc_s = idxsize(fi_m)
         flags = (use_quality << 0) | (vi_s << 2) | (si_s << 4) | (ci_s << 6) | (ti_s << 8) | (bi_s << 10) | (nb_s << 12)
         flags |= (sk_s << 14) | (fc_s << 16) | (hi_s << 18) | (fi_s << 20)
-        buf = pack("<f", use_scale) + pack("<I", flags) + st
+        buf = pack("<f", s * use_scale) + pack("<I", flags) + st
         buf = b'HEAD' + pack("<I",len(buf) + 8) + buf
 
         # color map
