@@ -25,7 +25,8 @@ images, procedural surfaces, automatic texture decoding etc. see "Differences in
 **IMPORTANT NOTE ENDS**
 
 The [M3D format](https://gitlab.com/bztsrc/model3d/blob/master/docs/m3d_format.md) is implemented in [Assimp](http://assimp.org).
-No need to patch Assimp with these files, they are already included.
+No need to patch Assimp with these files, they are already included. This patch isn't needed for the **m3dconv** tool, that works
+without it!
 
 This documentation details the specifics how an [in-memory model](https://gitlab.com/bztsrc/model3d/blob/master/docs/usage.md) is
 mapped into Assimp structures. The [SDK](https://gitlab.com/bztsrc/model3d/blob/master/m3d.h)'s read file callback was implemented

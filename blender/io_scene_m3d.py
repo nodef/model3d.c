@@ -58,28 +58,28 @@ from bpy_extras.wm_utils.progress_report import (
 #  Blender material property and M3D property type assignments
 #  See https://gitlab.com/bztsrc/model3d/blob/master/docs/m3d_format.md section Materials)
 mat_property_map = {
-        #type  format   PrincipledBSDF property
-          0: ["color",  "base_color"],
-          1: ["gscale", "metallic"],
-          2: ["gscale", "specular"],
-          3: ["float",  "specular_tint"],
-          4: ["//color","emissive"],        # not in BSDF?
-          5: ["gscale", "transmission"],
-          6: ["float",  "normalmap_strength"],
-          7: ["float",  "alpha"],
-          8: ["//byte", "illumination"],    # not in PBR at all
-         64: ["float",  "roughness"],
-         65: ["float",  "metallic"],
-         66: ["//float","sheen"],           # not in BSDF?
-         67: ["float",  "ior"],
-        128: ["map",    "base_color_texture"],
-        130: ["//map",  "specular_texture"],  # should work, but it does not
-        133: ["map",    "transmission_texture"],
-        134: ["map",    "normalmap_texture"],
-        135: ["map",    "alpha_texture"],
-        192: ["map",    "roughness_texture"],
-        193: ["map",    "metallic_texture"],
-        195: ["map",    "ior_texture"],
+        #type  format   PrincipledBSDF property  ASCII variant
+          0: ["color",  "base_color",            "Kd"],
+          1: ["gscale", "metallic",              "Ka"],
+          2: ["gscale", "specular",              "Ks"],
+          3: ["float",  "specular_tint",         "Ns"],
+          4: ["//color","emissive",              "Ke"],     # not in BSDF?
+          5: ["gscale", "transmission",          "Tf"],
+          6: ["float",  "normalmap_strength",    "Km"],
+          7: ["float",  "alpha",                 "d"],
+          8: ["//byte", "illumination",          "il"],     # not in PBR at all
+         64: ["float",  "roughness",             "Pr"],
+         65: ["float",  "metallic",              "Pm"],
+         66: ["//float","sheen",                 "Ps"],     # not in BSDF?
+         67: ["float",  "ior",                   "Ni"],
+        128: ["map",    "base_color_texture",    "map_Kd"],
+        130: ["//map",  "specular_texture",      "map_Ks"], # should work, but it does not
+        133: ["map",    "transmission_texture",  "map_Tf"],
+        134: ["map",    "normalmap_texture",     "map_Km"],
+        135: ["map",    "alpha_texture",         "map_D"],
+        192: ["map",    "roughness_texture",     "map_Pr"],
+        193: ["map",    "metallic_texture",      "map_Pm"],
+        195: ["map",    "ior_texture",           "map_Ni"],
         }
 
 # -----------------------------------------------------------------------------
@@ -143,22 +143,11 @@ def read_m3d(context,
         data = f.read()
         f.close()
 
-        if len(data) < 8 or data[0:4] != b'3DMO':
-            report({"ERROR"}, filepath + " is not a valid Model 3D file!")
-            return {'FINISHED'}
+        if len(data) > 2 and data[0:2] == b'\x1F\x8B':
+            import gzip
+            data = gzip.decompress(data)
 
-        # skip over preview image chunk
-        if data[8:12] == b'PRVW':
-            length = unpack("<I", data[4:8])[0]
-            data = data[length:]
-
-        if data[8:12] != b'HEAD':
-            import zlib
-            data = zlib.decompress(data[8:])
-        else:
-            data = data[8:]
-
-        if data[0:4] != b'HEAD':
+        if len(data) < 8 or (data[0:4] != b'3DMO' and data[0:7] != b'3dmodel'):
             report({"ERROR"}, filepath + " is not a valid Model 3D file!")
             return {'FINISHED'}
 
@@ -172,203 +161,238 @@ def read_m3d(context,
         materials = []
         bones = []
         skins = []
-        # parse model header and string table
-        head = {
-            'name':'', 'license':'', 'author':'', 'description':'',
-            'scale':unpack("<f", data[8:12])[0],
-            'vc_s':(data[12] >> 0) & 3, 'vi_s':(data[12] >> 2) & 3, 'si_s':(data[12] >> 4) & 3,
-            'ci_s':(data[12] >> 6) & 3, 'ti_s':(data[13] >> 2) & 3, 'bi_s':(data[13] >> 2) & 3,
-            'nb_s':(data[13] >> 4) & 3, 'sk_s':(data[13] >> 6) & 3, 'fc_s':(data[14] >> 0) & 3,
-            'hi_s':(data[14] >> 2) & 3, 'fi_s':(data[14] >> 4) & 3,
-        }
-        length = unpack("<I", data[4:8])[0]
-        chunk = data[16:length]
-        data = data[length:]
-        s = chunk.split(b'\000')
-        head['name'] = str(s[0], 'utf-8')
-        head['license'] = str(s[1], 'utf-8')
-        head['author'] = str(s[2], 'utf-8')
-        head['description'] = str(s[3], 'utf-8')
-        strs = {0:''}
-        i = len(s[0]) + len(s[1]) + len(s[2]) + len(s[3]) + 4
-        for t in s[4:]:
-            strs[i] = str(t, 'utf-8')
-            i = i + len(t) + 1
 
-        # decode chunks
-        while len(data) > 4 and data[0:4] != b'OMD3':
-            magic = data[0:4]
+        if data[0:7] == b'3dmodel':
+            # Model 3D ASCII variant
+            data = str(data)
+            if data[0:2] == "b'":
+                data = data[2:len(data)-3]  # cut off "b'" and "'"
+            # parse model header
+            head = {
+                'name':'', 'license':'', 'author':'', 'description':'',
+                'scale':1.0
+            }
+            # TODO
+        else:
+            # Model 3D binary variant
+            # skip over preview image chunk
+            if data[8:12] == b'PRVW':
+                length = unpack("<I", data[4:8])[0]
+                data = data[length:]
+
+            if data[8:12] != b'HEAD':
+                import zlib
+                data = zlib.decompress(data[8:])
+            else:
+                data = data[8:]
+
+            if data[0:4] != b'HEAD':
+                report({"ERROR"}, filepath + " is not a valid Model 3D file!")
+                return {'FINISHED'}
+
+            # parse model header and string table
+            head = {
+                'name':'', 'license':'', 'author':'', 'description':'',
+                'scale':unpack("<f", data[8:12])[0],
+                'vc_s':(data[12] >> 0) & 3, 'vi_s':(data[12] >> 2) & 3, 'si_s':(data[12] >> 4) & 3,
+                'ci_s':(data[12] >> 6) & 3, 'ti_s':(data[13] >> 2) & 3, 'bi_s':(data[13] >> 2) & 3,
+                'nb_s':(data[13] >> 4) & 3, 'sk_s':(data[13] >> 6) & 3, 'fc_s':(data[14] >> 0) & 3,
+                'hi_s':(data[14] >> 2) & 3, 'fi_s':(data[14] >> 4) & 3,
+            }
             length = unpack("<I", data[4:8])[0]
-            if length < 8 or length > 16 * 1024 * 1024:
-                report({"ERROR"}, str(magic,'utf-8') + " bad chunk in Model 3D file!")
-                break
-            chunk = data[8:length]
+            chunk = data[16:length]
+            data = data[length:]
+            s = chunk.split(b'\000')
+            head['name'] = str(s[0], 'utf-8')
+            head['license'] = str(s[1], 'utf-8')
+            head['author'] = str(s[2], 'utf-8')
+            head['description'] = str(s[3], 'utf-8')
+            strs = {0:''}
+            i = len(s[0]) + len(s[1]) + len(s[2]) + len(s[3]) + 4
+            for t in s[4:]:
+                strs[i] = str(t, 'utf-8')
+                i = i + len(t) + 1
 
-            # color map
-            if magic == b'CMAP':
-                while len(chunk) > 0:
-                    cmap.append([
-                        unpack("<B", chunk[0:1])[0] / 255.0,
-                        unpack("<B", chunk[1:2])[0] / 255.0,
-                        unpack("<B", chunk[2:3])[0] / 255.0,
-                        unpack("<B", chunk[3:4])[0] / 255.0])
-                    chunk = chunk[4:]
+            # decode chunks
+            while len(data) > 4 and data[0:4] != b'OMD3':
+                magic = data[0:4]
+                length = unpack("<I", data[4:8])[0]
+                if length < 8 or length > 16 * 1024 * 1024:
+                    report({"ERROR"}, str(magic,'utf-8') + " bad chunk in Model 3D file!")
+                    break
+                chunk = data[8:length]
 
-            # texture map
-            elif magic == b'TMAP':
-                while len(chunk) > 0:
-                    u = v = 0.0
-                    # don't use getcrd, because this is scaled to 255
-                    if head['vc_s'] == 0:
-                        u = float(unpack("<B", chunk[0:1])[0]) / 255.0
-                        v = float(unpack("<B", chunk[1:2])[0]) / 255.0
-                        chunk = chunk[2:]
-                    elif head['vc_s'] == 1:
-                        u = float(unpack("<H", chunk[0:2])[0]) / 65535.0
-                        v = float(unpack("<H", chunk[2:4])[0]) / 65535.0
+                # color map
+                if magic == b'CMAP':
+                    while len(chunk) > 0:
+                        cmap.append([
+                            unpack("<B", chunk[0:1])[0] / 255.0,
+                            unpack("<B", chunk[1:2])[0] / 255.0,
+                            unpack("<B", chunk[2:3])[0] / 255.0,
+                            unpack("<B", chunk[3:4])[0] / 255.0])
                         chunk = chunk[4:]
-                    elif head['vc_s'] == 2:
-                        u, v = unpack("<ff", chunk[0:8])
-                        chunk = chunk[8:]
-                    elif head['vc_s'] == 3:
-                        u, v = unpack("<dd", chunk[0:16])
-                        chunk = chunk[16:]
-                    tmap.append([round(u, 4), round(v, 4)])
 
-            # vertex list (for vertex and normals)
-            elif magic == b'VRTS':
-                while len(chunk) > 0:
-                    chunk, x = getcrd(chunk, head['vc_s'])
-                    chunk, y = getcrd(chunk, head['vc_s'])
-                    chunk, z = getcrd(chunk, head['vc_s'])
-                    chunk, w = getcrd(chunk, head['vc_s'])
-                    chunk, c = getidx(chunk, head['ci_s'])
-                    chunk, s = getidx(chunk, head['sk_s'])
-                    if ci_s < 4 and c != -1:
-                        c = cmap[c]
-                    elif ci_s == 4:
-                        c = [c[0:1] / 255.0, c[1:2] / 255.0, c[2:3] / 255.0, c[3:4] / 255.0]
-                    vrts.append([x, y, z, w, c, s])
+                # texture map
+                elif magic == b'TMAP':
+                    while len(chunk) > 0:
+                        u = v = 0.0
+                        # don't use getcrd, because this is scaled to 255
+                        if head['vc_s'] == 0:
+                            u = float(unpack("<B", chunk[0:1])[0]) / 255.0
+                            v = float(unpack("<B", chunk[1:2])[0]) / 255.0
+                            chunk = chunk[2:]
+                        elif head['vc_s'] == 1:
+                            u = float(unpack("<H", chunk[0:2])[0]) / 65535.0
+                            v = float(unpack("<H", chunk[2:4])[0]) / 65535.0
+                            chunk = chunk[4:]
+                        elif head['vc_s'] == 2:
+                            u, v = unpack("<ff", chunk[0:8])
+                            chunk = chunk[8:]
+                        elif head['vc_s'] == 3:
+                            u, v = unpack("<dd", chunk[0:16])
+                            chunk = chunk[16:]
+                        tmap.append([round(u, 4), round(v, 4)])
 
-            # material chunk
-            elif magic == b'MTRL':
-                chunk, n = getidx(chunk, head['si_s'])
-                props = {}
-                while len(chunk) > 0:
-                    typ = unpack("<B", chunk[0:1])[0]
-                    chunk = chunk[1:]
-                    try:
-                        t = mat_property_map[typ];
-                    except:
-                        print("unknown property ", typ)
-                        break;
-                    if typ == 0:
+                # vertex list (for vertex and normals)
+                elif magic == b'VRTS':
+                    while len(chunk) > 0:
+                        chunk, x = getcrd(chunk, head['vc_s'])
+                        chunk, y = getcrd(chunk, head['vc_s'])
+                        chunk, z = getcrd(chunk, head['vc_s'])
+                        chunk, w = getcrd(chunk, head['vc_s'])
                         chunk, c = getidx(chunk, head['ci_s'])
-                        props["base_color"] = cmap[c]
-                        props["alpha"] = cmap[c][3]
-                    elif typ >= 128:
-                        chunk, s = getidx(chunk, head['si_s'])
-                        if t[1][0:2] != "//":
-                            props[t[1]] = strs[s] + ".png"
-                    elif t[0] == "gscale":
-                        chunk, c = getidx(chunk, head['ci_s'])
-                        props[t[1]] = round((cmap[c][0] + cmap[c][1] + cmap[c][2]) / 3, 4)
-                    elif t[0] == "color":
-                        chunk, c = getidx(chunk, head['ci_s'])
+                        chunk, s = getidx(chunk, head['sk_s'])
                         if ci_s < 4 and c != -1:
                             c = cmap[c]
                         elif ci_s == 4:
                             c = [c[0:1] / 255.0, c[1:2] / 255.0, c[2:3] / 255.0, c[3:4] / 255.0]
-                        props[t[1]] = c
-                    elif t[0] == "float":
-                        chunk, c = getcrd(chunk, 2)
-                        props[t[1]] = c
-                    elif t[0] == "//map":
-                        chunk = chunk[head['si_s']:]
-                    elif t[0] == "//color":
-                        chunk = chunk[head['ci_s']:]
-                    elif t[0] == "//float":
-                        chunk = chunk[4:]
-                    elif t[0] == "//byte":
+                        vrts.append([x, y, z, w, c, s])
+
+                # material chunk
+                elif magic == b'MTRL':
+                    chunk, n = getidx(chunk, head['si_s'])
+                    props = {}
+                    while len(chunk) > 0:
+                        typ = unpack("<B", chunk[0:1])[0]
                         chunk = chunk[1:]
-                    else:
-                        break;
-                materials.append([strs[n], props])
+                        try:
+                            t = mat_property_map[typ];
+                        except:
+                            print("unknown property ", typ)
+                            break;
+                        if typ == 0:
+                            chunk, c = getidx(chunk, head['ci_s'])
+                            props["base_color"] = cmap[c]
+                            props["alpha"] = cmap[c][3]
+                        elif typ >= 128:
+                            chunk, s = getidx(chunk, head['si_s'])
+                            if t[1][0:2] != "//":
+                                props[t[1]] = strs[s] + ".png"
+                        elif t[0] == "gscale":
+                            chunk, c = getidx(chunk, head['ci_s'])
+                            props[t[1]] = round((cmap[c][0] + cmap[c][1] + cmap[c][2]) / 3, 4)
+                        elif t[0] == "color":
+                            chunk, c = getidx(chunk, head['ci_s'])
+                            if ci_s < 4 and c != -1:
+                                c = cmap[c]
+                            elif ci_s == 4:
+                                c = [c[0:1] / 255.0, c[1:2] / 255.0, c[2:3] / 255.0, c[3:4] / 255.0]
+                            props[t[1]] = c
+                        elif t[0] == "float":
+                            chunk, c = getcrd(chunk, 2)
+                            props[t[1]] = c
+                        elif t[0] == "byte":
+                            props[t[1]] = unpack("<B", chunk[0:1])[0]
+                            chunk = chunk[1:]
+                        elif t[0] == "int":
+                            props[t[1]] = unpack("<I", chunk[0:4])[0]
+                            chunk = chunk[4:]
+                        elif t[0] == "//map":
+                            chunk = chunk[head['si_s']:]
+                        elif t[0] == "//color" or t[0] == "//gscale":
+                            chunk = chunk[head['ci_s']:]
+                        elif t[0] == "//float" or t[0] == "//int":
+                            chunk = chunk[4:]
+                        elif t[0] == "//byte":
+                            chunk = chunk[1:]
+                        else:
+                            break;
+                    materials.append([strs[n], props])
 
-            # mesh (only triangles supported for now)
-            elif magic == b'MESH':
-                m = -1
-                while len(chunk) > 0:
-                    typ = unpack("<B", chunk[0:1])[0]
-                    chunk = chunk[1:]
-                    if typ == 0:
-                        chunk, s = getidx(chunk, head['si_s'])
-                        m = -1
-                        if s != 0:
-                            for i, mat in enumerate(materials):
-                                if strs[s] == mat[0]:
-                                    m = i
-                                    break
-                    elif (typ >> 4) == 3:
-                        v = [-1, -1, -1]
-                        t = [-1, -1, -1]
-                        n = [-1, -1, -1]
-                        for i in range(0, 3):
-                            chunk, v[i] = getidx(chunk, head['vi_s'])
-                            if typ & 1:
-                                chunk, t[i] = getidx(chunk, head['ti_s'])
-                            if typ & 2:
-                                chunk, n[i] = getidx(chunk, head['vi_s'])
-                        faces.append({'m':m, 'v':v, 't':t, 'n':n})
-                    else:
-                        print("Only triangles supported")
-                        break
+                # mesh (only triangles supported for now)
+                elif magic == b'MESH':
+                    m = -1
+                    while len(chunk) > 0:
+                        typ = unpack("<B", chunk[0:1])[0]
+                        chunk = chunk[1:]
+                        if typ == 0:
+                            chunk, s = getidx(chunk, head['si_s'])
+                            m = -1
+                            if s != 0:
+                                for i, mat in enumerate(materials):
+                                    if strs[s] == mat[0]:
+                                        m = i
+                                        break
+                        elif (typ >> 4) == 3:
+                            v = [-1, -1, -1]
+                            t = [-1, -1, -1]
+                            n = [-1, -1, -1]
+                            for i in range(0, 3):
+                                chunk, v[i] = getidx(chunk, head['vi_s'])
+                                if typ & 1:
+                                    chunk, t[i] = getidx(chunk, head['ti_s'])
+                                if typ & 2:
+                                    chunk, n[i] = getidx(chunk, head['vi_s'])
+                            faces.append({'m':m, 'v':v, 't':t, 'n':n})
+                        else:
+                            print("Only triangles supported")
+                            break
 
-            # shapes
-            elif magic == b'SHPE':
-                chunk, s = getidx(chunk, head['si_s'])
-                # TODO
-                print("shape ", strs[s])
+                # shapes
+                elif magic == b'SHPE':
+                    chunk, s = getidx(chunk, head['si_s'])
+                    # TODO
+                    print("shape ", strs[s])
 
-            # annotation labels
-            elif magic == b'LBLS':
-                chunk, n = getidx(chunk, head['si_s'])
-                chunk, l = getidx(chunk, head['si_s'])
-                chunk, c = getidx(chunk, head['ci_s'])
-                if ci_s < 4 and c != -1:
-                    c = cmap[c]
-                elif ci_s == 4:
-                    c = [c[0:1] / 255.0, c[1:2] / 255.0, c[2:3] / 255.0, c[3:4] / 255.0]
-                # TODO
-                print("Labels layer:", strs[n], ", lang:", strs[l], ", color ", c)
+                # annotation labels
+                elif magic == b'LBLS':
+                    chunk, n = getidx(chunk, head['si_s'])
+                    chunk, l = getidx(chunk, head['si_s'])
+                    chunk, c = getidx(chunk, head['ci_s'])
+                    if ci_s < 4 and c != -1:
+                        c = cmap[c]
+                    elif ci_s == 4:
+                        c = [c[0:1] / 255.0, c[1:2] / 255.0, c[2:3] / 255.0, c[3:4] / 255.0]
+                    # TODO
+                    print("Labels layer:", strs[n], ", lang:", strs[l], ", color ", c)
 
-            # armature bones and vertex groups
-            elif magic == b'BONE':
-                chunk, b = getidx(chunk, head['bi_s'])
-                chunk, s = getidx(chunk, head['sk_s'])
-                # TODO
-                print("Skeleton ", b, "bone(s),", s, "skin record(s) (unique bone/weight combos)")
+                # armature bones and vertex groups
+                elif magic == b'BONE':
+                    chunk, b = getidx(chunk, head['bi_s'])
+                    chunk, s = getidx(chunk, head['sk_s'])
+                    # TODO
+                    print("Skeleton ", b, "bone(s),", s, "skin record(s) (unique bone/weight combos)")
 
-            # animation and timeline marker
-            elif magic == b'ACTN':
-                chunk, s = getidx(chunk, head['si_s'])
-                chunk, f = getidx(chunk, 1)
-                chunk, l = getidx(chunk, 2)
-                # TODO
-                print("Action ", strs[s], ", durationmsec", l, ", numframes ", f)
+                # animation and timeline marker
+                elif magic == b'ACTN':
+                    chunk, s = getidx(chunk, head['si_s'])
+                    chunk, f = getidx(chunk, 1)
+                    chunk, l = getidx(chunk, 2)
+                    # TODO
+                    print("Action ", strs[s], ", durationmsec", l, ", numframes ", f)
 
-            # inlined asset
-            elif magic == b'ASET':
-                chunk, s = getidx(chunk, head['si_s'])
-                # TODO
-                print("Inlined asset ", strs[s], "(", len(chunk), " bytes)")
+                # inlined asset
+                elif magic == b'ASET':
+                    chunk, s = getidx(chunk, head['si_s'])
+                    # TODO
+                    print("Inlined asset ", strs[s], "(", len(chunk), " bytes)")
 
-            else:
-                print("Unknown chunk '%s' skipping..." % (str(magic,'utf-8')))
+                else:
+                    print("Unknown chunk '%s' skipping..." % (str(magic,'utf-8')))
 
-            data = data[length:]
-        del strs
-        del cmap
+                data = data[length:]
+            del strs
+            del cmap
 
         # ----------------- Start of Blender Specific Stuff ---------------------
         print("\nhead ", head)
@@ -414,6 +438,7 @@ def write_m3d(context,
          use_inline=False,              # inline textures
          use_gridcompress=True,         # use lossy grid compression
          use_strmcompress=True,         # use lossless stream compression
+         use_ascii=False,               # save ASCII variant
          use_relbones=True,             # (debug only) use parent relative bone positions
          global_matrix=None,            # default orientation
          check_existing=True,
@@ -453,7 +478,7 @@ def write_m3d(context,
             i = len(l)
             l[h] = [i, e]
         return i
-    
+
     def dict2list(l):
         r = []
         for i, v in l.items():
@@ -531,7 +556,19 @@ def write_m3d(context,
                                 data = open(fn, 'rb').read()
                             except:
                                 data = b''
+            if len(data) < 8 or data[0:4] != b'\x89PNG':
+                report({"ERROR"}, "Texture file '" + fn + "' not found or not a valid PNG. Cannot be inlined.")
+                data = b''
         return [ imgpath, data ]
+
+    # recursively walk skeleton and construct string representation
+    def bonestr(strs, bones, parent, level):
+        ret = ""
+        for i,b in enumerate(bones):
+            if b[0] == parent:
+                ret += "/"*level + str(b[2]) + " " + str(b[3]) + " " + strs[b[1]] + "\r\n"
+                ret += bonestr(strs, bones, i, level+1)
+        return ret
 
     with ProgressReport(context.window_manager) as progress:
 
@@ -718,6 +755,8 @@ def write_m3d(context,
                     vg = ob.vertex_groups
                 else:
                     vg = []
+                    if use_skeleton == True and use_animation == True:
+                        report({"ERROR"}, "Mesh '" + me.name + "' in object '" + ob.name + "' has no vertex groups, no skeletal animation possible!")
 
                 if use_uvs and len(me.uv_layers) > 0:
                     uv_layer = me.uv_layers.active.data[:]
@@ -739,7 +778,7 @@ def write_m3d(context,
 
                 # Ahhh finally we can get the vertices and faces
                 badref = {}
-                for poly in me.polygons:
+                for pi,poly in enumerate(me.polygons):
                     face = [ -1, [-1,-1,-1], [-1,-1,-1], [-1,-1,-1] ]
                     if len(matnames) > 0:
                         if poly.material_index < len(matnames):
@@ -824,97 +863,87 @@ def write_m3d(context,
             for i,v in refmats.items():
                 mi = v[0]
                 mat = v[1]
-                mat_wrap = node_shader_utils.PrincipledBSDFWrapper(mat) if mat else None
-                if mat_wrap:
-                    props = []
-                    for key, mat_wrap_key in mat_property_map.items():
-                        if key == 0:
-                            # Kd
-                            if mat_wrap.alpha != 0.0 and mat_wrap.alpha != 1.0:
-                                d = mat_wrap.alpha
-                            elif mat_wrap.base_color and len(mat_wrap.base_color) > 3:
-                                d = mat_wrap.base_color[3]
-                            else:
-                                d = 0.0
-                            if d != 0.0:
-                                props.append([0, uniquedict(cmap, [mat_wrap.base_color[0], mat_wrap.base_color[1], mat_wrap.base_color[2], d])])
-                        elif key == 8:
-                            # il
-                            il = 0
-                            if mat_wrap.specular == 0:
-                                il = 1
-                            elif mat_wrap.metallic != 0.0:
-                                if d != 1.0:
-                                    il = 6
+                if mat is not None:
+                    props = {}
+                    if mat.node_tree:
+                        # at least try to get the diffuse texture from other material types,
+                        # because not all wrapped in PrincipledBSDF properly
+                        for n in mat.node_tree.nodes:
+                            if n.type == 'TEX_IMAGE' and n.image and n.image.filepath and n.image.filepath != "" and n.image.filepath != "//":
+                                imgpath, data = gettexture(n.image.filepath, use_inline)
+                                if imgpath != "":
+                                    s = uniquedict(strs, imgpath)
+                                    if use_inline and len(data) > 8:
+                                        uniquedict(inlined, [s, data])
+                                    props[128] = [128, s]
+                                break
+                    # otherwise properly parse material if blender can convert it into PrincipledBSDF
+                    mat_wrap = node_shader_utils.PrincipledBSDFWrapper(mat)
+                    if mat_wrap:
+                        for key, mat_wrap_key in mat_property_map.items():
+                            if key == 0:
+                                # Kd
+                                if mat_wrap.alpha != 0.0 and mat_wrap.alpha != 1.0:
+                                    d = mat_wrap.alpha
+                                elif mat_wrap.base_color and len(mat_wrap.base_color) > 3:
+                                    d = mat_wrap.base_color[3]
                                 else:
-                                    il = 3
-                            elif d != 1.0:
-                                il = 9
-                            else:
-                                il = 2
-                            if il != 0:
-                                props.append([8, il])
-                        elif mat_wrap_key[0][0:2] == "//":
-                            continue
-
-                        try:
-                            val = getattr(mat_wrap, mat_wrap_key[1], None)
-                        except:
-                            continue
-                        if val is None:
-                            continue
-
-                        if key >= 128:
-                            fn = ""
-                            # according to the doc, texture material attributes should always have val.image
-                            # but sometimes they don't... We try a fallback, but only for the diffuse texture
-                            if val.image is None:
-                                if key == 128 and mat.node_tree:
-                                    for n in mat.node_tree.nodes:
-                                        if n.type == 'TEX_IMAGE' and n.image:
-                                            fn = n.image.filepath
-                                            break
+                                    d = 0.0
+                                if d != 0.0:
+                                    props[0] = [0, uniquedict(cmap, [mat_wrap.base_color[0], mat_wrap.base_color[1], mat_wrap.base_color[2], d])]
+                            elif key == 8:
+                                # il
+                                il = 0
+                                if mat_wrap.specular == 0:
+                                    il = 1
+                                elif mat_wrap.metallic != 0.0:
+                                    if d != 1.0:
+                                        il = 6
+                                    else:
+                                        il = 3
+                                elif d != 1.0:
+                                    il = 9
                                 else:
-                                    continue
-                            else:
-                                fn = val.image.filepath
-                            imgpath, data = gettexture(fn, use_inline)
-                            if imgpath == "":
+                                    il = 2
+                                if il != 0:
+                                    props[8] = [8, il]
+                            elif mat_wrap_key[0][0:2] == "//":
                                 continue
-                            s = uniquedict(strs, imgpath)
-                            props.append([key, s])
-                            if use_inline:
-                                if len(data) < 8 or data[0:4] != b'\x89PNG':
-                                    report({"ERROR"}, "Texture file '" + fn + "' not found or not a valid PNG. Cannot be inlined.")
-                                else:
-                                    uniquedict(inlined, [s, data])
-                        elif mat_wrap_key[0] == "gscale" and val != 0.0:
-                            props.append([key, uniquedict(cmap, [val, val, val, 1.0])])
-                        elif mat_wrap_key[0] == "color" and len(val) == 3:
-                            props.append([key, uniquedict(cmap, [val[0], val[1], val[2], 1.0])])
-                        elif mat_wrap_key[0] == "color" and len(val) == 4:
-                            props.append([key, uniquedict(cmap, val)])
-                        elif mat_wrap_key[0] == "float" and val != 0.0:
-                            props.append([key, val])
 
+                            try:
+                                val = getattr(mat_wrap, mat_wrap_key[1], None)
+                            except:
+                                continue
+                            if val is None:
+                                continue
+
+                            if key >= 128:
+                                # according to the doc, texture material attributes should always have val.image
+                                # but sometimes they don't... And sometimes filename is "//" for whatever reason...
+                                if val.image is None or val.image.filepath is None or val.image.filepath == "" or val.image.filepath == "//":
+                                    continue
+                                imgpath, data = gettexture(val.image.filepath, use_inline)
+                                if imgpath == "":
+                                    continue
+                                s = uniquedict(strs, imgpath)
+                                props[key] = [key, s]
+                                if use_inline and len(data) > 8:
+                                    uniquedict(inlined, [s, data])
+                            elif mat_wrap_key[0] == "gscale" and val != 0.0:
+                                props[key] = [key, uniquedict(cmap, [val, val, val, 1.0])]
+                            elif mat_wrap_key[0] == "color" and len(val) == 3:
+                                props[key] = [key, uniquedict(cmap, [val[0], val[1], val[2], 1.0])]
+                            elif mat_wrap_key[0] == "color" and len(val) == 4:
+                                props[key] = [key, uniquedict(cmap, val)]
+                            elif mat_wrap_key[0] == "float" and val != 0.0:
+                                props[key] = [key, val]
+                            elif (mat_wrap_key[0] == "byte" or mat_wrap_key[0] == "int") and val != 0:
+                                props[key] = [key, val]
+                    else:
+                        report({"ERROR"}, "Material '" + mat.name + "' does not use PrincipledBSDF surface, not parsing.")
                     # append material if it has at least one property
                     if len(props) > 0:
                         materials.append([uniquedict(strs, safestr(mat.name)), props])
-                elif mat is not None and mat.node_tree:
-                    # at least try to get the diffuse texture from other material types
-                    for n in mat.node_tree.nodes:
-                        if n.type == 'TEX_IMAGE' and n.image:
-                            imgpath, data = gettexture(n.image.filepath, use_inline)
-                            if imgpath != "":
-                                s = uniquedict(strs, imgpath)
-                                props.append([key, s])
-                                if use_inline:
-                                    if len(data) < 8 or data[0:4] != b'\x89PNG':
-                                        report({"ERROR"}, "Texture file '" + fn + "' not found or not a valid PNG. Cannot be inlined.")
-                                    else:
-                                        uniquedict(inlined, [s, data])
-                                materials.append([uniquedict(strs, safestr(mat.name)), [[128, s]]])
-                            break
                 progress.step()
             progress.leave_substeps()
 
@@ -1052,7 +1081,7 @@ def write_m3d(context,
         #  faces = array of [material strid, [3] vertexids, [3] normalvertexids, [3] tmapids }
         #  shapes =
         #  labels =
-        #  materials = array of [material strid, array of [property type, property value]]
+        #  materials = array of [material strid, dict of [property type, property value]]
         #  bones = array of [parent, name strid, pos vertexid, ori vertexid]
         #  skins = array of [[boneid, weight] * 8]
         #  actions = array of [action name strid, durationmsec, array of animation frames]
@@ -1112,200 +1141,331 @@ def write_m3d(context,
         # create string table and calculate string offsets
         if use_author is None or use_author == "":
             use_author = os.getenv("LOGNAME", "")
-        stridx = [0] * (len(strs))
-        st = bytes(safestr(use_name, 2), 'utf-8') + pack("<b", 0)
-        st = st + bytes(safestr(use_license, 2), 'utf-8') + pack("<b", 0)
-        st = st + bytes(safestr(use_author, 2), 'utf-8') + pack("<b", 0)
-        st = st + bytes(safestr(use_comment, 1), 'utf-8') + pack("<b", 0)
-        o = len(st)
-        for i, s in enumerate(strs):
-            s = bytes(s, 'utf-8') + pack("<b", 0)
-            st = st + s
-            stridx[i] = o
-            o = o + len(s)
 
-        # construct model header chunk
-        ci_s = idxsize(len(cmap))
-        ti_s = idxsize(len(tmaps))
-        vi_s = idxsize(len(verts))
-        si_s = idxsize(o)
-        bi_s = idxsize(len(bones))
-        sk_s = idxsize(len(skins))
-        hi_s = idxsize(len(shapes))
-        fi_s = idxsize(len(faces))
-        if nb_m < 2:
-            nb_s = 0
-        elif nb_m == 2:
-            nb_s = 1
-        elif nb_m <= 4:
-            nb_s = 2
+        if use_ascii == True:
+            # save Model 3D ASCII variant
+            s = "3dmodel " + str(use_scale) + "\r\n"
+            s += safestr(use_name, 2) + "\r\n"
+            s += safestr(use_license, 2) + "\r\n"
+            s += safestr(use_author, 2) + "\r\n"
+            s += safestr(use_comment, 1) + "\r\n\r\n"
+
+            # materials
+            if len(materials) > 0:
+                for m in materials:
+                    s += "Material " + strs[m[0]] + "\r\n"
+                    for pi,p in m[1].items():
+                        t = mat_property_map[p[0]]
+                        s += t[2] + " "
+                        if t[0] == "color" or t[0] == "gscale":
+                            s += "#"
+                            for i in range(0, 4):
+                                s += "%02x" % (int(cmap[p[1]][3 - i] * 255.0))
+                        elif t[0] == "float":
+                            s += str(round(p[1], digits))
+                        elif p[0] >= 128:
+                            s += strs[p[1]]
+                        else:
+                            s += str(p[1])
+                        s += "\r\n"
+                    s += "\r\n"
+
+            # texture map
+            if len(tmaps) > 0:
+                s += "Textmap\r\n"
+                r = True
+                for t in tmaps:
+                    # failsafes
+                    if t[0] < 0.0 or t[0] > 1.0 or t[1] < 0.0 or t[1] > 1.0:
+                        if r:
+                            r = False
+                            report({"ERROR"}, "Texture UV's are out of 0..1 range")
+                        if t[0] > 1.0:
+                            t[0] = 1.0
+                        if t[0] < 0.0:
+                            t[0] = 0.0
+                        if t[1] > 1.0:
+                            t[1] = 1.0
+                        if t[1] < 0.0:
+                            t[1] = 0.0
+                    s += str(round(t[0], digits)) + " " + str(round(t[1], digits)) + "\r\n"
+                s += "\r\n"
+
+            # vertex list
+            if len(verts) > 0:
+                s += "Vertex\r\n"
+                for v in verts:
+                    s += str(v[0]) + " " + str(v[1]) + " " + str(v[2]) + " " + str(v[3])
+                    if v[4] >= 0 and v[4] < len(cmap):
+                        s += " #"
+                        for i in range(0, 4):
+                            s += "%02x" % (int(cmap[v[4]][3 - i] * 255.0))
+                    elif v[5] >= 0 and v[5] < len(skins):
+                        s += " #ffffffff"
+                    if v[5] >= 0 and v[5] < len(skins):
+                        for i in range(0, min(len(skins[v[5]]), 8)):
+                            if skins[v[5]][i][0] != -1 and skins[v[5]][i][1] != 0:
+                                s += " " + str(skins[v[5]][i][0]) + ":" + str(round(float(skins[v[5]][i][1]) / 255.0, 4))
+                    s += "\r\n"
+                s += "\r\n"
+
+            # triangle mesh
+            if len(faces) > 0:
+                s += "Mesh\r\n"
+                l = -1
+                for f in faces:
+                    if l != f[0]:
+                        l = f[0]
+                        if l == -1:
+                            s += "use\r\n"
+                        else:
+                            s += "use " + strs[l] + "\r\n"
+                    for i,v in enumerate(f[1]):
+                        if i != 0:
+                            s += " "
+                        s += str(v) + "/"
+                        if use_uvs:
+                            s += str(f[2][i])
+                        s += "/"
+                        if use_normals:
+                            s += str(f[3][i])
+                    s += "\r\n"
+                s += "\r\n"
+
+            # skeleton
+            if len(bones) > 0 or len(skins) > 0:
+                s += "Bones\r\n"
+                s += bonestr(strs, bones, -1, 0)
+                s += "\r\n"
+
+            # actions (animations)
+            if len(actions) > 0:
+                for a in actions:
+                    if len(a[2]) < 1:
+                        continue
+                    s += "Action " + str(a[1]) + " " + strs[a[0]] + "\r\n"
+                    for f in a[2]:
+                        s += "frame " + str(f[0]) + "\r\n"
+                        for t in f[1]:
+                            s += str(t[0]) + " " + str(t[1]) + " " + str(t[2]) + "\r\n"
+                    s += "\r\n"
+
+            # inlined assets
+            if len(inlined) > 0:
+                s += "Assets\r\n"
+                for i in inlined:
+                    s += strs[i[0]] + ".png\r\n"
+                s += "\r\n"
+
+            # write out file
+            filepath = filepath[:len(filepath)-4] + ".a3d"
+            if use_strmcompress:
+                import gzip
+                # could have use gzip.open, but we need the compressed size too
+                s = gzip.compress(bytes(s, 'utf-8'), 9)
+                filepath += ".gz"
+                f = open(filepath, 'wb')
+            else:
+                f = open(filepath, 'w')
+            f.write(s)
+            f.close()
+            s = len(s)
         else:
-            nb_s = 3
-        fc_s = idxsize(fi_m)
-        flags = (use_quality << 0) | (vi_s << 2) | (si_s << 4) | (ci_s << 6) | (ti_s << 8) | (bi_s << 10) | (nb_s << 12)
-        flags |= (sk_s << 14) | (fc_s << 16) | (hi_s << 18) | (fi_s << 20)
-        buf = pack("<f", use_scale) + pack("<I", flags) + st
-        buf = b'HEAD' + pack("<I",len(buf) + 8) + buf
+            # save Model 3D binary variant
+            stridx = [0] * (len(strs))
+            st = bytes(safestr(use_name, 2), 'utf-8') + pack("<b", 0)
+            st = st + bytes(safestr(use_license, 2), 'utf-8') + pack("<b", 0)
+            st = st + bytes(safestr(use_author, 2), 'utf-8') + pack("<b", 0)
+            st = st + bytes(safestr(use_comment, 1), 'utf-8') + pack("<b", 0)
+            o = len(st)
+            for i, s in enumerate(strs):
+                s = bytes(s, 'utf-8') + pack("<b", 0)
+                st = st + s
+                stridx[i] = o
+                o = o + len(s)
 
-        # color map
-        if len(cmap) > 0 and ci_s < 4:
-            buf = buf + b'CMAP' + pack("<I", len(cmap) * 4 + 8)
-            for col in cmap:
-                for i in range(0, 4):
-                    buf = buf + pack("<B", int(col[i] * 255))
+            # construct model header chunk
+            ci_s = idxsize(len(cmap))
+            ti_s = idxsize(len(tmaps))
+            vi_s = idxsize(len(verts))
+            si_s = idxsize(o)
+            bi_s = idxsize(len(bones))
+            sk_s = idxsize(len(skins))
+            hi_s = idxsize(len(shapes))
+            fi_s = idxsize(len(faces))
+            if nb_m < 2:
+                nb_s = 0
+            elif nb_m == 2:
+                nb_s = 1
+            elif nb_m <= 4:
+                nb_s = 2
+            else:
+                nb_s = 3
+            fc_s = idxsize(fi_m)
+            flags = (use_quality << 0) | (vi_s << 2) | (si_s << 4) | (ci_s << 6) | (ti_s << 8) | (bi_s << 10) | (nb_s << 12)
+            flags |= (sk_s << 14) | (fc_s << 16) | (hi_s << 18) | (fi_s << 20)
+            buf = pack("<f", use_scale) + pack("<I", flags) + st
+            buf = b'HEAD' + pack("<I",len(buf) + 8) + buf
 
-        # texture map
-        if len(tmaps) > 0:
-            buf = buf + b'TMAP' + pack("<I", len(tmaps) * 2 * (1 << use_quality) + 8)
-            r = True
-            for t in tmaps:
-                # failsafes
-                if t[0] < 0.0 or t[0] > 1.0 or t[1] < 0.0 or t[1] > 1.0:
-                    if r:
-                        r = False
-                        report({"ERROR"}, "Texture UV's are out of 0..1 range")
-                    #print("Eeeeeek texture UV's are out of 0..1 range? Should never happen!", t)
-                    if t[0] > 1.0:
-                        t[0] = 1.0
-                    if t[0] < 0.0:
-                        t[0] = 0.0
-                    if t[1] > 1.0:
-                        t[1] = 1.0
-                    if t[1] < 0.0:
-                        t[1] = 0.0
-                if use_quality == 0:
-                    buf = buf + pack("<BB", int(t[0] * 255), int(t[1] * 255))
-                elif use_quality == 1:
-                    buf = buf + pack("<HH", int(t[0] * 65535), int(t[1] * 65535))
-                elif use_quality == 3:
-                    buf = buf + pack("<dd", t[0], t[1])
-                else:
-                    buf = buf + pack("<ff", t[0], t[1])
+            # color map
+            if len(cmap) > 0 and ci_s < 4:
+                buf = buf + b'CMAP' + pack("<I", len(cmap) * 4 + 8)
+                for col in cmap:
+                    for i in range(0, 4):
+                        buf = buf + pack("<B", int(col[i] * 255))
 
-        # vertex list
-        if len(verts) > 0:
-            o = b''
-            for v in verts:
-                for i in range(0, 4):
+            # texture map
+            if len(tmaps) > 0:
+                buf = buf + b'TMAP' + pack("<I", len(tmaps) * 2 * (1 << use_quality) + 8)
+                r = True
+                for t in tmaps:
+                    # failsafes
+                    if t[0] < 0.0 or t[0] > 1.0 or t[1] < 0.0 or t[1] > 1.0:
+                        if r:
+                            r = False
+                            report({"ERROR"}, "Texture UV's are out of 0..1 range")
+                        #print("Eeeeeek texture UV's are out of 0..1 range? Should never happen!", t)
+                        if t[0] > 1.0:
+                            t[0] = 1.0
+                        if t[0] < 0.0:
+                            t[0] = 0.0
+                        if t[1] > 1.0:
+                            t[1] = 1.0
+                        if t[1] < 0.0:
+                            t[1] = 0.0
                     if use_quality == 0:
-                        o = o + pack("<b", int(v[i] * 127))
+                        buf = buf + pack("<BB", int(t[0] * 255), int(t[1] * 255))
                     elif use_quality == 1:
-                        o = o + pack("<h", int(v[i] * 32767))
+                        buf = buf + pack("<HH", int(t[0] * 65535), int(t[1] * 65535))
                     elif use_quality == 3:
-                        o = o + pack("<d", v[i])
+                        buf = buf + pack("<dd", t[0], t[1])
                     else:
-                        o = o + pack("<f", v[i])
-                if ci_s < 4:
-                    o = o + addidx(ci_s, v[4])
-                else:
-                    o = o + pack("<I", cmap[v[4]])
-                o = o + addidx(sk_s, v[5])
-            buf = buf + b'VRTS' + pack("<I", len(o) + 8) + o
+                        buf = buf + pack("<ff", t[0], t[1])
 
-        # skeleton
-        if len(bones) > 0 or len(skins) > 0:
-            o = addidx(bi_s, len(bones)) + addidx(sk_s, len(skins))
-            for b in bones:
-                o = o + addidx(bi_s, b[0]) + addidx(si_s, stridx[b[1]]) + addidx(vi_s, b[2]) + addidx(vi_s, b[3])
-            for s in skins:
-                if nb_s > 0:
-                    for i in range(0, 1 << nb_s):
-                        if i >= len(s):
-                            o = o + pack("<B", 0)
+            # vertex list
+            if len(verts) > 0:
+                o = b''
+                for v in verts:
+                    for i in range(0, 4):
+                        if use_quality == 0:
+                            o = o + pack("<b", int(v[i] * 127))
+                        elif use_quality == 1:
+                            o = o + pack("<h", int(v[i] * 32767))
+                        elif use_quality == 3:
+                            o = o + pack("<d", v[i])
                         else:
-                            o = o + pack("<B", s[i][1])
-                for i in range(0, min(len(s), 1 << nb_s)):
-                    if s[i][1] != 0:
-                        o = o + addidx(bi_s, s[i][0])
-            buf = buf + b'BONE' + pack("<I", len(o) + 8) + o
-
-        # materials
-        if len(materials) > 0:
-            for m in materials:
-                o = addidx(si_s, stridx[m[0]])
-                for p in m[1]:
-                    o = o + pack("<B", p[0])
-                    t = mat_property_map[p[0]]
-                    if t[0] == "color" or t[0] == "gscale":
-                        if ci_s < 4:
-                            o = o + addidx(ci_s, p[1])
-                        else:
-                            o = o + pack("<I", cmap[p[1]])
-                    elif t[0] == "byte" or t[0] == "//byte":
-                        o = o + pack("<B", p[1])
-                    elif p[0] >= 128:
-                        o = o + addidx(si_s, stridx[p[1]])
+                            o = o + pack("<f", v[i])
+                    if ci_s < 4:
+                        o = o + addidx(ci_s, v[4])
                     else:
-                        o = o + pack("<f", p[1])
-                buf = buf + b'MTRL' + pack("<I", len(o) + 8) + o
+                        o = o + pack("<I", cmap[v[4]])
+                    o = o + addidx(sk_s, v[5])
+                buf = buf + b'VRTS' + pack("<I", len(o) + 8) + o
 
-        # triangle mesh
-        if len(faces) > 0:
-            l = -1
-            o = b''
-            for f in faces:
-                if l != f[0]:
-                    l = f[0]
-                    o = o + pack("<b", 0) + addidx(si_s, stridx[l])
-                o = o + pack("<b", (len(f[1]) << 4) | (use_uvs) | (use_normals << 1))
-                for i,v in enumerate(f[1]):
-                    o = o + addidx(vi_s, v)
-                    if use_uvs:
-                        o = o + addidx(ti_s, f[2][i])
-                    if use_normals:
-                        o = o + addidx(vi_s, f[3][i])
-            buf = buf + b'MESH' + pack("<I", len(o) + 8) + o
+            # skeleton
+            if len(bones) > 0 or len(skins) > 0:
+                o = addidx(bi_s, len(bones)) + addidx(sk_s, len(skins))
+                for b in bones:
+                    o = o + addidx(bi_s, b[0]) + addidx(si_s, stridx[b[1]]) + addidx(vi_s, b[2]) + addidx(vi_s, b[3])
+                for s in skins:
+                    if nb_s > 0:
+                        for i in range(0, 1 << nb_s):
+                            if i >= len(s):
+                                o = o + pack("<B", 0)
+                            else:
+                                o = o + pack("<B", s[i][1])
+                    for i in range(0, min(len(s), 1 << nb_s)):
+                        if s[i][1] != 0:
+                            o = o + addidx(bi_s, s[i][0])
+                buf = buf + b'BONE' + pack("<I", len(o) + 8) + o
 
-        # shapes
-        if len(shapes) > 0:
-            l = -1
-            o = b''
-            for f in shapes:
-                o = o + b''
-            buf = buf + b'SHPE' + pack("<I", len(o) + 8) + o
+            # materials
+            if len(materials) > 0:
+                for m in materials:
+                    o = addidx(si_s, stridx[m[0]])
+                    for pi,p in m[1].items():
+                        o = o + pack("<B", p[0])
+                        t = mat_property_map[p[0]]
+                        if t[0] == "color" or t[0] == "gscale":
+                            if ci_s < 4:
+                                o = o + addidx(ci_s, p[1])
+                            else:
+                                o = o + pack("<I", cmap[p[1]])
+                        elif t[0] == "byte" or t[0] == "//byte":
+                            o = o + pack("<B", p[1])
+                        elif p[0] >= 128:
+                            o = o + addidx(si_s, stridx[p[1]])
+                        else:
+                            o = o + pack("<f", p[1])
+                    buf = buf + b'MTRL' + pack("<I", len(o) + 8) + o
 
-        # labels
-        if len(labels) > 0:
-            l = -1
-            o = b''
-            for f in labels:
-                o = o + b''
-            buf = buf + b'LBLS' + pack("<I", len(o) + 8) + o
+            # triangle mesh
+            if len(faces) > 0:
+                l = -1
+                o = b''
+                for f in faces:
+                    if l != f[0]:
+                        l = f[0]
+                        o = o + pack("<b", 0) + addidx(si_s, stridx[l])
+                    o = o + pack("<b", (len(f[1]) << 4) | (use_uvs) | (use_normals << 1))
+                    for i,v in enumerate(f[1]):
+                        o = o + addidx(vi_s, v)
+                        if use_uvs:
+                            o = o + addidx(ti_s, f[2][i])
+                        if use_normals:
+                            o = o + addidx(vi_s, f[3][i])
+                buf = buf + b'MESH' + pack("<I", len(o) + 8) + o
 
-        # actions (animations)
-        if len(actions) > 0:
-            for a in actions:
-                if len(a[2]) < 1:
-                    continue
-                o = addidx(si_s, stridx[a[0]]) + pack("<H", len(a[2])) + pack("<I", a[1])
-                for f in a[2]:
-                    o = o + pack("<I", f[0]) + addidx(fc_s, len(f[1]))
-                    for t in f[1]:
-                        o = o + addidx(bi_s, t[0]) + addidx(vi_s, t[1]) + addidx(vi_s, t[2])
-                buf = buf + b'ACTN' + pack("<I", len(o) + 8) + o
+            # shapes
+            if len(shapes) > 0:
+                l = -1
+                o = b''
+                for f in shapes:
+                    o = o + b''
+                buf = buf + b'SHPE' + pack("<I", len(o) + 8) + o
 
-        # inlined assets
-        if len(inlined) > 0:
-            for i in inlined:
-                o = addidx(si_s, stridx[i[0]]) + i[1]
-                buf = buf + b'ASET' + pack("<I", len(o) + 8) + o
+            # labels
+            if len(labels) > 0:
+                l = -1
+                o = b''
+                for f in labels:
+                    o = o + b''
+                buf = buf + b'LBLS' + pack("<I", len(o) + 8) + o
 
-        # extra chunks
-        if len(extras) > 0:
-            for e in extras:
-                buf = buf + e[0][0:3] + pack("<I", len(e[1]) + 8) + e[1]
+            # actions (animations)
+            if len(actions) > 0:
+                for a in actions:
+                    if len(a[2]) < 1:
+                        continue
+                    o = addidx(si_s, stridx[a[0]]) + pack("<H", len(a[2])) + pack("<I", a[1])
+                    for f in a[2]:
+                        o = o + pack("<I", f[0]) + addidx(fc_s, len(f[1]))
+                        for t in f[1]:
+                            o = o + addidx(bi_s, t[0]) + addidx(vi_s, t[1]) + addidx(vi_s, t[2])
+                    buf = buf + b'ACTN' + pack("<I", len(o) + 8) + o
 
-        # End chunk
-        buf = buf + b'OMD3';
-        if use_strmcompress:
-            import zlib
-            buf = zlib.compress(buf, 9)
+            # inlined assets
+            if len(inlined) > 0:
+                for i in inlined:
+                    o = addidx(si_s, stridx[i[0]]) + i[1]
+                    buf = buf + b'ASET' + pack("<I", len(o) + 8) + o
 
-        # add file header and write out file
-        f = open(filepath, 'wb')
-        s = len(buf) + 8
-        f.write(b'3DMO' + pack("<L", s) + buf)
-        f.close()
+            # extra chunks
+            if len(extras) > 0:
+                for e in extras:
+                    buf = buf + e[0][0:3] + pack("<I", len(e[1]) + 8) + e[1]
+
+            # End chunk
+            buf = buf + b'OMD3';
+            if use_strmcompress:
+                import zlib
+                buf = zlib.compress(buf, 9)
+
+            # add file header and write out file
+            f = open(filepath, 'wb')
+            s = len(buf) + 8
+            f.write(b'3DMO' + pack("<L", s) + buf)
+            f.close()
 
         progress.leave_substeps("Finished!")
 
@@ -1338,10 +1498,9 @@ class ImportM3D(bpy.types.Operator, ImportHelper):
 
     filename_ext = ".m3d"
     filter_glob: StringProperty(
-            default="*.m3d;*.a3d",
+            default="*.m3d;*.a3d;*.a3d.gz",
             options={'HIDDEN'},
             )
-
 
     def execute(self, context):
         return read_m3d(context, self.filepath, self.report)
@@ -1383,7 +1542,7 @@ class ExportM3D(bpy.types.Operator, ExportHelper):
             )
     use_scale: FloatProperty(
             name="Scale (meter)",
-            description="Specify model space 1.0 in SI meters",
+            description="Specify model space 1.0 in SI meters (use 0.0 to calculate)",
             min=0.0, max=1000.0,
             default=1.0,
             )
@@ -1471,7 +1630,11 @@ class ExportM3D(bpy.types.Operator, ExportHelper):
             description="Use lossless deflate on binary data. Unless you're writing your own M3D parser, keep it checked",
             default=True,
             )
-
+    use_ascii: BoolProperty(
+            name="Use ASCII variant",
+            description="Use plain text variant of Model 3D for output",
+            default=False,
+            )
 
     def execute(self, context):
         # Exit edit mode before exporting, so current object states are exported properly.
@@ -1487,7 +1650,7 @@ def menu_func_export(self, context):
 
 
 def menu_func_import(self, context):
-    self.layout.operator(ImportM3D.bl_idname, text="Model 3D (.m3d)")
+    self.layout.operator(ImportM3D.bl_idname, text="Model 3D (.m3d/.a3d)")
 
 
 def register():

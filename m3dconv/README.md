@@ -6,7 +6,15 @@ A small command line tool to convert [Model 3D](https://gitlab.com/bztsrc/model3
 Main purpose: [assimp](http://assimp.org) requires external linkage, and using it is a tricky thing to do, which can get messy
 pretty quickly if you need skeletal information too. It requires lots of memory, and it is slow (you have to match nodes by
 comparing strings). With this tool you can incorporate all of that complexity and overhead into your build environment, and in
-your application you deal with a simple, truly uniform 3D model structure that has a more effective index only representation.
+your application you can relax and deal with just a simple, truly uniform 3D model structure that has a more effective index only
+representation.
+
+------------------------------------------------------------------------------------------------------------------------
+
+**NOTE:** you don't need the patch in `../assimp`, this tool only uses the Assimp library to read in some formats other
+than Model 3D. The **m3dconv** tool works with an *unpatched* stock assimp library (shipped by your distro) perfectly!
+
+------------------------------------------------------------------------------------------------------------------------
 
 ```
 Model 3D Converter by bzt Copyright (C) 2019 MIT license

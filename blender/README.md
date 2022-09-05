@@ -22,6 +22,9 @@ bone hierarchy (armature), skin (bone weights per vertex), inlined assets, actio
 
 ### Tips and Tricks
 
+For the best material results, use PricipledBSDF surface. (There's a workaround to fetch the diffuse texture from others and
+those are converted to this, but the blender API isn't perfect in converting material surfaces at least to say.)
+
 Create exatly one Armature. Bones that are right beneath the Armature are stored with model-space coordinates. Bones under other
 bones however are stored with relative positions to their parent, allowing a much compact export output. So you should create only
 one root bone node under the Armature (eg.: "spine"), and create the entire skeleton structure under that single root bone node.
