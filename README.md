@@ -26,7 +26,8 @@ and model designer's minds, consistently parsed by all software while being easy
 ### Features
 
  - the format is freely usable, MIT licensed (unlike .PBX, .MAX or .C4D)
- - stores exactly one model with all its aspects, but nothing else (unlike .FBX, .X3D, .BLEND)
+ - also has an [ASCII](https://gitlab.com/bztsrc/model3d/blob/master/docs/a3d_format.md) representation for exchange and easy debugging (unlike .BLEND or .B3D, similar to .OBJ but with skeletal animation support)
+ - stores exactly one model with all its aspects, but nothing else (unlike .FBX, .X3D, .BLEND; just like .PLY)
  - has the biggest information density of all the formats (a cube can be stored in as little as 119 bytes)
  - can store huge number of vertices in magnitude of billions (unlike .3DS)
  - can store color maps as well as texture maps and materials
@@ -42,7 +43,6 @@ and model designer's minds, consistently parsed by all software while being easy
  - expandable in nature, additional information can be easily added if needed without breaking compatibility with other applications
  - flexible data types (similar to .PLY, but much simpler, coordinate precision from 8 bits to 64 bits (*int8_t* to *double*))
  - compact file size, damn easy to interpret without third-party libraries** (~80 SLoC see below, unlike .FBX, .X3D, .glTF or .X)
- - also has an [ASCII](https://gitlab.com/bztsrc/model3d/blob/master/docs/a3d_format.md) representation for easy debugging (unlike .BLEND or .B3D, similar to .OBJ)
  - the SDK follows the K.I.S.S. principle, MIT licensed just as the format itself, easy to integrate into any project
 
 (* - you provide a script interpreter callback for the SDK, so you can [use any scripting language](https://gitlab.com/bztsrc/model3d/blob/master/docs/procedural.md) you like, eg. Lua, Python, whatever)
@@ -52,15 +52,14 @@ need any third-party libraries to use the SDK, like JSON or XML libraries, libpn
 
 ## Implementations
 
- - [assimp](https://gitlab.com/bztsrc/model3d/tree/master/assimp) - extension for Open Asset Import Library (used by Godot, Unity, Urho3D and many others, even Unreal can use it)
- - [blender](https://gitlab.com/bztsrc/model3d/tree/master/blender) - an .M3D export (and eventually import) plugin for Blender written in Python
- - [webgl-js](https://gitlab.com/bztsrc/model3d/tree/master/webgl-js) - an .M3D image polyfill written in vanilla Javascript with WebGL
- - [goxel2](https://gitlab.com/bztsrc/model3d/tree/master/goxel) - an .M3D import / export plugin for the Goxel2 voxel image editor, written in C
  - [m3d.h](https://gitlab.com/bztsrc/model3d/blob/master/m3d.h) - a standalone, single header ANSI C/C++ M3D SDK for the format (see the [API](https://gitlab.com/bztsrc/model3d/blob/master/docs/API.md) reference and the [manual](https://gitlab.com/bztsrc/model3d/blob/master/docs/usage.md))
+ - [webgl-js](https://gitlab.com/bztsrc/model3d/tree/master/webgl-js) - an .M3D image polyfill written in vanilla Javascript with WebGL
+ - [blender](https://gitlab.com/bztsrc/model3d/tree/master/blender) - an .M3D export (and eventually import) plugin for Blender written in Python
+ - [goxel](https://gitlab.com/bztsrc/model3d/tree/master/goxel) - an .M3D import / export plugin for the Goxel voxel image editor, written in C
 
 ### Utilities
 
- - [m3dconv](https://gitlab.com/bztsrc/model3d/tree/master/m3dconv) - a small command line utility to convert common assimp supported formats into .M3D format and to create material libraries
+ - [m3dconv](https://gitlab.com/bztsrc/model3d/tree/master/m3dconv) - a small command line utility to convert common model formats into .M3D format and to create material libraries
  - [m3dview](https://gitlab.com/bztsrc/model3d/tree/master/m3dview) - an easily portable, simple .M3D file viewer also an example how to convert in-memory model into streaming VBO and EBO lists
  - [tests](https://gitlab.com/bztsrc/model3d/tree/master/tests) - test cases and API usage examples (sample models in the [models](https://gitlab.com/bztsrc/model3d/tree/master/models) directory)
 
@@ -124,7 +123,7 @@ if(!memcmp(data, "3DMO", 4)) {                                          /* check
     unsigned char *ptr = !memcmp(data + 8, "HEAD", 4) ? data + 8 :      /* get a pointer to the first uncompressed chunk */
         stbi_zlib_decode_malloc_guesssize_headerflag((const char*)data + 8, len, 16384, &len, 1);
 #else
-    unsigned char *ptr = data + 8;                                      /* get a pointer to the first chunk, the model header */
+    unsigned char *ptr = data + 8;                                      /* get a pointer to the first chunk */
 #endif
 
     unsigned char *end = ptr + len;                                     /* get buffer end pointer (for safety) */

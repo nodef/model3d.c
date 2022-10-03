@@ -170,8 +170,8 @@ Examples
 
 For simplicity, examples are given in [A3D](https://gitlab.com/bztsrc/model3d/blob/master/docs/a3d_format.md), which is an
 identical representation of the in-memory format. For clearity, these are the same examples as in the
-[OBJ specification](http://www.cs.utah.edu/~boulos/cs3505/obj_spec.pdf). Variadic arguments in A3D may be confusing at first,
-you have to explicitly tell the number of arguments, that's because of the identical mapping with in-memory and binary formats.
+[OBJ specification](obj_spec.md). Variadic arguments in A3D may be confusing at first, you have to explicitly tell the number
+of arguments, that's because of the identical mapping with in-memory and binary formats.
 
 #### Bezier Curve Example
 

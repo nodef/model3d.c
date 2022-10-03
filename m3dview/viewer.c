@@ -183,6 +183,7 @@ void load(int argc, char **argv)
     /* set up vbo array */
     vbo = (vbo_t*)malloc(numvbo * sizeof(vbo_t));
     if(!vbo) error("unable to allocate memory");
+    memset(vbo, 0, numvbo * sizeof(vbo_t));
     for(i = k = l = 0, last = -2U; i < model->numface; i++) {
         /* if we change material, record it in vboidx and set diffuse color in vbo.color */
         if(last != model->face[i].materialid) {
@@ -216,6 +217,7 @@ void load(int argc, char **argv)
                 & 0xFFFEFEFE
 #endif
                 ;
+            if(!vbo[k].color) vbo[k].color = default_color;
             vbo[k].vertexid = model->face[i].vertex[j];
             vbo[k].normalid = model->face[i].normal[j];
         }
@@ -724,6 +726,8 @@ void display(unsigned int msec)
             glRasterPos2f(0.0, (float)(FONT_HEIGHT*3));
             glPrint(tmp);
         }
+        glRasterPos2f(0.0, (float)(screenh - 2));
+        glPrint("[M]: toggle mesh, [S]: toggle skeleton, [PgUp]/[PgDn]: change action");
         glPopClientAttrib();
     }
 }

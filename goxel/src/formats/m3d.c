@@ -1,36 +1,36 @@
-/* Goxel2 - 3D Voxel Art Editor
+/* Goxel 3D voxels editor
  *
- * This is free and unencumbered software released into the public domain.
+ * copyright (c) 2022 bzt <bztsrc@gitlab>
+ * copyright (c) 2019 Guillaume Chereau <guillaume@noctua-software.com>
  *
- * Anyone is free to copy, modify, publish, use, compile, sell, or
- * distribute this software, either in source code form or as a compiled
- * binary, for any purpose, commercial or non-commercial, and by any means.
- *
- * In jurisdictions that recognize copyright laws, the author or authors
- * of this software dedicate any and all copyright interest in the
- * software to the public domain. We make this dedication for the benefit
- * of the public at large and to the detriment of our heirs and
- * successors. We intend this dedication to be an overt act of
- * relinquishment in perpetuity of all present and future rights to this
- * software under copyright law.
- *
- * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
- * EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
- * MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
- * IN NO EVENT SHALL THE AUTHORS BE LIABLE FOR ANY CLAIM, DAMAGES OR
- * OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,
- * ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
- * OTHER DEALINGS IN THE SOFTWARE.
- *
- * For more information, please refer to <http://unlicense.org/>
-*/
+ * Goxel is free software: you can redistribute it and/or modify it under the
+ * terms of the GNU General Public License as published by the Free Software
+ * Foundation, either version 3 of the License, or (at your option) any later
+ * version.
+
+ * Goxel is distributed in the hope that it will be useful, but WITHOUT ANY
+ * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+ * FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more
+ * details.
+
+ * You should have received a copy of the GNU General Public License along with
+ * goxel.  If not, see <http://www.gnu.org/licenses/>.
+ */
 
 /*
  * Model 3D .m3d format support.
  *
  * Model 3D is an application and engine netural 3D model format capable of
  * storing voxel images, see https://bztsrc.gitlab.io/model3d
+ *
+ * If the M3D_SAVE_GOXSPEC define is set, then this format is in feature parity
+ * with the .gox format, all the things stored by that format are saved and
+ * loaded back using this format too, just much more efficiently.
 */
+
+#define M3D_SAVE_PREVIEW 0   /* save preview chunk */
+#define M3D_SAVE_GOXSPEC 0   /* save goxel specific private chunks */
+#define M3D_DEBUGCHUNKS  0   /* set this to 1 to avoid compression */
 
 /**
  * goxel specific private chunks
@@ -78,8 +78,6 @@
  * 84 +p+b     s - 4        shape name
  * 84 +p+b+s       4        shape color (always RGBA, no cmap)
  */
-#define M3D_SAVE_PREVIEW 0
-#define M3D_DEBUGCHUNKS  0   /* set this to 1 to avoid compression */
 
 #include "goxel.h"
 #include "file_format.h"
@@ -164,7 +162,7 @@ enum {
 
 /*** m3d reader ***/
 
-int import_as_m3d(image_t *image, const char *path)
+static int import_as_m3d(image_t *image, const char *path)
 {
     FILE *file;
     layer_t *layer, *layer_tmp;
@@ -647,7 +645,7 @@ void m3d_freestr(m3d_strtable_t *tbl)
 #define WRITE(type, v, file) \
     ({ type v_ = v; fwrite(&v_, sizeof(v_), 1, file);})
 
-int export_as_m3d(const image_t *img, const char *path)
+static int export_as_m3d(const image_t *img, const char *path)
 {
     FILE *out;
     uint8_t *data = NULL, *comp = NULL, *chunk;
@@ -655,7 +653,9 @@ int export_as_m3d(const image_t *img, const char *path)
     uint32_t *intp;
     uint64_t *palette = NULL; /* lower 32 bits: RGBA, upper 32 bit: material index */
     uint64_t n;
+#if M3D_SAVE_GOXSPEC
     camera_t *camera;
+#endif
     layer_t *layer;
     material_t *material;
     mesh_iterator_t iter;
@@ -684,10 +684,12 @@ int export_as_m3d(const image_t *img, const char *path)
     m3d_addstr(&str, "");   // license
     m3d_addstr(&str, "");   // author
     m3d_addstr(&str, "");   // comment
+#if M3D_SAVE_GOXSPEC
     DL_FOREACH(img->cameras, camera) {
         m3d_addstr(&str, camera->name);
         camnum++;
     }
+#endif
     DL_FOREACH(img->materials, material) {
         m3d_addstr(&str, material->name);
         matnum++;
@@ -768,6 +770,7 @@ memerr:             m3d_freestr(&str);
     if(str.data)
         memcpy(data + 16, str.data, str.len);
 
+#if M3D_SAVE_GOXSPEC
     // goxel specific meta chunk
     memcpy(chunk, "gxel", 4);   // chunk magic
     i = GXELSIZ;
@@ -800,6 +803,7 @@ memerr:             m3d_freestr(&str);
         memcpy(chunk + 18, &camera->mat, 64);
         chunk += GXCMSIZ;
     }
+#endif
 
     // materials
     DL_FOREACH(img->materials, material) {
@@ -921,6 +925,7 @@ memerr:             m3d_freestr(&str);
             intp[1] = ptr + o - chunk;  // chunk size
             size += intp[1];
             chunk = data + size;
+#if M3D_SAVE_GOXSPEC
             intp = (uint32_t*)(chunk);
             // add goxel specific layer meta chunk right after VOXD chunk
             memcpy(chunk, "gxlr", 4);   // chunk magic
@@ -956,6 +961,7 @@ memerr:             m3d_freestr(&str);
             intp[1] = ptr - chunk;  // chunk size
             size += intp[1];
             chunk = ptr;
+#endif
         }
     }
     free(palette);
@@ -1004,72 +1010,9 @@ memerr:             m3d_freestr(&str);
     return 0;
 }
 
-static void _save_model_wrapper(void) {
-    const char *path = goxel.image->path;
-    if (!path) path = sys_get_save_path("m3d\0*.m3d\0", "untitled.m3d");
-    if (!path) return;
-    if (path != goxel.image->path) {
-        free(goxel.image->path);
-        goxel.image->path = strdup(path);
-    }
-
-    export_as_m3d(goxel.image, goxel.image->path);
-    goxel.image->saved_key = image_get_key(goxel.image);
-    sys_on_saved(path);
-}
-
-static void _new_model_wrapper(void) {
-    goxel_reset();
-}
-
-static void _save_model_as_wrapper(void)
-{
-    const char *path;
-    path = sys_get_save_path("m3d\0*.m3d\0", "untitled.m3d");
-    if (!path) return;
-    if (path != goxel.image->path) {
-        free(goxel.image->path);
-        goxel.image->path = strdup(path);
-    }
-    export_as_m3d(goxel.image, goxel.image->path);
-    goxel.image->saved_key = image_get_key(goxel.image);
-    sys_on_saved(path);
-}
-
-static void _open_model_wrapper(void)
-{
-    const char *path;
-    path = noc_file_dialog_open(NOC_FILE_DIALOG_OPEN, "m3d\0*.m3d\0", NULL, NULL);
-    if (!path) return;
-    image_delete(goxel.image);
-    goxel.image = image_new();
-    import_as_m3d(goxel.image, path);
-
-    if (goxel.image->path != NULL)
-        free(goxel.image->path);
-
-    goxel.image->path = strdup(path);
-}
-
-ACTION_REGISTER(open,
-    .help = "Open an image",
-    .cfunc = _open_model_wrapper,
-    .default_shortcut = "Ctrl O",
-)
-
-ACTION_REGISTER(save_as,
-    .help = "Save the image as",
-    .cfunc = _save_model_as_wrapper,
-)
-
-ACTION_REGISTER(save,
-    .help = "Save the image",
-    .cfunc = _save_model_wrapper,
-    .default_shortcut = "Ctrl S"
-)
-
-ACTION_REGISTER(reset,
-    .help = "New",
-    .cfunc = _new_model_wrapper,
-    .default_shortcut = "Ctrl N"
+FILE_FORMAT_REGISTER(gltf,
+    .name = "Model3D",
+    .ext = "Model3D\0*.m3d\0",
+    .import_func = import_as_m3d,
+    .export_func = export_as_m3d,
 )
