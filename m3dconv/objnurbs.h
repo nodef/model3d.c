@@ -28,8 +28,6 @@
  *
  */
 
-unsigned char *readfile(char *fn, unsigned int *size);
-
 typedef struct {
     int type;
     unsigned int num;
@@ -207,7 +205,7 @@ m3d_t *obj_load(char *data, char *fn)
         if(*data == '#') { data = _m3d_findnl(data); continue; }
 
         /* annotation label, not in the spec, but I needed it. This is the only statement I've added
-         * "a (vertexid) (utf-8 string)"
+         * "a (vertexid) (utf-8 string without control characters)"
          */
         if(data[0] == 'a' && data[1] == ' ') {
             data = _m3d_findarg(data + 1);

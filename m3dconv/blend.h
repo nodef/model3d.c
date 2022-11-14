@@ -56,5 +56,6 @@ m3d_t *blend_load(unsigned char *data, unsigned int size)
     ptrsize = data[7] == '-' ? 8 : 4;
     endian = data[9] == 'v' ? 0 : 1;
 
+    (void)ptrsize; (void)endian; (void)size;
     return m3d;
 }

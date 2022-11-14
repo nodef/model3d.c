@@ -25,7 +25,7 @@
 #
 
 CFLAGS = -I ../ -ansi -pedantic -Wall -Wextra
-LIBS = -lassimp
+LIBS = -lm -lassimp
 
 ifneq ($(PROFILING),)
 CFLAGS += -g -DPROFILING
@@ -35,14 +35,20 @@ CFLAGS += -DEXPINLINE
 LIBS += -lpng -limagequant
 endif
 
-SRCS = $(wildcard *.c)
-BINS = $(SRCS:.c=)
+OBJS = ufbx.o m3dconv.o
 
-all: $(BINS)
+all: m3dconv
 
-%: %.c dump.h assimp.h step.h objnurbs.h blend.h voxel.h ../m3d.h
-	$(CC) $(CFLAGS) $< -o $@ $(LIBS)
+ufbx.o: ufbx.h ufbx.c
+	$(CC) -c ufbx.c
+
+m3dconv.o: m3dconv.c dump.h assimp.h step.h objnurbs.h blend.h voxel.h ms3d.h fbx.h ../m3d.h
+	$(CC) $(CFLAGS) -c m3dconv.c
+
+m3dconv: $(OBJS)
+	$(CC) $(OBJS) -o m3dconv $(LIBS)
+	@rm $(OBJS) 2>/dev/null || true
 
 clean:
-	rm $(BINS) 2>/dev/null || true
+	rm m3dconv *.o 2>/dev/null || true
 

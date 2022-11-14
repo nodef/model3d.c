@@ -3,21 +3,21 @@ Model 3D Converter
 
 A small command line tool to convert [Model 3D](https://gitlab.com/bztsrc/model3d/blob/master/docs/m3d_format.md) files.
 
-Main purpose: [assimp](http://assimp.org) requires external linkage, and using it is a tricky thing to do, which can get messy
-pretty quickly if you need skeletal information too. It requires lots of memory, and it is slow (you have to match nodes by
-comparing strings). With this tool you can incorporate all of that complexity and overhead into your build environment, and in
-your application you can relax and deal with just a simple, truly uniform 3D model structure that has a more effective index only
-representation.
+------------------------------------------------------------------------------------------------------------------------
+
+**NOTE:** you don't need the patch in `../assimp`, this tool only uses the assimp library to read in formats which aren't
+supported natively. The **m3dconv** tool works with an *unpatched* stock assimp library (shipped by your distro) perfectly!
 
 ------------------------------------------------------------------------------------------------------------------------
 
-**NOTE:** you don't need the patch in `../assimp`, this tool only uses the Assimp library to read in some formats other
-than Model 3D. The **m3dconv** tool works with an *unpatched* stock assimp library (shipped by your distro) perfectly!
-
-------------------------------------------------------------------------------------------------------------------------
+Main purpose: many format libraries as well as [assimp](http://assimp.org) requires external linkage, and using them is a tricky
+thing to do, which can get messy pretty quickly if you need skeletal information too. It requires lots of memory, and it is slow
+(you have to match nodes by comparing strings). With this tool you can incorporate all of that complexity and overhead into your
+build environment, and in your application you can relax and deal with just a simple, truly uniform 3D model structure that has
+a more effective index only representation.
 
 ```
-Model 3D Converter by bzt Copyright (C) 2019 MIT license
+Model 3D Converter by bzt Copyright (C) 2019-2022 MIT license
 
 ./m3dconv [-0|-1|-2|-3] [-u|-A] [-i|-e] [-t <n>] [-V <n>] [-F] [-x|-X] [-y|-Y]
     [-z|-Y] [-R] [-r] [-g|-G] [-w] [-C] [-N] [-U] [-M] [-f <delay>] [-s <size>]
@@ -76,17 +76,25 @@ Usage Examples
 
 ### Converting From Other Formats
 
-Any model format that [assimp](http://assimp.org) understands can be used.
+The following input formats are supported:
+
+ - Model 3D binary and ASCII (of course)
+ - Wavefront OBJ, simple plain text format for static models (additionally to meshes: negative indices, polylines, Bezier and B-spline curves, Bezier surfaces and NURBS too)
+ - Milkshape 3D, simple plain text format for skeletal animations (only one bone per vertex and only one animation per model, if you need more, consider Model 3D ASCII)
+ - Autodesk FBX, both binary and ASCII variant (work in progress, for more complex models and animations)
+ - BINVOX, MagicaVoxel, Qubicle, Minecraft Schematics; for importing voxel images
+ - Blender files (work in progress, but there's also a [Blender plugin](../blender) which is fully functional)
+ - for every other formats (or with the `-O` flag even for the built-in ones), the support is provided via [assimp](http://assimp.org).
+
+Output formats:
+
+ - Model 3D binary and ASCII
+
 ```
 ./m3dconv example.3ds example.m3d
 ```
 Supported features: vertices (with colors), indices, materials, textures, UV coordinates and normals, bones, skin, animations,
 inlined assets.
-
-Furthermore, Wavefront OBJ is supported via a native importer, which can interpret negative indices and imports polylines,
-Bezier and B-spline curves, Bezier surfaces and NURBS too from OBJ files.
-
-Voxel images (like BINVOX, Magicavoxel, Qubicle and Minecraft Schematic files) are also imported via a native importer.
 
 By default, the .m3d file will store coordinates with the smallest 8 bit precision. If that is not enough for you (model loses
 details, or becames "squarey"), then
@@ -96,7 +104,8 @@ details, or becames "squarey"), then
 saves model using a 65536 x 65536 x 65536 grid, and `-2` uses floating point numbers. The WusonBlitz0.m3d model in the
 [models](https://gitlab.com/bztsrc/model3d/tree/master/models) directory was saved using a 256 x 256 x 256 grid without loosing
 significant quality. The WusonBlitz1.m3d uses 65536 x 65536 x 65536 grid, and it is indistinguishable from the WusonBlitz2.m3d,
-which uses floating points, and therefore requires twice the storage space.
+which uses floating points. Without stream compression, each quality level requires approx. twice the storage space than the
+previous level.
 
 Regardless which quality level you choose, you'll always get floating point coordinates in the in-memory structure.
 
@@ -166,9 +175,9 @@ determine the duration of an animation, therefore they would be converted as one
 To corrigate, you can specify a frame delay multiplier, which affects the frame's timestamp. For example to tell that each frame
 should take 3 times longer,
 ```
-./m3dconv -f 3 notickpersec.b3d goodfps.m3d
+./m3dconv -f 40 notickpersec.b3d goodfps.m3d
 ```
-This will multiply the frame's millisec timestamp by 3, thus encoding 333 frames per second. To check the actions' durations
+This will multiply the frame's millisec timestamp by 40, thus encoding 25 frames per second. To check the actions' durations
 and each frame's timestamps, you can use the `-dd` flag to dump frames, see below.
 
 ### Creating a Model for Distribution
@@ -249,6 +258,7 @@ two additional libraries, `libpng` and `libimagequant`.
 - convert STEP geometry to M3D shape commands (step.h, step_geom)
 - shape triangulation (tri.h, tri_shapes)
 - voxel triangulation (tri.h, tri_voxels)
-- shape voxelization (voxel.h, voxilze_shapes)
+- shape voxelization (voxel.h, voxelize_shapes)
 - mesh voxelization (voxel.h, voxelize_face)
-- blender file format parser (blend.h)
+- blender file format parser (blend.h, blend_load)
+- materials and animations in FBX format parser (fbx.h, fbx_load)

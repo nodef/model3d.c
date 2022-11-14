@@ -224,20 +224,53 @@ static m3dv_t *_assimp_addspace(m3dv_t *vrtx, uint32_t *numvrtx, struct aiMatrix
     return vrtx;
 }
 
-/* include M3D dump */
-#include "dump.h"
-/* include triangulation routines */
-#include "tri.h"
-/* include assimp related code */
-#include "assimp.h"
-/* include ISO-10303 related code */
-#include "step.h"
-/* include OBJ with NURBS related code */
-#include "objnurbs.h"
-/* include Blender related code */
-#include "blend.h"
-/* Voxel image format importers */
-#include "voxel.h"
+/*** other useful helpers ***/
+
+/**
+ * Convert euler radians into a quaternion
+ */
+void _m3d_euler_to_quat(M3D_FLOAT x, M3D_FLOAT y, M3D_FLOAT z, m3dv_t *q)
+{
+    M3D_FLOAT sr = (M3D_FLOAT)sin(x*0.5), cr = (M3D_FLOAT)cos(x*0.5);
+    M3D_FLOAT sp = (M3D_FLOAT)sin(y*0.5), cp = (M3D_FLOAT)cos(y*0.5);
+    M3D_FLOAT sy = (M3D_FLOAT)sin(z*0.5), cy = (M3D_FLOAT)cos(z*0.5);
+
+    q->x = sr * cp * cy - cr * sp * sy;
+    q->y = cr * sp * cy + sr * cp * sy;
+    q->z = cr * cp * sy - sr * sp * cy;
+    q->w = cr * cp * cy + sr * sp * sy;
+}
+
+/**
+ * Add to animation frame
+ */
+void _m3d_addframe(m3da_t *action, uint32_t t, unsigned int bone, unsigned int pos, unsigned int ori)
+{
+    unsigned int i, j;
+
+    if(t > action->durationmsec) action->durationmsec = t;
+
+    /* find frame in action */
+    for(i = 0; i < action->numframe && action->frame[i].msec < t; i++);
+    if(i >= action->numframe || action->frame[i].msec > t) {
+        action->frame = (m3dfr_t*)realloc(action->frame, (++action->numframe) * sizeof(m3dfr_t));
+        if(!action->frame) { fprintf(stderr, "m3dconv: unable to allocate memory\n"); exit(1); }
+        if(action->numframe - 1 > i)
+            memmove(&action->frame[i + 1], &action->frame[i], (action->numframe - i - 1) * sizeof(m3dfr_t));
+        memset(&action->frame[i], 0, sizeof(m3dfr_t));
+        action->frame[i].msec = t;
+    }
+
+    /* find transformation for the bone in that frame */
+    for(j = 0; j < action->frame[i].numtransform && action->frame[i].transform[j].boneid != bone; j++);
+    if(j >= action->frame[i].numtransform) {
+        action->frame[i].transform = (m3dtr_t*)realloc(action->frame[i].transform, (++action->frame[i].numtransform) * sizeof(m3dtr_t));
+        if(!action->frame[i].transform) { fprintf(stderr, "m3dconv: unable to allocate memory\n"); exit(1); }
+        action->frame[i].transform[j].boneid = bone;
+    }
+    action->frame[i].transform[j].pos = pos;
+    action->frame[i].transform[j].ori = ori;
+}
 
 /**
  * External asset reader for the readfile callback. Also used to load the model itself
@@ -293,6 +326,25 @@ unsigned char *readfile(char *fn, unsigned int *size)
     return ret;
 }
 
+/* include M3D dump */
+#include "dump.h"
+/* include triangulation routines */
+#include "tri.h"
+/* include assimp related code */
+#include "assimp.h"
+/* include ISO-10303 related code */
+#include "step.h"
+/* include OBJ with NURBS related code */
+#include "objnurbs.h"
+/* include Blender related code */
+#include "blend.h"
+/* Voxel image format importers */
+#include "voxel.h"
+/* include MilkShape 3D related code */
+#include "ms3d.h"
+/* include FBX related code */
+#include "fbx.h"
+
 /**
  * Parse materials from a model, collect them in global variables and remove them from the file
  */
@@ -339,7 +391,8 @@ void parse_material(char *fn)
                 m3d->numtexture = 0;
                 m3d->texture = NULL;
                 out = m3d_save(m3d, m3d->vc_s == 1? 0 : (m3d->vc_s == 2 ? 1 : (m3d->vc_s == 8 ? 3 : 2)),
-                    (m3d->flags & M3D_FLG_FREERAW ? 0 : M3D_EXP_NOZLIB) | (m3d->inlined ? M3D_EXP_INLINE : 0), &size);
+                    (m3d->flags & M3D_FLG_FREERAW ? 0 : M3D_EXP_NOZLIB) | (m3d->inlined ? M3D_EXP_INLINE : 0) |
+                    M3D_EXP_NOVRTMAX, &size);
                 if(out) {
                     f = fopen(fn, "wb");
                     if(f) {
@@ -507,7 +560,7 @@ void markvertices(m3d_t *m3d)
  */
 void usage()
 {
-    printf("Model 3D Converter by bzt Copyright (C) 2019 MIT license\n\n"
+    printf("Model 3D Converter by bzt Copyright (C) 2019-2022 MIT license\n\n"
            "./m3dconv [-0|-1|-2|-3] [-u|-A] [-i|-e] [-t <n>] [-V <n>] [-F] [-x|-X] [-y|-Y]\n"
            "    [-z|-Y] [-R] [-r] [-g|-G] [-w] [-C] [-N] [-U] [-M] [-f <delay>] [-s <size>]\n"
            "    [-n <name>] [-l <lic>] [-a <author>] [-c <comment>] [-v|-vv] <in> <out.m3d>\n"
@@ -702,13 +755,23 @@ int main(int argc, char **argv)
                     if(verbose > 1) printf("  Qubicle\n");
                     /* Qubicle QB file */
                     m3d = qb_load(data, orig);
+                } else if(!memcmp(data, "// MilkShape", 12)) {
+                    if(verbose > 1) printf("  MilkShape ASCII model\n");
+                    /* if it's a MilkShape 3D ASCII file */
+                    m3d = ms3d_ascii_load((char*)data);
+#if 0
+                } else if(!memcmp(data, "MS3D000000\004", 11) && !notourimp) {
+                    if(verbose > 1) printf("  MilkShape binary model\n");
+                    /* if it's a MilkShape 3D bin file */
+                    m3d = ms3d_bin_load(data, orig);
+#endif
                 } else if(!memcmp(data, "BLENDER", 7) && !notourimp) {
                     if(verbose > 1) printf("  Blender\n");
                     /* Blender file */
                     m3d = blend_load(data, orig);
                 } else {
-                    /* detect Wavefront OBJ */
-                    for(k = 0, i = 0; *data && k < 256; k++) {
+                    /* detect Wavefront OBJ and Autodesk FBX */
+                    for(k = 0, i = 0; *data && k < orig && k < 65536; k++) {
                         if( !memcmp(data + k, "mtllib", 6) ||
                             !memcmp(data + k, "usemtl", 6) ||
                             !memcmp(data + k, "cstype", 6) ||
@@ -717,13 +780,23 @@ int main(int argc, char **argv)
                             !memcmp(data + k, "vn ", 3)) {
                                 i = 1; break;
                             }
+                        if( !memcmp(data + k, "Kaydara FBX Binary", 18) ||
+                            !memcmp(data + k, "FBXVersion", 10)) {
+                                i = 2; break;
+                            }
                     }
-                    if(i && !notourimp) {
+                    if(i == 1 && !notourimp) {
                         /* use our OBJ loader because Assimp does not load curves and NURBS */
                         if(verbose > 1) printf("  Wavefront OBJ model\n");
                         m3d = obj_load((char*)data, infile);
+                    } else
+                    if(i == 2 && !notourimp) {
+                        /* use UFBX because Assimp is buggy as hell */
+                        if(verbose > 1) printf("  Autodesk FBX model\n");
+                        m3d = fbx_load(data, orig);
                     } else {
                         /* use Assimp for all the other formats */
+                        if(verbose > 1) printf("  Fallback to Assimp\n");
                         free(data);
                         data = NULL;
                         m3d = assimp_load(infile);
@@ -1044,7 +1117,7 @@ savem3d:            if(dump >= 99) {
                         out = m3d_save(m3d, quality, (zip ? 0 : M3D_EXP_NOZLIB) | (ascii ? M3D_EXP_ASCII : 0) |
                             (doinline ? M3D_EXP_INLINE : 0) | M3D_EXP_NORECALC | (flip ? M3D_EXP_FLIPTXTCRD : 0) |
                             (withoutnorm ? M3D_EXP_NONORMAL : 0 ) | (withoutuv ? M3D_EXP_NOTXTCRD : 0) |
-                            (domesh ? M3D_EXP_NOBONE | M3D_EXP_NOACTION : 0), &size);
+                            (domesh ? M3D_EXP_NOBONE | M3D_EXP_NOACTION : 0) | M3D_EXP_NOVRTMAX, &size);
                         if(verbose) {
                             ratio = size * 10000L / orig;
                             printf("Compression ratio %ld.%ld%%\n", ratio / 100, ratio % 100);

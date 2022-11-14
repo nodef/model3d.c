@@ -233,7 +233,7 @@ input[name="tab"], div[rel^="tab"] { display: none; }
           <div class="card">
             <h4 class="card-header">Integration</h4>
             <div class="card-body">
-              <small class="card-text">Extremely easy to integrate into any project. A <a href="https://blender.org" target="new">Blender</a> plugin is provided to export M3D models, which can be also loaded with the <a href="https://gitlab.com/bztsrc/model3d/tree/master/assimp/" target="new">Assimp</a> library.</small>
+              <small class="card-text">Extremely easy to integrate into any project and any workflow. A command line tool can convert from any format, and a <a href="https://blender.org" target="new">Blender</a> plugin is provided to export M3D models.</small>
             </div>
             <div class="card-footer">
               <a href="https://gitlab.com/bztsrc/model3d/tree/master/blender/" class="btn btn-primary" target="new">Find Out More!</a>
@@ -281,13 +281,17 @@ input[name="tab"], div[rel^="tab"] { display: none; }
         <div class="col-lg-12">
           <h2>Convert Anything into Model 3D</h2>
           <ul>
-            <li>The <a href="https://gitlab.com/bztsrc/model3d/tree/master/blender/" target="new">Blender Import/Export</a> plugin makes it possible to directly save models into Model 3D format.</li>
+            <li>The <a href="https://gitlab.com/bztsrc/model3d/tree/master/blender/" target="new">Blender plugin</a> makes it possible to directly save models into Model 3D format.</li>
+<!--
+            <li>A similar <a href="https://gitlab.com/bztsrc/model3d/tree/master/maya/" target="new">Maya plugin</a> exists for AutoDesk Maya.</li>
+            <li>As well as a <a href="https://gitlab.com/bztsrc/model3d/tree/master/lw3d/" target="new">LW3D plugin</a> for Lightwave 3D.</li>
+-->
             <li>With the <a href="https://gitlab.com/bztsrc/model3d/tree/master/m3dconv" target="new">m3dconv</a> command line tool you can convert almost any existing model into Model 3D easily:</li>
-            <li>Fully supports <a href="http://www.cs.utah.edu/~boulos/cs3505/obj_spec.pdf" target="new">Wavefront OBJ</a> (including negative indices, Bezier curves / surfaces, B-spline and NURBS), and a <a href="https://webstore.ansi.org/Standards/ISO/ISO10303212016" target="new">STEP</a> (ISO-10303-21-4 / ISO-10303-24-2) file importer is on the way.</li>
+            <li>Fully supports <a href="https://gitlab.com/bztsrc/model3d/blob/master/docs/obj_spec.md" target="new">Wavefront OBJ</a> (including negative indices, Bezier curves / surfaces, B-spline and NURBS), and a <a href="https://webstore.ansi.org/Standards/ISO/ISO10303212016" target="new">STEP</a> (ISO-10303-21-4 / ISO-10303-24-2) file importer is on the way.</li>
+            <li>Simple text files with skeletal animations using <a href="https://gitlab.com/bztsrc/model3d/blob/master/docs/ms3d.md" target="new">Milkshape 3D</a> (this is a very simple format, similar to OBJ, widely supported and damn easy to create programatically).</li>
             <li>Voxel images, like <a href="http://www.patrickmin.com/binvox/binvox.html" target="new">BINVOX</a> files, <a href="https://minecraft.gamepedia.com/Schematic_file_format" target="new">Minecraft Schematic</a> files, <a href="https://github.com/ephtracy/voxel-model/blob/master/MagicaVoxel-file-format-vox.txt" target="new">Magicavoxel VOX</a> files and <a href="https://getqubicle.com/learn/article.php?id=22" target="new">Qubicle QB</a> files can be converted too efficiently.</li>
             <li>FBX support via the <a href="https://github.com/bqqbarbhg/ufbx" target="new">uFBX</a> library (included).</li>
-            <li>glTF/glB support via the <a href="https://github.com/jkuhlmann/cgltf" target="new">cglTF</a> single header library (included).</li>
-            <li>Other supported formats via <a href="http://assimp.org" target="new">Assimp</a> (not included): 3DS, 3DS MAX, X, ASE, BLEND, COLLADA (DAE), B3D, MS3D, MD5, MESH, STL, PLY and many many more...</li>
+            <li>Other supported formats via <a href="http://assimp.org" target="new">Assimp</a> (not included, dinamically linked): GLTF, GLB, 3DS, 3DS MAX, X, ASE, BLEND, COLLADA (DAE), B3D, MS3D, MD5, MESH, STL, PLY and many many more...</li>
           </ul>
         </div>
       </div>
@@ -296,8 +300,9 @@ input[name="tab"], div[rel^="tab"] { display: none; }
         <div class="col-lg-12">
           <h2>Projects using Model 3D</h2>
           <ul>
-            <li><a href="https://goxel2.github.io/" target="new">Goxel2</a> a very capable voxel editor has choosen M3D as its primary format (fork of Goxel).</li>
             <li><a href="https://www.raylib.com/" target="new">raylib</a> a multiplatform, simple and easy-to-use programming library to enjoy videogames programming.</li>
+            <li><a href="https://gitlab.com/bztsrc/mtsedit" target="new">mtsedit</a> a Minetest Schematic editor, which can import Model 3D voxel files.</li>
+            <li><a href="https://tirnanog.codeberg.page" target="new">TirNanoG</a> an Action and Adventure RPG creation suite, which can generate 2D sprite sheets from Model 3D files.</li>
           </ul>
           <small>(Open an <a href="https://gitlab.com/bztsrc/model3d/issues" target="new">issue</a> if you want your project to be listed here.)</small>
         </div>
