@@ -74,21 +74,21 @@ Model 3D Converter by bzt Copyright (C) 2019-2022 MIT license
 Usage Examples
 --------------
 
-### Converting From Other Formats
-
 The following input formats are supported:
 
- - Model 3D binary and ASCII (of course)
- - Wavefront OBJ, simple plain text format for static models (additionally to meshes: negative indices, polylines, Bezier and B-spline curves, Bezier surfaces and NURBS too)
- - Milkshape 3D, simple plain text format for skeletal animations (only one bone per vertex and only one animation per model, if you need more, consider Model 3D ASCII)
- - Autodesk FBX, both binary and ASCII variant (work in progress, for more complex models and animations)
- - BINVOX, MagicaVoxel, Qubicle, Minecraft Schematics; for importing voxel images
+ - Model 3D [binary](https://gitlab.com/bztsrc/model3d/blob/master/docs/m3d_format.md) and [ASCII](https://gitlab.com/bztsrc/model3d/blob/master/docs/a3d_format.md) (of course)
+ - [Wavefront OBJ](https://gitlab.com/bztsrc/model3d/blob/master/docs/obj_spec.md), simple plain text format for static models (additionally to meshes: negative indices, polylines, Bezier and B-spline curves, Bezier surfaces and NURBS too)
+ - [Milkshape 3D](https://gitlab.com/bztsrc/model3d/blob/master/docs/ms3d.md), simple plain text format for skeletal animations (only one bone per vertex and only one animation per model, if you need more, consider Model 3D ASCII)
+ - Autodesk [FBX](https://github.com/bqqbarbhg/ufbx), both binary and ASCII variant (work in progress, for more complex models and animations)
+ - [BINVOX](http://www.patrickmin.com/binvox/binvox.html), [MagicaVoxel](https://github.com/ephtracy/voxel-model/blob/master/MagicaVoxel-file-format-vox.txt), [Qubicle](https://getqubicle.com/qubicle/documentation/docs/file/qb), [Minecraft Schematics](https://minecraft.gamepedia.com/Schematic_file_format); for importing voxel images
  - Blender files (work in progress, but there's also a [Blender plugin](../blender) which is fully functional)
  - for every other formats (or with the `-O` flag even for the built-in ones), the support is provided via [assimp](http://assimp.org).
 
 Output formats:
 
  - Model 3D binary and ASCII
+
+### Converting From Other Formats
 
 ```
 ./m3dconv example.3ds example.m3d
