@@ -61,6 +61,7 @@ need any third-party libraries to use the SDK, like JSON or XML libraries, libpn
 
  - [m3dconv](https://gitlab.com/bztsrc/model3d/tree/master/m3dconv) - a small command line utility to convert common model formats into .M3D format and to create material libraries
  - [m3dview](https://gitlab.com/bztsrc/model3d/tree/master/m3dview) - an easily portable, simple .M3D file viewer also an example how to convert in-memory model into streaming VBO and EBO lists
+ - [validator](https://gitlab.com/bztsrc/model3d/tree/master/validator) - a web based [Model 3D file validator](https://bztsrc.gitlab.io/model3d/validator)
  - [tests](https://gitlab.com/bztsrc/model3d/tree/master/tests) - test cases and API usage examples (sample models in the [models](https://gitlab.com/bztsrc/model3d/tree/master/models) directory)
 
 ## Overview

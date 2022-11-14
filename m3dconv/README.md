@@ -238,6 +238,8 @@ also tell you how would a certain model be represented in-memory if it were load
 Note the difference between `-d` and `-D`: the former dumps the raw M3D file before it is parsed, while the latter dumps the
 in-memory format after it has been parsed.
 
+This functionality is also available as a web based [Model 3D file validator](https://bztsrc.gitlab.io/model3d/validator).
+
 ### Compilation
 
 If you want to compile `m3dconv` from source, that's easy, you have three options:

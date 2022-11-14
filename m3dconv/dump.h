@@ -151,7 +151,7 @@ int dump_file(unsigned char *data, unsigned int size, int dump)
                     out += strlen((char*)out) + 1;
                     while(out < chend) {
                         dumplog(si_s == 1 ? "    %02x. '%s'\n" : (si_s == 2 ? "    %04x. '%s'\n" : "    %08x. '%s'\n"),
-                        (uint32_t)((uint64_t)out - (uint64_t)data - 16), out);
+                        (uint32_t)((uintptr_t)out - (uintptr_t)data - 16), out);
                         out += strlen((char*)out) + 1;
                     }
                     if(out != chend) { dumperr(stderr, "ERROR: Bad string table size\n"); return 1; }
@@ -1026,25 +1026,25 @@ void dump_cstruct(m3d_t *model)
     }
     dumplog("m3d_t = {\n"
         "  raw:0x%lx, flags:0x%x, errcode:%d (fatal:%s),\n"
-        , (uint64_t)model->raw, model->flags, model->errcode, M3D_ERR_ISFATAL(model->errcode) ? "true" : "false");
+        , (uintptr_t)model->raw, model->flags, model->errcode, M3D_ERR_ISFATAL(model->errcode) ? "true" : "false");
     dumplog("  vc_s:%d, vi_s:%d, si_s:%d, ci_s:%d, ti_s:%d, bi_s:%d, nb_s:%d, sk_s:%d, fc_s:%d, hi_s:%d, fi_s:%d\n",
         model->vc_s, model->vi_s, model->si_s, model->ci_s, model->ti_s, model->bi_s,
         model->nb_s, model->sk_s, model->fc_s, model->hi_s, model->fi_s);
     dumplog("  name:\"%s\"\n  license:\"%s\"\n  author:\"%s\"\n  desc:\"%s\"\n  scale:%g\n",
         model->name, model->license, model->author, model->desc, model->scale);
     dumplog("  numcmap:%d, cmap:0x%lx,\n  numtmap:%d, tmap:0x%lx,\n  numtexture:%d, texture:0x%lx,\n  numbone:%d, bone:0x%lx,\n",
-        model->numcmap, (uint64_t)model->cmap, model->numtmap, (uint64_t)model->tmap,
-        model->numtexture, (uint64_t)model->texture, model->numbone, (uint64_t)model->bone);
+        model->numcmap, (uintptr_t)model->cmap, model->numtmap, (uintptr_t)model->tmap,
+        model->numtexture, (uintptr_t)model->texture, model->numbone, (uintptr_t)model->bone);
     dumplog("  numvertex:%d, vertex:0x%lx,\n  numskin:%d, skin:0x%lx,\n  nummaterial:%d, material:0x%lx,\n"
-        "  numface:%d, face:0x%lx,\n", model->numvertex, (uint64_t)model->vertex, model->numskin, (uint64_t)model->skin,
-        model->nummaterial, (uint64_t)model->material, model->numface, (uint64_t)model->face);
+        "  numface:%d, face:0x%lx,\n", model->numvertex, (uintptr_t)model->vertex, model->numskin, (uintptr_t)model->skin,
+        model->nummaterial, (uintptr_t)model->material, model->numface, (uintptr_t)model->face);
     dumplog("  numvoxtype:%d, voxtype:0x%lx,\n  numvoxel:%d, voxel:0x%lx,\n",
-        model->numvoxtype, (uint64_t)model->voxtype, model->numvoxel, (uint64_t)model->voxel);
+        model->numvoxtype, (uintptr_t)model->voxtype, model->numvoxel, (uintptr_t)model->voxel);
     dumplog("  numshape:%d, shape:0x%lx,\n  numlabel:%d, label:0x%lx,\n  numaction:%d, action:0x%lx,"
         "\n  numinlined:%d, inlined:0x%lx,\n  numextra:%d, extra:0x%lx,\n  preview.length:%d, preview.data:0x%lx\n",
-        model->numshape, (uint64_t)model->shape, model->numlabel, (uint64_t)model->label, model->numaction,
-        (uint64_t)model->action, model->numinlined, (uint64_t)model->inlined, model->numextra, (uint64_t)model->extra,
-        model->preview.length, (uint64_t)model->preview.data);
+        model->numshape, (uintptr_t)model->shape, model->numlabel, (uintptr_t)model->label, model->numaction,
+        (uintptr_t)model->action, model->numinlined, (uintptr_t)model->inlined, model->numextra, (uintptr_t)model->extra,
+        model->preview.length, (uintptr_t)model->preview.data);
     dumplog("}\n\n");
 
     if(model->preview.length && model->preview.data) {
@@ -1167,7 +1167,7 @@ void dump_cstruct(m3d_t *model)
         dumplog("m3d_t.texture[%d] = {", model->numtexture);
         for(i = 0; i < model->numtexture; i++)
             dumplog("%s\n  /* %d. */ { name:\"%s\", w:%d, h:%d, d:%lx }", i ? ", ":" ", i,
-                model->texture[i].name, model->texture[i].w, model->texture[i].h, (uint64_t)model->texture[i].d);
+                model->texture[i].name, model->texture[i].w, model->texture[i].h, (uintptr_t)model->texture[i].d);
         dumplog("\n}\n\n");
     }
 
