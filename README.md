@@ -263,7 +263,24 @@ shapes, like NURBS (that's an assimp limitation). The export is having the same 
 to static meshes only. It is recommended to use m3dconv instead (also incomplete, but at least tries to do its best and has some
 heuristics on assimp's data, which provides fair results).
 
-The [blender](https://gitlab.com/bztsrc/model3d/tree/master/blender) plugin needs more through testing.
+The [blender](https://gitlab.com/bztsrc/model3d/tree/master/blender) plugin needs importer functionality.
+
+### The unaligned access issue
+
+This has popped up multiple times now, so here's my brief answer: this isn't a bug, this is a feature :-) Not joking :-)
+
+Long answer: in a compact bit-chunk such as the compressed model file proper alignment obviously cannot be guaranteed, because
+padding with zeros would insanely increase the storage requirements. In order to avoid unaligned access, one could use countless
+multiple byte accesses, logical masking and shifting operations and a casting on the result, but that would kill the performance.
+Or one could copy the data parts (few bytes at a time) over and over again using memcpy into an aligned buffer, but that would
+also kill the performance.
+
+On the other hand, a single casted pointer de-reference like the ones I use, always compile into a *single Assembly instruction*
+on all architectures, which is as fast as it possibly can be. Long gone the days when the CPUs couldn't handle unaligned accesses,
+in all modern mainstream CPUs (x86, ARM, RISC-V, even in Java and WebAssembly VMs) this problem simply doesn't exists any more.
+
+So the decision I had to make with the M3D SDK was: keep UBSan happy but write crappy and increadibly slow code; or don't care
+about UBSan and take advantage of modern CPU features for increased performance. I've choosen the latter, sorry UBSan.
 
 That's all,
 
