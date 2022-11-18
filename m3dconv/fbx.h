@@ -25,6 +25,9 @@
  *
  * @brief simple 3D model to M3D converter Autodesk FBX importer
  * https://gitlab.com/bztsrc/model3d
+ * https://github.com/bqqbarbhg/ufbx
+ *
+ * Special thanks to bqqbarbhg for the help he provided in this!
  *
  */
 
@@ -48,12 +51,13 @@ typedef struct skin_vertex {
 /**
  * This comes mostly from ufbx/examples/viewer.c
  */
-static void read_mesh(m3d_t *m3d, ufbx_mesh *mesh)
+static void read_mesh(m3d_t *m3d, ufbx_mesh *mesh, ufbx_node *node)
 {
     size_t max_triangles = 0;
     size_t pi, ci, fi, vi;
     size_t num_tri_indices = mesh->max_face_triangles * 3;
     size_t num_parts = 0;
+    ufbx_matrix normal_to_world;
     ufbx_mesh_material *mesh_mat;
     size_t num_blend_shapes = 0;
     ufbx_blend_channel *blend_channels[MAX_BLEND_SHAPES];
@@ -66,9 +70,14 @@ static void read_mesh(m3d_t *m3d, ufbx_mesh *mesh)
     ufbx_vec3 pos, normal;
     ufbx_vec2 uv;
     ufbx_vec4 color;
+    ufbx_real length;
     size_t num_tris;
     M3D_INDEX mi;
     int i;
+
+    if(!m3d || !mesh || !node) return;
+
+    normal_to_world = ufbx_matrix_for_normals(&node->geometry_to_world);
 
     for (pi = 0; pi < mesh->materials.count; pi++) {
         mesh_mat = &mesh->materials.data[pi];
@@ -168,6 +177,7 @@ static void read_mesh(m3d_t *m3d, ufbx_mesh *mesh)
                 m3d->face[m3d->numface].materialid = mi;
                 for(i = 0; i < 3; i++) {
                     pos = ufbx_get_vertex_vec3(&mesh->vertex_position, tri_indices[3 * vi + i]);
+                    pos = ufbx_transform_position(&node->geometry_to_world, pos);
                     m3d->vertex[m3d->numvertex].x = pos.x;
                     m3d->vertex[m3d->numvertex].y = pos.y;
                     m3d->vertex[m3d->numvertex].z = pos.z;
@@ -181,7 +191,7 @@ static void read_mesh(m3d_t *m3d, ufbx_mesh *mesh)
                         skin_vertices[num_indices] = mesh_skin_vertices[mesh->vertex_indices.data[tri_indices[3 * vi + i]]];
                     }
 */
-                    m3d->vertex[m3d->numvertex].skinid = -1;
+                    m3d->vertex[m3d->numvertex].skinid = -1U;
                     if(mesh->vertex_color.exists) {
                         color = ufbx_get_vertex_vec4(&mesh->vertex_color, tri_indices[3 * vi + i]);
                         m3d->vertex[m3d->numvertex].color =
@@ -193,12 +203,14 @@ static void read_mesh(m3d_t *m3d, ufbx_mesh *mesh)
                     m3d->face[m3d->numface].vertex[i] = m3d->numvertex++;
                     if(mesh->vertex_normal.exists) {
                         normal = ufbx_get_vertex_vec3(&mesh->vertex_normal, tri_indices[3 * vi + i]);
-                        m3d->vertex[m3d->numvertex].x = normal.x;
-                        m3d->vertex[m3d->numvertex].y = normal.y;
-                        m3d->vertex[m3d->numvertex].z = normal.z;
+                        normal = ufbx_transform_direction(&normal_to_world, normal);
+                        length = sqrt(normal.x*normal.x + normal.y*normal.y + normal.z*normal.z);
+                        m3d->vertex[m3d->numvertex].x = normal.x / length;
+                        m3d->vertex[m3d->numvertex].y = normal.y / length;
+                        m3d->vertex[m3d->numvertex].z = normal.z / length;
                         m3d->vertex[m3d->numvertex].w = 1.0;
                         m3d->vertex[m3d->numvertex].type = VT_NORMAL;
-                        m3d->vertex[m3d->numvertex].skinid = -1;
+                        m3d->vertex[m3d->numvertex].skinid = -1U;
                         m3d->face[m3d->numface].normal[i] = m3d->numvertex++;
                     }
                     if(mesh->vertex_uv.exists) {
@@ -226,12 +238,11 @@ m3d_t *fbx_load(unsigned char *data, unsigned int size)
     ufbx_load_opts opts = { 0 };
     ufbx_error error = { 0 };
     ufbx_scene *scene = NULL;
-    size_t i;
+    size_t i, j;
 
     opts.load_external_files = true;
     opts.allow_null_material = true;
     opts.evaluate_skinning = true;
-    /* FIXME: this doesn't seem to work, figure out why ufbx disrespects target coordinate system */
     opts.target_axes.right = UFBX_COORDINATE_AXIS_POSITIVE_X;
     opts.target_axes.up = UFBX_COORDINATE_AXIS_POSITIVE_Y;
     opts.target_axes.front = UFBX_COORDINATE_AXIS_POSITIVE_Z;
@@ -266,8 +277,10 @@ m3d_t *fbx_load(unsigned char *data, unsigned int size)
     m3d->vertex[1].skinid = -2U;
     m3d->vertex[1].type = VT_QUATERN;
 
+    /* get the mesh */
     for(i = 0; i < scene->meshes.count; i++)
-        read_mesh(m3d, scene->meshes.data[i]);
+        for(j = 0; j < scene->meshes.data[i]->instances.count; j++)
+            read_mesh(m3d, scene->meshes.data[i], scene->meshes.data[i]->instances.data[j]);
 
     ufbx_free_scene(scene);
     return m3d;
