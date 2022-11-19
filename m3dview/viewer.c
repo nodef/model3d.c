@@ -53,6 +53,7 @@ float light_position[4] = { -1, 2, 2, 0 }, light_color[4] = { 0.8, 0.8, 0.8, 1 }
 unsigned int numtexture, texture[32];
 unsigned char checker_data[4*128*128];
 uint32_t default_color = 0xFF235580;
+void initmodel();
 
 #ifdef _MSC_VER
 #pragma pack(push)
@@ -84,6 +85,16 @@ vbo_t *vbo = NULL;
 unsigned int numvbo, numvboidx = 0, *vboidx = NULL;
 
 /**
+ * Load model from buffer
+ */
+void loadbuf(unsigned char *data)
+{
+    model = m3d_load(data, NULL, NULL, NULL);
+    if(!model) error("unable to parse model");
+    initmodel();
+}
+
+/**
  * File reader callback for the M3D SDK, also used to load the model
  */
 unsigned char *readfile(char *fn, unsigned int *size)
@@ -113,8 +124,6 @@ unsigned char *readfile(char *fn, unsigned int *size)
  */
 void load(int argc, char **argv)
 {
-    unsigned int i, j, k, l, last = -2U;
-    uint32_t diffuse_color = default_color;
     char *fn;
 #ifdef PROFILING
     struct timeval tv0, tv1, tvd;
@@ -160,8 +169,6 @@ void load(int argc, char **argv)
         strcat(wintitle, model->license);
         strcat(wintitle, ")");
     }
-    sprintf(infostr, "%d triangles, %d vertices (%d bit), scale %g, %d actions",
-        model->numface, model->numvertex, model->vc_s << 3, model->scale, model->numaction);
 #ifdef PROFILING
     gettimeofday(&tv0, NULL);
     tvd.tv_sec = tv0.tv_sec - tv1.tv_sec;
@@ -169,6 +176,23 @@ void load(int argc, char **argv)
     if(tvd.tv_usec < 0) { tvd.tv_sec--; tvd.tv_usec += 1000000L; }
     printf("Model parsed in %3ld.%06ld sec\n", tvd.tv_sec, tvd.tv_usec);
 #endif
+    /* initialize info string and vbo */
+    initmodel();
+}
+
+/**
+ * Initialize loaded model
+ */
+void initmodel()
+{
+    unsigned int i, j, k, l, last = -2U;
+    uint32_t diffuse_color = default_color;
+#ifdef PROFILING
+    struct timeval tv0, tv1, tvd;
+    gettimeofday(&tv0, NULL);
+#endif
+    sprintf(infostr, "%d triangles, %d vertices (%d bit), scale %g, %d actions",
+        model->numface, model->numvertex, model->vc_s << 3, model->scale, model->numaction);
 
     /* count how many times we switch material context */
     numvbo = model->numface * 3;
