@@ -255,7 +255,8 @@ conversion required for DirectX).
 
 ## Vertex Chunk
 
-This chunk stores the unique vertices. This is also a unique chunk.
+This chunk stores the unique vertices (which could be polygon point, bone position, normal vector, etc., everything that has four
+x, y, z, w components). This is also a unique chunk.
 
 | Type     | Description                  |
 |----------|------------------------------|
@@ -276,9 +277,13 @@ One vertex is encoded as:
 
 The size of the record depends on the data type, but it's the same for each vertex. The last two fields only exists if their
 type's corresponding flags in header are not 11 (meaning "not defined"). Quaternions are stored in this same list, however
-always with skinid of -2 (-1 means no skin). Without bones and skin, this list only contains vertices.
+always with skinid of -2 (-1 means no skin). Without bones and skin, this list only contains vertices, and no quaternions.
+Normal vectors, just like polygon and bone positions are stored in this chunk too, because this list is deduplicated, meaning
+the model can be much smaller. (Technically these are different kind of things, but since they all need 4 coordinates, it's
+space efficient to store them together in a unique list.)
 
-The x, y, z components are stored as +Y is up, +X is on the right and +Z is towards the viewer.
+The x, y, z components are stored as +Y is up, +X is on the right and +Z is towards the viewer. The w component is usually
+defaults to 1.0 if not defined otherwise.
 
 ## Skeleton
 
