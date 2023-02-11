@@ -230,6 +230,10 @@ is the most). This is a unique chunk, can occur only once in the model. It only 
 
 Colors must be sorted by HSV value, meaning lower indices point to darker, higher indices point to brighter colors.
 
+NOTE: How the colors are encoded depends on the bits in the header, but you don't have to worry about this. The M3D SDK always
+returns RGBA pixels for you, you don't need to know which color encoding was actually used in the file, hence you'll never need
+to parse this chunk and you'll never need to check for its existence.
+
 ## Texture Map
 
 If exists, it defines unique UV coordinates for the textures. This is a unique chunk.
