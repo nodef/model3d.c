@@ -589,7 +589,7 @@ void display(unsigned int msec)
 {
     m3db_t *animpose = NULL, *bones;
     unsigned int i, j;
-    float fov, *skel = NULL, s;
+    float fov, fov2, *skel = NULL, s;
     char tmp[64];
 
     /* handle model rotation */
@@ -618,7 +618,8 @@ void display(unsigned int msec)
     glMatrixMode(GL_PROJECTION);
     glLoadIdentity();
     fov = 0.221694 * (mindist/5);
-    glFrustum(-fov, fov, -fov, fov, mindist/5, maxdist*5);
+    fov2 = fov * (float)screenw / (float)screenh;
+    glFrustum(-fov2, fov2, -fov, fov, mindist/5, maxdist*5);
     glMatrixMode(GL_MODELVIEW);
     glLoadIdentity();
     glEnable(GL_DEPTH_TEST);
