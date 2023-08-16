@@ -344,6 +344,8 @@ unsigned char *readfile(char *fn, unsigned int *size)
 #include "ms3d.h"
 /* include FBX related code */
 #include "fbx.h"
+/* include Polygon Model eXtended related code */
+#include "pmx.h"
 
 /**
  * Parse materials from a model, collect them in global variables and remove them from the file
@@ -765,6 +767,10 @@ int main(int argc, char **argv)
                     /* if it's a MilkShape 3D bin file */
                     m3d = ms3d_bin_load(data, orig);
 #endif
+                } else if(!memcmp(data, "PMX ", 4)) {
+                    if(verbose > 1) printf("  Polygon Model eXtended model\n");
+                    /* if it's a Polygon Model eXtended file */
+                    m3d = pmx_load(data, orig);
                 } else if(!memcmp(data, "BLENDER", 7) && !notourimp) {
                     if(verbose > 1) printf("  Blender\n");
                     /* Blender file */

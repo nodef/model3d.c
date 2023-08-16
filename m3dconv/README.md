@@ -79,6 +79,7 @@ The following input formats are supported:
  - Model 3D [binary](https://gitlab.com/bztsrc/model3d/blob/master/docs/m3d_format.md) and [ASCII](https://gitlab.com/bztsrc/model3d/blob/master/docs/a3d_format.md) (of course)
  - [Wavefront OBJ](https://gitlab.com/bztsrc/model3d/blob/master/docs/obj_spec.md), simple plain text format for static models (additionally to meshes: negative indices, polylines, Bezier and B-spline curves, Bezier surfaces and NURBS too)
  - [Milkshape 3D](https://gitlab.com/bztsrc/model3d/blob/master/docs/ms3d.md), simple plain text format for skeletal animations (only one bone per vertex and only one animation per model, if you need more, consider Model 3D ASCII)
+ - [Miku Miku Dance PMX](https://gitlab.com/bztsrc/model3d/blob/master/docs/pmx_format.md), binary format with armatures and multiple bone weights (only the bind pose is imported for now, not the animations)
  - Autodesk [FBX](https://github.com/bqqbarbhg/ufbx), both binary and ASCII variant (work in progress, for more complex models and animations)
  - [BINVOX](http://www.patrickmin.com/binvox/binvox.html), [MagicaVoxel](https://github.com/ephtracy/voxel-model/blob/master/MagicaVoxel-file-format-vox.txt), [Qubicle](https://getqubicle.com/qubicle/documentation/docs/file/qb), [Minecraft Schematics](https://minecraft.gamepedia.com/Schematic_file_format); for importing voxel images
  - Blender files (work in progress, but there's also a [Blender plugin](../blender) which is fully functional)
@@ -264,3 +265,4 @@ two additional libraries, `libpng` and `libimagequant`.
 - mesh voxelization (voxel.h, voxelize_face)
 - blender file format parser (blend.h, blend_load)
 - materials and animations in FBX format parser (fbx.h, fbx_load)
+- make child bones parent relative and animations in PMX parser (pmx.h, pmx_load)
