@@ -646,7 +646,7 @@ def write_m3d(context,
                 oldpose[i] = ob_main.data.pose_position
                 ob_main.data.pose_position = "REST"
                 ob_main.data.update_tag()
-                if oldaction == None:
+                if oldaction == None and ob_main.animation_data and ob_main.animation_data.action:
                     oldaction = ob_main.animation_data.action
         context.scene.frame_set(0)
 
@@ -825,8 +825,11 @@ def write_m3d(context,
                                         vg = []
                                         s = -1
                                         break
-                                if w != 255:
-                                    skin[si][1] += 255 - w
+                                try:
+                                    if w != 255:
+                                        skin[si][1] += 255 - w
+                                except:
+                                    pass
                                 s = uniquedict(skins, skin)
                                 if len(skin) > nb_m:
                                     nb_m = len(skin)
