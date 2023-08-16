@@ -37,20 +37,21 @@ On Windows, if command line argument is not specified, the viewer will fire up a
 
 ## Controls
 
-| Keybinding                                                     | Description                                        |
-|----------------------------------------------------------------|----------------------------------------------------|
-| mouse left                                                     | drag the model, move the mouse to rotate           |
-| mouse middle                                                   | zoom in                                            |
-| mouse right                                                    | zoom out                                           |
-| mouse scroll                                                   | zoom in / out                                      |
-| <kbd>up</kbd>/<kbd>down</kbd>/<kbd>left</kbd>/<kbd>right</kbd> | rotate the model                                   |
-| <kbd>page up</kbd>/<kbd>page down</kbd>                        | change action to animate                           |
-| <kbd>0</kbd> - <kbd>9</kbd>                                    | change playback FPS (should not needed, for debug) |
-| <kbd>,</kbd> / <kbd>.</kbd>                                    | previous / next frame (without time interpolation) |
-| <kbd>space</kbd>                                               | toggle continous playback (with interpolation)     |
-| <kbd>m</kbd>                                                   | toggle drawing mesh                                |
-| <kbd>s</kbd>                                                   | toggle drawing skeleton                            |
-| <kbd>Esc</kbd>, <kbd>q</kbd>                                   | quit                                               |
+| Keybinding                                | Description                                        |
+|-------------------------------------------|----------------------------------------------------|
+| mouse left                                | drag the model, move the mouse to rotate           |
+| mouse middle                              | zoom in                                            |
+| mouse right                               | zoom out                                           |
+| mouse scroll                              | zoom in / out                                      |
+| <kbd>up</kbd>/<kbd>down</kbd>             | move plane up and down                             |
+| <kbd>left</kbd>/<kbd>right</kbd>          | rotate the model                                   |
+| <kbd>page up</kbd>/<kbd>page down</kbd>   | change action to animate                           |
+| <kbd>0</kbd> - <kbd>9</kbd>               | change playback FPS (should not needed, for debug) |
+| <kbd>,</kbd> / <kbd>.</kbd>               | previous / next frame (without time interpolation) |
+| <kbd>space</kbd>                          | toggle continous playback (with interpolation)     |
+| <kbd>m</kbd>                              | toggle drawing mesh                                |
+| <kbd>s</kbd>                              | toggle drawing skeleton                            |
+| <kbd>Esc</kbd>, <kbd>q</kbd>              | quit                                               |
 
 Note that there's an explicit "action animation" for the bind-pose. By pressing Page Down, you can always select it and see
 the pure model without any animations.

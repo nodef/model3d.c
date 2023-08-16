@@ -107,8 +107,8 @@ void glut_special(int key, __attribute__((unused)) int x, __attribute__((unused)
 {
     switch (key) {
         case GLUT_KEY_F4: exit(1); break;
-        case GLUT_KEY_UP: mousex = 0; mousey = -10; mousemove = 1; break;
-        case GLUT_KEY_DOWN: mousex = 0; mousey = 10; mousemove = 1; break;
+        case GLUT_KEY_UP: mousez++; break;
+        case GLUT_KEY_DOWN: mousez--; break;
         case GLUT_KEY_LEFT: mousex = -10; mousey = 0; mousemove = 1; break;
         case GLUT_KEY_RIGHT: mousex = 10; mousey = 0; mousemove = 1;; break;
         case GLUT_KEY_PAGE_UP: actionid--; break;

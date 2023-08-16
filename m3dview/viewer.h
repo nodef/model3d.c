@@ -36,7 +36,7 @@
 extern void set_title(char *title);      /* set window title */
 
 /* variables used by the interface drivers */
-extern int screenw, screenh, mousebtn, mousemove, mousex, mousey, doframe, domesh, doskel;
+extern int screenw, screenh, mousebtn, mousemove, mousex, mousey, mousez, doframe, domesh, doskel;
 extern unsigned int actionid;
 extern char *wintitle;
 

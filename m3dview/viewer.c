@@ -47,7 +47,7 @@ unsigned char *buff = NULL;
 unsigned int size, actionid = 0, frame = -1U, fpsdivisor = 1, lastframe = 0;
 char *wintitle = NULL, infostr[128];
 m3d_t *model = NULL;
-int mousebtn = 0, mousemove = 0, mousex = 0, mousey = 0, doframe = 0, domesh = 1, doskel = 0;
+int mousebtn = 0, mousemove = 0, mousex = 0, mousey = 0, mousez = 0, doframe = 0, domesh = 1, doskel = 0;
 float mindist = 1, maxdist = 25, distance = 5.5, pitch = /*0*/-35.264, yaw = /*0*/45;
 float light_position[4] = { -1, 2, 2, 0 }, light_color[4] = { 0.8, 0.8, 0.8, 1 }, shadow_color[4] = { 0, 0, 0, 0 };
 unsigned int numtexture, texture[32];
@@ -626,7 +626,7 @@ void display(unsigned int msec)
     glTranslatef(0, 0, -distance*1.1);
     glRotatef(-pitch, 1, 0, 0);
     glRotatef(-yaw, 0, 1, 0);
-    glTranslatef(0, 0, 0);
+    glTranslatef(0, (float)mousez/10.0f, 0);
     glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
 
     /* draw the coordinate system */

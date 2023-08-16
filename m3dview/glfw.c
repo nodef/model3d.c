@@ -50,8 +50,8 @@ void glfw_key(__attribute__((unused)) GLFWwindow *window, int key, __attribute__
     switch(key) {
         case GLFW_KEY_Q:
         case GLFW_KEY_ESCAPE: running = 0; glfwSetWindowShouldClose(window, GLFW_TRUE); break;
-        case GLFW_KEY_UP: mousex = 0; mousey = -10; mousemove = 1; break;
-        case GLFW_KEY_DOWN: mousex = 0; mousey = 10; mousemove = 1; break;
+        case GLFW_KEY_UP: mousez++; break;
+        case GLFW_KEY_DOWN: mousez--; break;
         case GLFW_KEY_LEFT: mousex = -10; mousey = 0; mousemove = 1; break;
         case GLFW_KEY_RIGHT: mousex = 10; mousey = 0; mousemove = 1; break;
         case GLFW_KEY_PAGE_UP: actionid--; break;

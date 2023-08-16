@@ -265,8 +265,8 @@ int main(int argc, char **argv)
                     switch(e.key.keysym.sym) {
                         case SDLK_q:
                         case SDLK_ESCAPE: running = 0; break;
-                        case SDLK_UP: mousex = 0; mousey = -10; mousemove = 1; break;
-                        case SDLK_DOWN: mousex = 0; mousey = 10; mousemove = 1; break;
+                        case SDLK_UP: mousez++; break;
+                        case SDLK_DOWN: mousez--; break;
                         case SDLK_LEFT: mousex = -10; mousey = 0; mousemove = 1; break;
                         case SDLK_RIGHT: mousex = 10; mousey = 0; mousemove = 1;; break;
                         case SDLK_PAGEUP: actionid--; break;
