@@ -438,6 +438,7 @@ void zoomout(void)
 void glPrint(char *s)
 {
     unsigned int c;
+    if(!s || !*s) return;
     while(*s) {
         if((*s & 128) != 0) {
             if(!(*s & 32)) { c = ((*s & 0x1F)<<6)|(*(s+1) & 0x3F); s++; } else
@@ -446,7 +447,7 @@ void glPrint(char *s)
             else c = 0;
         } else c = *s;
         s++;
-        if(c >= (unsigned int)(sizeof(font)/sizeof(font[0]))) c = 0;
+        if(c >= (unsigned int)(sizeof(font)/sizeof(font[0])/((FONT_WIDTH+7)/8)/FONT_HEIGHT)) c = 0;
         glBitmap(FONT_WIDTH, FONT_HEIGHT, 0, 0, (float)FONT_WIDTH, 0.0, ((unsigned char*)&font + c * FONT_HEIGHT));
     }
 }
