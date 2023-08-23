@@ -544,6 +544,7 @@ m3db_t *animate_model(unsigned int msec)
 
     if(actionid < model->numaction && doframe) {
         /* if we are frame debugging, use the exact timestamp of the frame as msec */
+        if(frame == -1U) frame = 0;
         msec = model->action[actionid].frame[frame].msec;
     } else
         /* otherwise modify by the debugging fps divisor (is 1 by default) */
@@ -623,11 +624,10 @@ void display(unsigned int msec)
     glFrustum(-fov2, fov2, -fov, fov, mindist/5, maxdist*5);
     glMatrixMode(GL_MODELVIEW);
     glLoadIdentity();
-    glEnable(GL_DEPTH_TEST);
-    glTranslatef(0, 0, -distance*1.1);
+    glTranslatef(0, (float)mousez/10.0f, -distance*1.1);
     glRotatef(-pitch, 1, 0, 0);
     glRotatef(-yaw, 0, 1, 0);
-    glTranslatef(0, (float)mousez/10.0f, 0);
+    glEnable(GL_DEPTH_TEST);
     glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
 
     /* draw the coordinate system */

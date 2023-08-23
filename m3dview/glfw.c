@@ -102,20 +102,11 @@ void set_title(char *title)
 /**
  * Main procedure. Set up and main loop
  */
-#ifdef __EMSCRIPTEN__
-void loadbuf(unsigned char *data);
-int m3d_viewer(unsigned char *data, int size)
-#else
 int main(int argc, char **argv)
-#endif
 {
     double mx, my;
 
-#ifdef __EMSCRIPTEN__
-    loadbuf(data);
-#else
     load(argc, argv);
-#endif
     if (!glfwInit() || !(window = glfwCreateWindow(screenw, screenh, wintitle, NULL, NULL)))
         error("unable to initialize glfw");
     glfwSetErrorCallback(glfw_error);
