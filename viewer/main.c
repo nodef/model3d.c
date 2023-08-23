@@ -355,6 +355,7 @@ void set_material(unsigned int mi)
     m3dm_t *m;
     float ambient[4] = { 0 }, specular[4] = { 0 }, emission[4] = { 0 }, shininess = 0.0;
 
+    glActiveTexture(GL_TEXTURE0);
     glUniform1i(ht_id, 0);
     /* update with what we have in this new material */
     if(mi < model->nummaterial) {
@@ -370,7 +371,8 @@ void set_material(unsigned int mi)
                     if(numtexture) {
                         t = m->prop[i].value.textureid < numtexture ? m->prop[i].value.textureid + 1 : 0;
                         glUniform1i(ht_id, 1);
-                        glUniform1i(tex_id, texture[t]);
+                        glUniform1i(tex_id, 0);
+                        glBindTexture(GL_TEXTURE_2D, texture[t]);
                     }
                 break;
             }
@@ -459,17 +461,14 @@ m3db_t *animate_model(unsigned int msec)
     m3db_t *animpose;
     m3dv_t tmp1, tmp2;
 
-/*printf("animate_model 1 actionid %d msec %d\n",actionid,msec);*/
     if(actionid < model->numaction && doframe) {
         /* if we are frame debugging, use the exact timestamp of the frame as msec */
         if(frame == -1U) frame = 0;
-/*TODO: for some reason, model->action[0].frame[0] contains total garbage. Figure out why */
         msec = model->action[actionid].frame[frame].msec;
     } else
         /* otherwise modify by the debugging fps divisor (is 1 by default) */
         msec /= fpsdivisor;
-/*printf("animate_model 2 actionid %d msec %d\n",actionid,msec);*/
-return NULL;
+
     /* get the animation-pose skeleton*/
     animpose = m3d_pose(model, actionid, msec);
 
@@ -501,6 +500,7 @@ return NULL;
             }
         }
     }
+    glBufferSubData(GL_ARRAY_BUFFER, 0, numvbo * sizeof(vbo_t), vbo);
     return animpose;
 }
 
@@ -641,6 +641,35 @@ EM_BOOL key(int type, const EmscriptenKeyboardEvent *key, void *data)
 }
 
 /**
+ * Process a mouse event callback
+ */
+EM_BOOL mouse(int type, const EmscriptenMouseEvent *evt, void *data)
+{
+    (void)type;
+    (void)data;
+    if(evt->buttons == 1) {
+        mousex = evt->movementX;
+        mousey = evt->movementY;
+        mousemove = 1;
+    }
+    return 0;
+}
+
+/**
+ * Process a wheel event callback
+ */
+EM_BOOL wheel(int type, const EmscriptenWheelEvent *evt, void *data)
+{
+    (void)type;
+    (void)data;
+    if(evt->deltaY < 0) zoomin(); else
+    if(evt->deltaY > 0) zoomout(); else
+        return 0;
+    EM_ASM({event.preventDefault();event.stopPropagation();});
+    return 0;
+}
+
+/**
  * Main procedure. Set up and main loop
  */
 int m3d_viewer(unsigned char *data, int size)
@@ -705,6 +734,7 @@ int m3d_viewer(unsigned char *data, int size)
 
     emscripten_set_main_loop_arg((em_arg_callback_func)main_loop, NULL, -1, 0);
     emscripten_set_keydown_callback("body", NULL, 1, key);
-    cleanup();
+    emscripten_set_mousemove_callback("canvas", NULL, 1, mouse);
+    emscripten_set_wheel_callback("canvas", NULL, 1, wheel);
     return 0;
 }
