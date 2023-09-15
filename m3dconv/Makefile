@@ -24,7 +24,8 @@
 # DEALINGS IN THE SOFTWARE.
 #
 
-CFLAGS = -I ../ -ansi -pedantic -Wall -Wextra
+# -std=c99 is only needed because of assimp headers, otherwise the code is -ansi
+CFLAGS = -I ../ -std=c99 -pedantic -Wall -Wextra
 LIBS = -lm -lassimp
 
 ifneq ($(PROFILING),)
