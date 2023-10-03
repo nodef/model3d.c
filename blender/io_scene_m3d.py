@@ -863,11 +863,14 @@ def write_m3d(context,
         if use_materials:
             progress.step("Exporting Materials")
             progress.enter_substeps(len(refmats))
+            matopa = []
+            matopa[-1] = -1
             for i,v in refmats.items():
                 mi = v[0]
                 mat = v[1]
                 if mat is not None:
                     props = {}
+                    d = 1.0
                     if mat.node_tree:
                         # at least try to get the diffuse texture from other material types,
                         # because not all wrapped in PrincipledBSDF properly
@@ -946,9 +949,21 @@ def write_m3d(context,
                         report({"ERROR"}, "Material '" + mat.name + "' does not use PrincipledBSDF surface, not parsing.")
                     # append material if it has at least one property
                     if len(props) > 0:
-                        materials.append([uniquedict(strs, safestr(mat.name)), props])
+                        ni = uniquedict(strs, safestr(mat.name))
+                        matopa[ni] = 255 - int(255.0 * d)
+                        materials.append([ni, props])
                 progress.step()
             progress.leave_substeps()
+            # sort faces by opacity and material index
+            for i,v in enumerate(faces):
+                try:
+                    faces[i][4] = matopa[faces[i][0]]
+                except:
+                    faces[i][4] = 255
+            faces.sort(key=itemgetter(4,0))
+        else:
+            # sort faces by material index only
+            faces.sort(key=itemgetter(0))
 
         ### Actions ###
         if use_animation:
