@@ -779,7 +779,7 @@ def write_m3d(context,
                 # Ahhh finally we can get the vertices and faces
                 badref = {}
                 for pi,poly in enumerate(me.polygons):
-                    face = [ -1, [-1,-1,-1], [-1,-1,-1], [-1,-1,-1] ]
+                    face = [ -1, [-1,-1,-1], [-1,-1,-1], [-1,-1,-1], -1 ]
                     if len(matnames) > 0:
                         if poly.material_index < len(matnames):
                             i = poly.material_index
