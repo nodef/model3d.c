@@ -863,7 +863,7 @@ def write_m3d(context,
         if use_materials:
             progress.step("Exporting Materials")
             progress.enter_substeps(len(refmats))
-            matopa = []
+            matopa = {}
             matopa[-1] = -1
             for i,v in refmats.items():
                 mi = v[0]
