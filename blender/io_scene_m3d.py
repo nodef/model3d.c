@@ -46,6 +46,7 @@ bl_info = {
 # Import libraries
 import bmesh
 import os
+from operator import itemgetter
 from struct import pack, unpack
 from mathutils import Matrix
 from bpy_extras import io_utils, node_shader_utils
