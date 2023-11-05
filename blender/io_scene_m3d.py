@@ -764,8 +764,18 @@ def write_m3d(context,
                 else:
                     uv_layer = []
 
-                if use_colors and len(me.vertex_colors) > 0 and len(me.vertex_colors[me.vertex_colors.active_index].data) > 0:
-                    vcol = me.vertex_colors[me.vertex_colors.active_index].data
+                if use_colors and len(me.vertex_colors) > 0:
+                    # bug in Blender 3.6, vertex_colors.active_index might be out of bounds...
+                    if me.vertex_colors.active_index >= 0 and me.vertex_colors.active_index < len(me.vertex_colors) and len(me.vertex_colors[me.vertex_colors.active_index].data) > 0:
+                        vcol = me.vertex_colors[me.vertex_colors.active_index].data
+                    else:
+                        report({"ERROR"}, "Vertex color in mesh '" + me.name + "' in object '" + ob.name + "' has invalid out-of-bounds index (vertex_colors.active_index is " + str(me.vertex_colors.active_index) + ", largest can be " + str(len(me.vertex_colors) - 1) + ").")
+                        # try to fallback to the first vertex_colors index
+                        if len(me.vertex_colors[0].data) > 0:
+                            vcol = me.vertex_colors[0].data
+                        else:
+                            report({"ERROR"}, "Vertex color in mesh '" + me.name + "' in object '" + ob.name + "' unable to fallback to vertex_colors[0], no data.")
+                            vcol = []
                 else:
                     vcol = []
 
