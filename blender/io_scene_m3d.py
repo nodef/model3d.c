@@ -63,7 +63,7 @@ mat_property_map = {
           0: ["color",  "base_color",            "Kd"],
           1: ["gscale", "metallic",              "Ka"],
           2: ["gscale", "specular",              "Ks"],
-          3: ["float",  "specular_tint",         "Ns"],
+          3: ["//float","specular_tint",         "Ns"],
           4: ["//color","emissive",              "Ke"],     # not in BSDF?
           5: ["gscale", "transmission",          "Tf"],
           6: ["float",  "normalmap_strength",    "Km"],
