@@ -1069,10 +1069,10 @@ int main(int argc, char **argv)
                     /* override the default scale factor with command line argument if specified */
                     if(arg_scale > 0.0f) m3d->scale = (M3D_FLOAT)arg_scale;
                     if(m3d->scale <= (M3D_FLOAT)0.0) m3d->scale = (M3D_FLOAT)1.0;
-                    if(!m3d->name && arg_name) m3d->name = _m3d_safestr(arg_name, 2);
-                    if(!m3d->license && arg_license) m3d->license = _m3d_safestr(arg_license, 2);
-                    if(!m3d->author && arg_author) m3d->author = _m3d_safestr(arg_author, 2);
-                    if(!m3d->desc && arg_comment) m3d->desc = _m3d_safestr(arg_comment, 3);
+                    if(arg_name) m3d->name = _m3d_safestr(arg_name, 2);
+                    if(arg_license) m3d->license = _m3d_safestr(arg_license, 2);
+                    if(arg_author) m3d->author = _m3d_safestr(arg_author, 2);
+                    if(arg_comment) m3d->desc = _m3d_safestr(arg_comment, 3);
 #ifdef PROFILING
                     gettimeofday(&tv0, NULL);
                     tvd.tv_sec = tv0.tv_sec - tv1.tv_sec;
