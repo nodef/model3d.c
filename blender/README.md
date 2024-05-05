@@ -1,7 +1,7 @@
 Model 3D Blender Integration
 ============================
 
-This Python script adds Model 3D support to [Blender](https://blender.org) 2.80 and above (last tested version 3.6 LTS and 4.0).
+This Python script adds Model 3D support to [Blender](https://blender.org) 2.80 and above (last tested version 4.1).
 
 Installation
 ------------

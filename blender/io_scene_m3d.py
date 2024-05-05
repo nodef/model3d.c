@@ -750,7 +750,11 @@ def write_m3d(context,
                 if ob_mat.determinant() < 0.0:
                     me.flip_normals()
                 if use_normals:
-                    me.calc_normals_split()
+                    # needed pre 4.1, but breaks 4.1 and above
+                    try:
+                        me.calc_normals_split()
+                    except:
+                        pass
 
                 if use_skeleton and len(ob.vertex_groups) > 0:
                     vg = ob.vertex_groups
@@ -1167,8 +1171,10 @@ def write_m3d(context,
             use_scale = 1.0
 
         # Construct chunks buffer from lists
+        progress.leave_substeps()
         progress.step("Compressing output")
         print(len(verts), "verts,", len(faces), "faces,", len(tmaps), "UVs", len(materials), "materials,", len(bones), "bones,", len(skins), "skins,", len(actions), "actions")
+        progress.enter_substeps(len(verts) + len(faces) + len(tmaps) + len(materials) + len(bones) + len(skins) + len(actions) + len(inlined))
 
         # create string table and calculate string offsets
         if use_author is None or use_author == "":
@@ -1184,7 +1190,9 @@ def write_m3d(context,
 
             # materials
             if len(materials) > 0:
+                print("Materials")
                 for m in materials:
+                    progress.step()
                     s += "Material " + strs[m[0]] + "\r\n"
                     for pi,p in m[1].items():
                         t = mat_property_map[p[0]]
@@ -1204,9 +1212,11 @@ def write_m3d(context,
 
             # texture map
             if len(tmaps) > 0:
+                print("Texture map")
                 s += "Textmap\r\n"
                 r = True
                 for t in tmaps:
+                    progress.step()
                     # failsafes
                     if t[0] < 0.0 or t[0] > 1.0 or t[1] < 0.0 or t[1] > 1.0:
                         if r:
@@ -1225,8 +1235,10 @@ def write_m3d(context,
 
             # vertex list
             if len(verts) > 0:
+                print("Vertex")
                 s += "Vertex\r\n"
                 for v in verts:
+                    progress.step()
                     s += str(v[0]) + " " + str(v[1]) + " " + str(v[2]) + " " + str(v[3])
                     if v[4] >= 0 and v[4] < len(cmap):
                         s += " #"
@@ -1243,9 +1255,11 @@ def write_m3d(context,
 
             # triangle mesh
             if len(faces) > 0:
+                print("Faces")
                 s += "Mesh\r\n"
                 l = -1
                 for f in faces:
+                    progress.step()
                     if l != f[0]:
                         l = f[0]
                         if l == -1:
@@ -1266,13 +1280,16 @@ def write_m3d(context,
 
             # skeleton
             if len(bones) > 0 or len(skins) > 0:
+                print("Bones")
                 s += "Bones\r\n"
                 s += bonestr(strs, bones, -1, 0)
                 s += "\r\n"
 
             # actions (animations)
             if len(actions) > 0:
+                print("Actions")
                 for a in actions:
+                    progress.step()
                     if len(a[2]) < 1:
                         continue
                     s += "Action " + str(a[1]) + " " + strs[a[0]] + "\r\n"
@@ -1284,8 +1301,10 @@ def write_m3d(context,
 
             # inlined assets
             if len(inlined) > 0:
+                print("Inlined assets")
                 s += "Assets\r\n"
                 for i in inlined:
+                    progress.step()
                     s += strs[i[0]] + ".png\r\n"
                 s += "\r\n"
 
@@ -1293,6 +1312,7 @@ def write_m3d(context,
             filepath = filepath[:len(filepath)-4] + ".a3d"
             if use_strmcompress:
                 import gzip
+                print("Zlib compress")
                 # could have use gzip.open, but we need the compressed size too
                 s = gzip.compress(bytes(s, 'utf-8'), 9)
                 filepath += ".gz"
@@ -1341,6 +1361,7 @@ def write_m3d(context,
 
             # color map
             if len(cmap) > 0 and ci_s < 4:
+                print("Color map")
                 buf = buf + b'CMAP' + pack("<I", len(cmap) * 4 + 8)
                 for col in cmap:
                     for i in range(0, 4):
@@ -1348,9 +1369,11 @@ def write_m3d(context,
 
             # texture map
             if len(tmaps) > 0:
+                print("Texture map")
                 buf = buf + b'TMAP' + pack("<I", len(tmaps) * 2 * (1 << use_quality) + 8)
                 r = True
                 for t in tmaps:
+                    progress.step()
                     # failsafes
                     if t[0] < 0.0 or t[0] > 1.0 or t[1] < 0.0 or t[1] > 1.0:
                         if r:
@@ -1376,8 +1399,10 @@ def write_m3d(context,
 
             # vertex list
             if len(verts) > 0:
+                print("Vertex")
                 o = b''
                 for v in verts:
+                    progress.step()
                     for i in range(0, 4):
                         if use_quality == 0:
                             o = o + pack("<b", int(v[i] * 127))
@@ -1396,10 +1421,14 @@ def write_m3d(context,
 
             # skeleton
             if len(bones) > 0 or len(skins) > 0:
+                print("Bones")
                 o = addidx(bi_s, len(bones)) + addidx(sk_s, len(skins))
                 for b in bones:
+                    progress.step()
                     o = o + addidx(bi_s, b[0]) + addidx(si_s, stridx[b[1]]) + addidx(vi_s, b[2]) + addidx(vi_s, b[3])
+                print("Skins")
                 for s in skins:
+                    progress.step()
                     if nb_s > 0:
                         for i in range(0, 1 << nb_s):
                             if i >= len(s):
@@ -1413,7 +1442,9 @@ def write_m3d(context,
 
             # materials
             if len(materials) > 0:
+                print("Materials")
                 for m in materials:
+                    progress.step()
                     o = addidx(si_s, stridx[m[0]])
                     for pi,p in m[1].items():
                         o = o + pack("<B", p[0])
@@ -1433,9 +1464,11 @@ def write_m3d(context,
 
             # triangle mesh
             if len(faces) > 0:
+                print("Faces")
                 l = -1
                 o = b''
                 for f in faces:
+                    progress.step()
                     if l != f[0]:
                         l = f[0]
                         o = o + pack("<b", 0) + addidx(si_s, stridx[l])
@@ -1450,6 +1483,7 @@ def write_m3d(context,
 
             # shapes
             if len(shapes) > 0:
+                print("Shapes")
                 l = -1
                 o = b''
                 for f in shapes:
@@ -1458,6 +1492,7 @@ def write_m3d(context,
 
             # labels
             if len(labels) > 0:
+                print("Labels")
                 l = -1
                 o = b''
                 for f in labels:
@@ -1466,7 +1501,9 @@ def write_m3d(context,
 
             # actions (animations)
             if len(actions) > 0:
+                print("Actions")
                 for a in actions:
+                    progress.step()
                     if len(a[2]) < 1:
                         continue
                     o = addidx(si_s, stridx[a[0]]) + pack("<H", len(a[2])) + pack("<I", a[1])
@@ -1478,12 +1515,15 @@ def write_m3d(context,
 
             # inlined assets
             if len(inlined) > 0:
+                print("Inlined assets")
                 for i in inlined:
+                    progress.step()
                     o = addidx(si_s, stridx[i[0]]) + i[1]
                     buf = buf + b'ASET' + pack("<I", len(o) + 8) + o
 
             # extra chunks
             if len(extras) > 0:
+                print("Extras")
                 for e in extras:
                     buf = buf + e[0][0:3] + pack("<I", len(e[1]) + 8) + e[1]
 
@@ -1491,6 +1531,7 @@ def write_m3d(context,
             buf = buf + b'OMD3';
             if use_strmcompress:
                 import zlib
+                print("Zlib compress")
                 buf = zlib.compress(buf, 9)
 
             # add file header and write out file
@@ -1499,6 +1540,7 @@ def write_m3d(context,
             f.write(b'3DMO' + pack("<L", s) + buf)
             f.close()
 
+        print("Finished!")
         progress.leave_substeps("Finished!")
 
         report({"INFO"}, "Model 3D " + filepath + " (" + str(s) + " bytes) exported.")
