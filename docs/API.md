@@ -11,8 +11,8 @@ class around the standard C API. __No linkage needed.__
 
 Because the SDK is totally dependency-free, it has inlined portions of [stb_image](http://nothings.org/stb) for decompressing PNG
 textures. However those are not used if you include the stb_image.h header before m3d.h in the source file where you've defined
-`M3D_IMPLEMENTATION`. This serves two purposes: first, you can avoid code duplication. Second, you can replace the built-in
-version with a newer picture decoder should there be any bug.
+`M3D_IMPLEMENTATION`, or if you define `M3D_NOTEXTURE`. This serves two purposes: first, you can avoid code duplication. Second,
+you can replace the built-in version with a newer picture decoder should there be any bug.
 ```c
 #define STB_IMAGE_IMPLEMENTATION
 #include <stb_image.h>
@@ -21,7 +21,7 @@ version with a newer picture decoder should there be any bug.
 ```
 Including stb_image is optional, m3d.h can load PNG files on its own. Be aware, that if you include stb_image _after_ m3d, then
 there'll be code duplication, as ifdef guards in m3d can't work if the stb_image defines are created _after_ the ifdef check
-(obviously).
+(obviously). If `M3D_NOTEXTURE` is defined, then no stb_image is used and the raw undecoded texture is returned.
 
 **WARNING**: the stb_image integration only works if STB_IMAGE_IMPLEMENTATION is set. This is an issue with stb_image, because
 it declares stb__png_load as static (so not accessible from external compilation objects).
@@ -49,6 +49,7 @@ Configuration
 | `M3D_NONORMALS`      | don't calculate smooth normals if they are not loaded from file           |
 | `M3D_NOWEIGHTS`      | don't calculate weight list per bones                                     |
 | `M3D_NOVOXELS`       | don't convert voxels to vertices and mesh face                            |
+| `M3D_NOTEXTURE`      | don't load textures, just return their names and raw buffers              |
 | `M3D_LOG(s)`         | specify a call to your logger function. Argument "s" is a C string        |
 | `M3D_DOUBLE`         | define to use double precision coordinates in the in-memory structures    |
 | `M3D_SMALLINDEX`     | cut in half the index size if you're fine with 65534 (see below)          |
@@ -381,7 +382,7 @@ uint32_t m3d_t.numtexture / m3dtx_t *m3d_t.texture
 std::vector<m3dtx_t> M3D::Model.getTextures()
 std::string M3D::Model.getTextureName(int idx)
 ```
-Returns the uncompressed / generated textures or NULL.
+Returns the uncompressed / generated textures or NULL (or with `M3D_NOTEXTURE`, `.d` contains the undecoded raw data).
 
 ```c
 typedef struct {
