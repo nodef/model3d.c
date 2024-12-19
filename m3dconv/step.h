@@ -28,8 +28,6 @@
  *
  */
 
-#include <assimp/cimport.h>
-
 /* this code does not need to be fast. Being correct is more important. the standard is seriously fucked up
  * and NOT documented properly. You'll find dead links and password encrypted sites when searching for the spec...
  *
@@ -156,7 +154,7 @@ void step_dump(unsigned int id, int lvl, int max)
  */
 void step_placement(unsigned int id, struct aiMatrix4x4 *m)
 {
-    aiIdentityMatrix4(m);
+    _assimp_identity4x4(m);
     /* huh. anybody has the slightest doubt that STEP files are insane? */
     if(lines[id] && lines[id][0] > 9 && lines[id][1] == ST_AXIS2_PLACEMENT_3D &&
         ST_ISENTITY(lines[id][5], 10) &&
@@ -303,7 +301,7 @@ m3d_t *step_parse(m3d_t *m3d)
                             /* convert axis2_placement_3d in lines[m] to transformation matrix */
                             step_placement(m, &closedshells[l].transform);
                         } else
-                            aiIdentityMatrix4(&closedshells[l].transform);
+                            _assimp_identity4x4(&closedshells[l].transform);
                     }
                 }
             }
@@ -326,7 +324,7 @@ m3d_t *step_parse(m3d_t *m3d)
                         closedshells[j].name = _m3d_safestr(name, 0);
                     }
                     /* no transformation */
-                    aiIdentityMatrix4(&closedshells[j].transform);
+                    _assimp_identity4x4(&closedshells[j].transform);
             }
     /* parse them (if we have found any) into M3D shapes */
     if(numclosedshells) {
@@ -366,7 +364,7 @@ m3d_t *step_parse(m3d_t *m3d)
                     }
                     if(m != -1U) {
                         step_placement(m, &tm);
-                        aiMultiplyMatrix4(&nm, &tm);
+                        _assimp_multiply4x4(&nm, &tm);
                     }
                     if(t == -1U || !lines[t] || !lines[t][0] || ST_TYPE(lines[t][1]) != ST_FUNC) {
                         fprintf(stderr, "m3dconv: unknown surface type in #%d\n", j);

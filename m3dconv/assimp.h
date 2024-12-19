@@ -28,6 +28,7 @@
  *
  */
 
+#ifndef NOASSIMP
 #include <assimp/cimport.h>
 #include <assimp/scene.h>
 #include <assimp/postprocess.h>
@@ -228,7 +229,7 @@ void _assimp_fixnodes()
                 if(!strcmp(nodes[l].node->mName.data, na->mNodeName.data)) {
                     if(!nodes[l].isbone) {
                         node = nodes[l].node;
-                        aiDecomposeMatrix(&node->mTransformation, &scaling, &rot, &pos);
+                        _assimp_decomposematrix(&node->mTransformation, &scaling, &rot, &pos);
                         if(na->mNumPositionKeys) {
                             memcpy(&pos, &na->mPositionKeys[0].mValue, sizeof(struct aiVector3D));
                             x = (int)(pos.x * 1000000);
@@ -875,7 +876,7 @@ void _assimp_anim(m3d_t *m3d)
                         break;
                     }
                 if(!node) continue;
-                aiDecomposeMatrix(&node->mTransformation, &scaling, &rot, &pos);
+                _assimp_decomposematrix(&node->mTransformation, &scaling, &rot, &pos);
                 for(k = 0; k < na->mNumPositionKeys && na->mPositionKeys[k].mTime <= t[i]; k++)
                     if(na->mPositionKeys[k].mTime == t[i]) {
                         memcpy(&pos, &na->mPositionKeys[k].mValue, sizeof(struct aiVector3D));
@@ -1106,3 +1107,4 @@ m3d_t *assimp_load(char *fn)
     scene = NULL;
     return m3d;
 }
+#endif

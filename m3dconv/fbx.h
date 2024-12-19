@@ -89,6 +89,7 @@ static void read_mesh(m3d_t *m3d, ufbx_mesh *mesh, ufbx_node *node)
     mesh_skin_vertices = calloc(mesh->num_vertices, sizeof(skin_vertex));
     if(!tri_indices || !mesh_skin_vertices) { fprintf(stderr, "m3dconv: unable to allocate memory\n"); exit(1); }
 
+    (void)cluster; (void)skin; (void)num_bones; (void)blend_channels; (void)num_blend_shapes; (void)num_parts; (void)ci;
 /*
     TODO: bones and skin
 

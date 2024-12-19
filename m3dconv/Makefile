@@ -26,7 +26,12 @@
 
 # -std=c99 is only needed because of assimp headers, otherwise the code is -ansi
 CFLAGS = -I ../ -std=c99 -pedantic -Wall -Wextra
-LIBS = -lm -lassimp
+LIBS = -lm
+ifeq ($(NOASSIMP),)
+LIBS+=-lassimp
+else
+CFLAGS+=-DNOASSIMP=1
+endif
 
 ifneq ($(PROFILING),)
 CFLAGS += -g -DPROFILING

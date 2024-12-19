@@ -30,7 +30,36 @@
 
 #include <stdlib.h>
 #include <stdio.h>
+#include <math.h>
+#ifndef NOASSIMP
 #include <assimp/cimport.h>
+#else
+/* implement that few function from assimp that we actually need */
+typedef float ai_real;
+
+struct aiMatrix3x3 {
+    ai_real a1, a2, a3;
+    ai_real b1, b2, b3;
+    ai_real c1, c2, c3;
+};
+
+struct aiMatrix4x4 {
+    ai_real a1, a2, a3, a4;
+    ai_real b1, b2, b3, b4;
+    ai_real c1, c2, c3, c4;
+    ai_real d1, d2, d3, d4;
+};
+
+struct aiQuaternion {
+    ai_real w, x, y, z;
+};
+
+struct aiVector3D {
+    ai_real x, y, z;
+};
+
+#endif
+
 #ifdef PROFILING
 #include <sys/time.h>
 #endif
@@ -96,10 +125,9 @@ void _assimp_fixmat(struct aiMatrix4x4 *m)
     if(m->d3 > -M3D_EPSILON && m->d3 < M3D_EPSILON) m->d3 = 0.0;
     if(m->d4 > -M3D_EPSILON && m->d4 < M3D_EPSILON) m->d4 = 0.0;
 }
-/* those lazy assimp devs forgot to expose aiInverseMatrix4() in C API */
-void _assimp_inverse(struct aiMatrix4x4 *m)
+/* get determinant */
+float _assimp_determinant(const struct aiMatrix4x4 *m)
 {
-    struct aiMatrix4x4 ret;
     float det =
           m->a1*m->b2*m->c3*m->d4 - m->a1*m->b2*m->c4*m->d3 + m->a1*m->b3*m->c4*m->d2 - m->a1*m->b3*m->c2*m->d4
         + m->a1*m->b4*m->c2*m->d3 - m->a1*m->b4*m->c3*m->d2 - m->a2*m->b3*m->c4*m->d1 + m->a2*m->b3*m->c1*m->d4
@@ -108,6 +136,13 @@ void _assimp_inverse(struct aiMatrix4x4 *m)
         + m->a3*m->b2*m->c4*m->d1 - m->a3*m->b2*m->c1*m->d4 - m->a4*m->b1*m->c2*m->d3 + m->a4*m->b1*m->c3*m->d2
         - m->a4*m->b2*m->c3*m->d1 + m->a4*m->b2*m->c1*m->d3 - m->a4*m->b3*m->c1*m->d2 + m->a4*m->b3*m->c2*m->d1;
     if(det == 0.0 || det == -0.0) det = 1.0; else det = 1.0 / det;
+    return det;
+}
+/* those lazy assimp devs forgot to expose aiInverseMatrix4() in C API */
+void _assimp_inverse(struct aiMatrix4x4 *m)
+{
+    struct aiMatrix4x4 ret;
+    float det = _assimp_determinant(m);
     ret.a1 = det *(m->b2*(m->c3*m->d4 - m->c4*m->d3) + m->b3*(m->c4*m->d2 - m->c2*m->d4) + m->b4*(m->c2*m->d3 - m->c3*m->d2));
     ret.a2 = -det*(m->a2*(m->c3*m->d4 - m->c4*m->d3) + m->a3*(m->c4*m->d2 - m->c2*m->d4) + m->a4*(m->c2*m->d3 - m->c3*m->d2));
     ret.a3 = det *(m->a2*(m->b3*m->d4 - m->b4*m->d3) + m->a3*(m->b4*m->d2 - m->b2*m->d4) + m->a4*(m->b2*m->d3 - m->b3*m->d2));
@@ -125,6 +160,44 @@ void _assimp_inverse(struct aiMatrix4x4 *m)
     ret.d3 = -det*(m->a1*(m->b2*m->d3 - m->b3*m->d2) + m->a2*(m->b3*m->d1 - m->b1*m->d3) + m->a3*(m->b1*m->d2 - m->b2*m->d1));
     ret.d4 = det *(m->a1*(m->b2*m->c3 - m->b3*m->c2) + m->a2*(m->b3*m->c1 - m->b1*m->c3) + m->a3*(m->b1*m->c2 - m->b2*m->c1));
     memcpy(m, &ret, sizeof(struct aiMatrix4x4));
+}
+
+/* get rotation matrix */
+void _assimp_extract3x3(struct aiMatrix3x3 *m3, struct aiMatrix4x4 *m4)
+{
+    m3->a1 = m4->a1; m3->a2 = m4->a2; m3->a3 = m4->a3;
+    m3->b1 = m4->b1; m3->b2 = m4->b2; m3->b3 = m4->b3;
+    m3->c1 = m4->c1; m3->c2 = m4->c2; m3->c3 = m4->c3;
+}
+
+/* identity matrix */
+void _assimp_identity4x4(struct aiMatrix4x4 *mat)
+{
+    memset(mat, 0, sizeof(struct aiMatrix4x4));
+    mat->a1 = mat->b2 = mat->c3 = mat->d4 = 1.0;
+}
+
+/* matrix multiplication */
+void _assimp_multiply4x4(struct aiMatrix4x4 *dst, const struct aiMatrix4x4 *src)
+{
+    struct aiMatrix4x4 old;
+    memcpy(&old, dst, sizeof(struct aiMatrix4x4));
+    dst->a1 = src->a1 * old.a1 + src->b1 * old.a2 + src->c1 * old.a3 + src->d1 * old.a4;
+    dst->a2 = src->a2 * old.a1 + src->b2 * old.a2 + src->c2 * old.a3 + src->d2 * old.a4;
+    dst->a3 = src->a3 * old.a1 + src->b3 * old.a2 + src->c3 * old.a3 + src->d3 * old.a4;
+    dst->a4 = src->a4 * old.a1 + src->b4 * old.a2 + src->c4 * old.a3 + src->d4 * old.a4;
+    dst->b1 = src->a1 * old.b1 + src->b1 * old.b2 + src->c1 * old.b3 + src->d1 * old.b4;
+    dst->b2 = src->a2 * old.b1 + src->b2 * old.b2 + src->c2 * old.b3 + src->d2 * old.b4;
+    dst->b3 = src->a3 * old.b1 + src->b3 * old.b2 + src->c3 * old.b3 + src->d3 * old.b4;
+    dst->b4 = src->a4 * old.b1 + src->b4 * old.b2 + src->c4 * old.b3 + src->d4 * old.b4;
+    dst->c1 = src->a1 * old.c1 + src->b1 * old.c2 + src->c1 * old.c3 + src->d1 * old.c4;
+    dst->c2 = src->a2 * old.c1 + src->b2 * old.c2 + src->c2 * old.c3 + src->d2 * old.c4;
+    dst->c3 = src->a3 * old.c1 + src->b3 * old.c2 + src->c3 * old.c3 + src->d3 * old.c4;
+    dst->c4 = src->a4 * old.c1 + src->b4 * old.c2 + src->c4 * old.c3 + src->d4 * old.c4;
+    dst->d1 = src->a1 * old.d1 + src->b1 * old.d2 + src->c1 * old.d3 + src->d1 * old.d4;
+    dst->d2 = src->a2 * old.d1 + src->b2 * old.d2 + src->c2 * old.d3 + src->d2 * old.d4;
+    dst->d3 = src->a3 * old.d1 + src->b3 * old.d2 + src->c3 * old.d3 + src->d3 * old.d4;
+    dst->d4 = src->a4 * old.d1 + src->b4 * old.d2 + src->c4 * old.d3 + src->d4 * old.d4;
 }
 
 /* compose a transformation matrix */
@@ -158,13 +231,80 @@ void _assimp_composematrix(struct aiMatrix4x4 *m, struct aiVector3D *p, struct a
 
     m->d1 = 0; m->d2 = 0; m->d3 = 0; m->d4 = 1;
 }
-/* get rotation matrix */
-void _assimp_extract3x3(struct aiMatrix3x3 *m3, struct aiMatrix4x4 *m4)
+
+/* decompose a transformation matrix */
+void _assimp_decomposematrix(const struct aiMatrix4x4 *mat, struct aiVector3D *scaling, struct aiQuaternion *rotation, struct aiVector3D *position)
 {
-    m3->a1 = m4->a1; m3->a2 = m4->a2; m3->a3 = m4->a3;
-    m3->b1 = m4->b1; m3->b2 = m4->b2; m3->b3 = m4->b3;
-    m3->c1 = m4->c1; m3->c2 = m4->c2; m3->c3 = m4->c3;
+    ai_real t, s;
+    struct aiVector3D vCols[3];
+    struct aiMatrix3x3 rot;
+
+    /* extract translation */
+    position->x = mat->a4;
+    position->y = mat->b4;
+    position->z = mat->c4;
+
+    /* extract the columns of the matrix. */
+    vCols[0].x = mat->a1; vCols[0].y = mat->b1; vCols[0].z = mat->c1;
+    vCols[1].x = mat->a2; vCols[1].y = mat->b2; vCols[1].z = mat->c2;
+    vCols[2].x = mat->a3; vCols[2].y = mat->b3; vCols[2].z = mat->c3;
+
+    /* extract the scaling factors */
+    scaling->x = sqrt(vCols[0].x * vCols[0].x + vCols[0].y * vCols[0].y + vCols[0].z * vCols[0].z);
+    scaling->y = sqrt(vCols[1].x * vCols[1].x + vCols[1].y * vCols[1].y + vCols[1].z * vCols[1].z);
+    scaling->z = sqrt(vCols[2].x * vCols[2].x + vCols[2].y * vCols[2].y + vCols[2].z * vCols[2].z);
+
+    /* and the sign of the scaling */
+    if (_assimp_determinant(mat) < 0) { scaling->x = -scaling->x; scaling->y = -scaling->y; scaling->z = -scaling->z; }
+
+    /* and remove all scaling from the matrix */
+    if(scaling->x) { vCols[0].x /= scaling->x; vCols[0].y /= scaling->x; vCols[0].z /= scaling->x; }
+    if(scaling->y) { vCols[1].x /= scaling->y; vCols[1].y /= scaling->y; vCols[1].z /= scaling->y; }
+    if(scaling->z) { vCols[2].x /= scaling->z; vCols[2].y /= scaling->z; vCols[2].z /= scaling->z; }
+
+    rot.a1 = vCols[0].x; rot.a2 = vCols[1].x; rot.a3 = vCols[2].x;
+    rot.b1 = vCols[0].y; rot.b2 = vCols[1].y; rot.b3 = vCols[2].y;
+    rot.c1 = vCols[0].z; rot.c2 = vCols[1].z; rot.c3 = vCols[2].z;
+
+    t = rot.a1 + rot.b2 + rot.c3;
+    /* large enough */
+    if( t > 0.0)
+    {
+        s = sqrt(1 + t) * 2.0;
+        rotation->x = (rot.c2 - rot.b3) / s;
+        rotation->y = (rot.a3 - rot.c1) / s;
+        rotation->z = (rot.b1 - rot.a2) / s;
+        rotation->w = 0.25 * s;
+    } /* else we have to check several cases */
+    else if( rot.a1 > rot.b2 && rot.a1 > rot.c3 )
+    {
+        /* Column 0: */
+        s = sqrt( 1.0 + rot.a1 - rot.b2 - rot.c3) * 2.0;
+        rotation->x = 0.25 * s;
+        rotation->y = (rot.b1 + rot.a2) / s;
+        rotation->z = (rot.a3 + rot.c1) / s;
+        rotation->w = (rot.c2 - rot.b3) / s;
+    }
+    else if( rot.b2 > rot.c3)
+    {
+        /* Column 1: */
+        s = sqrt( 1.0 + rot.b2 - rot.a1 - rot.c3) * 2.0;
+        rotation->x = (rot.b1 + rot.a2) / s;
+        rotation->y = 0.25 * s;
+        rotation->z = (rot.c2 + rot.b3) / s;
+        rotation->w = (rot.a3 - rot.c1) / s;
+    } else
+    {
+        /* Column 2: */
+        s = sqrt( 1.0 + rot.c3 - rot.a1 - rot.b2) * 2.0;
+        rotation->x = (rot.a3 + rot.c1) / s;
+        rotation->y = (rot.c2 + rot.b3) / s;
+        rotation->z = 0.25 * s;
+        rotation->w = (rot.b1 - rot.a2) / s;
+    }
+
 }
+
 /* add a vertex to list */
 m3dv_t *_assimp_addvrtx(m3dv_t *vrtx, uint32_t *numvrtx, m3dv_t *v, uint32_t *idx)
 {
@@ -185,7 +325,7 @@ static m3dv_t *_assimp_addspace(m3dv_t *vrtx, uint32_t *numvrtx, struct aiMatrix
     struct aiQuaternion q;
 
     _assimp_fixmat(m);
-    aiDecomposeMatrix(m, &s, &q, &p);
+    _assimp_decomposematrix(m, &s, &q, &p);
     if(s.x == (M3D_FLOAT)-0.0) s.x = (M3D_FLOAT)0.0;
     if(s.y == (M3D_FLOAT)-0.0) s.y = (M3D_FLOAT)0.0;
     if(s.z == (M3D_FLOAT)-0.0) s.z = (M3D_FLOAT)0.0;
@@ -800,13 +940,16 @@ int main(int argc, char **argv)
                         /* use UFBX because Assimp is buggy as hell */
                         if(verbose > 1) printf("  Autodesk FBX model\n");
                         m3d = fbx_load(data, orig);
-                    } else {
+                    }
+#ifndef NOASSIMP
+                    else {
                         /* use Assimp for all the other formats */
                         if(verbose > 1) printf("  Fallback to Assimp\n");
                         free(data);
                         data = NULL;
                         m3d = assimp_load(infile);
                     }
+#endif
                 }
                 if(m3d) {
 #ifdef PROFILING

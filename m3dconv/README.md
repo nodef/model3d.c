@@ -8,6 +8,8 @@ A small command line tool to convert [Model 3D](https://gitlab.com/bztsrc/model3
 **NOTE:** you don't need the patch in `../assimp`, this tool only uses the assimp library to read in formats which aren't
 supported natively. The **m3dconv** tool works with an *unpatched* stock assimp library (shipped by your distro) perfectly!
 
+**NOTE:** you can even compile m3dconv without assimp, just use `NOASSIMP=1 make`.
+
 ------------------------------------------------------------------------------------------------------------------------
 
 Main purpose: many format libraries as well as [assimp](http://assimp.org) requires external linkage, and using them is a tricky
@@ -255,6 +257,13 @@ microsecond precise time measurements for importing / exporting models. The thir
 distribution format creation simple, as you don't have to manually create PNG textures for inlining, however it depends on
 two additional libraries, `libpng` and `libimagequant`.
 
+Since linking against assimp is a major PITA on Windows, you can compile `m3dconv` without, just use
+
+```
+NOASSIMP=1 make
+```
+
+You'll still have all the native importers (see section "Usage Examples" for details).
 
 # TODO
 
