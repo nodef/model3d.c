@@ -2,7 +2,30 @@ Model 3D File Format
 ====================
 
 Check out the [Model 3D homepage](https://bztsrc.gitlab.io/model3d/) for .m3d file samples. If you find any problem with the
-M3D SDK, please use the [issue tracker](https://gitlab.com/bztsrc/model3d/issues) and let me know.
+M3D SDK, please use the [issue tracker](https://gitlab.com/bztsrc/model3d/issues) and let me know. By [bzt](https://gitlab.com/bztsrc).
+
+## Installation
+
+Run:
+```bash
+$ npm i model3d.c
+```
+
+And then include `m3d.h` as follows:
+```c
+#include "node_modules/model3d.c/m3d.h"
+#include "node_modules/model3d.c/m3d_lua.h"  // If you want to use procedural surfaces and textures
+```
+
+You may also want to include `model3d.c` as follows:
+```c
+#ifndef __MODEL3D_C__
+#define __MODEL3D_C__
+#include "node_modules/model3d.c/model3d.c"
+#endif
+```
+
+This will include both the function declaration and their definitions into a single file.
 
 ## Rationale
 
@@ -286,3 +309,10 @@ about UBSan and take advantage of modern CPU features for increased performance.
 That's all,
 
 bzt
+
+<br>
+<br>
+
+
+[![ORG](https://img.shields.io/badge/org-nodef-green?logo=Org)](https://nodef.github.io)
+![](https://ga-beacon.deno.dev/G-RC63DPBH3P:SH3Eq-NoQ9mwgYeHWxu7cw/github.com/nodef/model3d.c)

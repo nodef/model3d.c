@@ -1,0 +1,15 @@
+{
+  "name": "model3d.c",
+  "version": "1.0.0",
+  "description": "3D model format specification and single header SDK. Supports skeletal animations, voxels and has the best data density; bzt (2019).",
+  "keywords": ["c", "library", "3d", "model", "voxel", "animation", "skeletal", "data-format", "sdk", "header-only"], 
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nodef/model3d.c.git"
+  },
+  "bugs": {
+    "url": "https://github.com/nodef/model3d.c/issues"
+  },
+  "homepage": "https://github.com/nodef/model3d.c#readme"
+}
